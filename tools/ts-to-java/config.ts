@@ -1,7 +1,10 @@
 export interface ConvertConfig {
-  /** Files whose every top-level declaration is converted. Declarations they reference elsewhere follow. */
+  /** Files whose every top-level declaration, or JSON value, is converted. Declarations they reference elsewhere follow. */
   entries: string[];
-  /** `Class.member` names left out of the Java, for members that only serve the web UI. */
+  /**
+   * What is left out of the Java because it only serves the web UI: `Class.member`, a top-level `Class`, or a module
+   * member as `FileModule.name`.
+   */
   skip: string[];
 }
 
@@ -16,13 +19,14 @@ export const config: ConvertConfig = {
     'src/lib/scaling/TheatreOfBlood.ts', 'src/lib/scaling/TombsOfAmascut.ts', 'src/lib/scaling/Vardorvis.ts',
     'src/lib/scaling/DefenceReduction.ts', 'src/lib/MonsterScaling.ts', 'src/lib/dists/bolts.ts', 'src/lib/CalcDetails.ts',
     'src/lib/EquipmentAliases.ts', 'src/enums/EquipmentCategory.ts', 'src/enums/Potion.ts', 'src/enums/Prayer.ts',
-    'src/enums/UserIssueType.ts',
+    'src/enums/UserIssueType.ts', 'src/lib/PlayerVsNPCCalc.ts', 'src/lib/NPCVsPlayerCalc.ts', 'src/lib/Equipment.ts',
+    'src/lib/Monsters.ts', 'src/utils.ts', 'src/types/Spell.ts', 'src/types/PlayerCombatStyle.ts', 'cdn/json/monsters.json',
   ],
-  skip: [],
+  skip: [
+    // The web worker's messages, network calls, CSS class names, image URLs and icons, keyboard shortcuts, and merging UI state.
+    'DeferredPromise', 'Debouncer', 'UtilsModule.classNames', 'UtilsModule.WORKER_JSON_REPLACER', 'UtilsModule.WORKER_JSON_REVIVER',
+    'UtilsModule.fetchPlayerSkills', 'UtilsModule.fetchShortlinkData', 'UtilsModule.generateShortlink', 'UtilsModule.getWikiImage',
+    'UtilsModule.getCdnImage', 'UtilsModule.typedMerge', 'UtilsModule.CombatStyleMap', 'UtilsModule.isMac',
+  ],
 };
 
-/** What the converter would need to cover to convert the whole calc. */
-export const fullCalcConfig: ConvertConfig = {
-  entries: ['src/lib/PlayerVsNPCCalc.ts'],
-  skip: config.skip,
-};

@@ -2,7 +2,7 @@
 // return. Set TS_TO_JAVA_WORK to a directory to keep the generated Java there.
 import { execFileSync } from 'node:child_process';
 import {
-  mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync,
+  copyFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -36,6 +36,7 @@ const convertFixtures = () => {
     rootNames: [...declarationFiles, ...fixtureFiles],
     options: {
       strict: true, target: ts.ScriptTarget.ES2022, lib: ['lib.es2022.d.ts'], noEmit: true, types: [],
+      module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler, resolveJsonModule: true, esModuleInterop: true,
     },
   });
   const diagnostics = ts.getPreEmitDiagnostics(program);
@@ -45,7 +46,8 @@ const convertFixtures = () => {
     }));
   }
   const converter = new Converter(program, fixtures, PKG, [], false);
-  return converter.run(fixtureFiles.map((f) => program.getSourceFile(f)!));
+  const files = converter.run(fixtureFiles.map((f) => program.getSourceFile(f)!));
+  return { files, resources: converter.resources };
 };
 
 const moduleClass = (file: string) => `${path.basename(file, '.ts').replace(/(^|-)(\w)/g, (_, __, c: string) => c.toUpperCase())}Module`;
@@ -83,7 +85,8 @@ describe.skipIf(!hasJava)('converted fixtures', async () => {
   };
   const compileAndRun = () => {
     const src = path.join(work, 'src');
-    for (const f of convertFixtures()) {
+    const { files, resources } = convertFixtures();
+    for (const f of files) {
       const imports = [...f.imports].filter((i) => i.slice(0, i.lastIndexOf('.')) !== f.pkg).sort();
       const p = path.join(src, ...f.pkg.split('.'), `${f.name}.java`);
       mkdirSync(path.dirname(p), { recursive: true });
@@ -93,6 +96,11 @@ describe.skipIf(!hasJava)('converted fixtures', async () => {
     writeFileSync(path.join(src, PKG, 'Main.java'), `package ${PKG};\n\npublic class Main {\n    public static void main(String[] args) {\n        ${calls.join('\n        ')}\n    }\n}\n`);
     const classes = path.join(work, 'classes');
     run('javac', ['--release', '11', '-Xlint:-options', '-d', classes, ...javaFiles(runtime), ...javaFiles(src)]);
+    for (const [r, from] of resources) {
+      const to = path.join(classes, ...r.split('/'));
+      mkdirSync(path.dirname(to), { recursive: true });
+      copyFileSync(from, to);
+    }
     const out = run('java', ['-cp', classes, `${PKG}.Main`]);
     for (const line of out.trimEnd().split('\n')) {
       const tab = line.indexOf('\t');

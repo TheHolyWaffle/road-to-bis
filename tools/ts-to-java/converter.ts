@@ -64,6 +64,7 @@ interface Shape {
   fields: string;
   hasIndex: boolean;
   emitted: boolean;
+  fieldList: Field[];
 }
 
 interface Field {
@@ -110,6 +111,9 @@ export class Converter {
 
   readonly problems: Problem[] = [];
 
+  /** The JSON files the Java reads, by resource path. */
+  readonly resources = new Map<string, string>();
+
   private readonly queue: T.Node[] = [];
 
   private readonly seen = new Set<T.Node>();
@@ -142,17 +146,18 @@ export class Converter {
   }
 
   run(entries: T.SourceFile[]): JavaFile[] {
-    for (const sf of entries) {
-      for (const st of sf.statements) {
-        if (ts.isVariableStatement(st)) st.declarationList.declarations.forEach((d) => this.require(d));
-        else if (ts.isImportDeclaration(st) || ts.isExportDeclaration(st) || ts.isExportAssignment(st)) continue;
-        else this.require(st);
-      }
-    }
     const files = new Map<string, JavaFile>();
     const add = (f: JavaFile | null) => {
       if (f) files.set(`${f.pkg}.${f.name}`, f);
     };
+    for (const sf of entries) {
+      if (this.isJsonFile(sf)) continue;
+      for (const st of sf.statements) {
+        if (ts.isVariableStatement(st)) st.declarationList.declarations.forEach((d) => this.isSkipped(d) || this.require(d));
+        else if (ts.isImportDeclaration(st) || ts.isExportDeclaration(st) || ts.isExportAssignment(st)) continue;
+        else if (!this.isSkipped(st)) this.require(st);
+      }
+    }
     const drain = () => {
       let changed = false;
       while (this.queue.length || this.shapeQueue.length) {
@@ -171,6 +176,9 @@ export class Converter {
       }
       return changed;
     };
+    drain();
+    // After the code's own types, so that classes the JSON shares with them take their names.
+    for (const sf of entries) if (this.isJsonFile(sf)) add(this.guard(sf.statements[0] ?? sf, () => this.emitJsonModule(sf)));
     drain();
     // Module members are emitted after the queue drains, but emitting them can queue more declarations.
     const emittedModules = new Map<T.SourceFile, number>();
@@ -223,7 +231,23 @@ export class Converter {
   // ---- Declarations and naming ----
 
   private isEngineFile(sf: T.SourceFile) {
-    return sf.fileName.startsWith(this.engineSrc) && !sf.isDeclarationFile;
+    return (sf.fileName.startsWith(this.engineSrc) && !sf.isDeclarationFile) || this.isJsonFile(sf);
+  }
+
+  /** A JSON file of the engine's, which TypeScript reads as a module whose default export is its value. */
+  private isJsonFile(sf: T.SourceFile) {
+    const root = path.dirname(this.engineSrc) + path.sep;
+    return sf.fileName.endsWith('.json') && sf.fileName.startsWith(root) && !sf.fileName.slice(root.length).split(path.sep).includes('node_modules');
+  }
+
+  /** Whether config.skip leaves out a top-level declaration, named by its class or as `Module.member`. */
+  private isSkipped(decl: T.Node) {
+    if (this.isModuleMember(decl)) {
+      const name = (decl as T.FunctionDeclaration | T.VariableDeclaration).name;
+      return !!name && ts.isIdentifier(name) && this.skip.has(`${this.moduleClass(decl.getSourceFile())}.${name.text}`);
+    }
+    const named = decl as T.ClassDeclaration | T.InterfaceDeclaration | T.EnumDeclaration | T.TypeAliasDeclaration;
+    return !!named.name && this.skip.has(named.name.text);
   }
 
   private isModuleMember(decl: T.Node) {
@@ -234,6 +258,7 @@ export class Converter {
     if (this.seen.has(decl)) return;
     if (ts.isTypeAliasDeclaration(decl) && !this.isObjectAlias(decl)) return;
     if (ts.isImportDeclaration(decl) || ts.isExpressionStatement(decl)) return;
+    if (this.isSkipped(decl)) this.fail(decl, 'Use of a skipped declaration');
     this.seen.add(decl);
     this.queue.push(decl);
   }
@@ -243,12 +268,14 @@ export class Converter {
   }
 
   private packageOf(sf: T.SourceFile) {
-    const rel = path.relative(this.engineSrc, path.dirname(sf.fileName));
+    let rel = path.relative(this.engineSrc, path.dirname(sf.fileName));
+    if (rel.startsWith('..')) rel = path.relative(path.dirname(this.engineSrc), path.dirname(sf.fileName));
     return rel ? `${this.basePackage}.${rel.split(path.sep).map((p) => p.toLowerCase()).join('.')}` : this.basePackage;
   }
 
   private moduleClass(sf: T.SourceFile) {
-    return `${pascal(path.basename(sf.fileName).replace(/\.tsx?$/, ''))}Module`;
+    const base = path.basename(sf.fileName);
+    return this.isJsonFile(sf) ? `${pascal(base.replace(/\.json$/, ''))}JsonModule` : `${pascal(base.replace(/\.tsx?$/, ''))}Module`;
   }
 
   private declName(decl: T.Node): string {
@@ -262,8 +289,16 @@ export class Converter {
   private siteName(node: T.Node): string | null {
     let p = node.parent;
     while (p && (ts.isUnionTypeNode(p) || ts.isIntersectionTypeNode(p) || ts.isParenthesizedTypeNode(p) || ts.isArrayTypeNode(p)
-      || ts.isTypeOperatorNode(p) || ts.isParenthesizedExpression(p) || ts.isAsExpression(p) || ts.isSatisfiesExpression(p))) p = p.parent;
+      || ts.isTypeOperatorNode(p) || ts.isParenthesizedExpression(p) || ts.isAsExpression(p) || ts.isSatisfiesExpression(p)
+      || ts.isArrayLiteralExpression(p))) p = p.parent;
     if (!p) return null;
+    if (ts.isExpressionStatement(p) && ts.isSourceFile(p.parent) && this.isJsonFile(p.parent)) {
+      return `${pascal(path.basename(p.parent.fileName).replace(/\.json$/, ''))}Json`;
+    }
+    if (ts.isMappedTypeNode(p) || ts.isIndexSignatureDeclaration(p)) {
+      const outer = this.siteName(p);
+      return outer ? `${outer}Value` : null;
+    }
     if (ts.isTypeAliasDeclaration(p) || ts.isInterfaceDeclaration(p)) return p.name.text;
     const named = (n: T.Node): string | null => {
       if ((ts.isInterfaceDeclaration(n) || ts.isClassDeclaration(n)) && n.name) return n.name.text;
@@ -271,7 +306,7 @@ export class Converter {
       return null;
     };
     if ((ts.isPropertySignature(p) || ts.isPropertyDeclaration(p) || ts.isPropertyAssignment(p) || ts.isMethodDeclaration(p)
-      || ts.isMethodSignature(p)) && ts.isIdentifier(p.name)) {
+      || ts.isMethodSignature(p)) && (ts.isIdentifier(p.name) || (ts.isStringLiteral(p.name) && /^[A-Za-z_$][\w$]*$/.test(p.name.text)))) {
       const owner = named(p.parent);
       return owner ? owner + capitalize(p.name.text) : null;
     }
@@ -333,10 +368,11 @@ export class Converter {
     let shape = this.shapeOfType.get(t);
     if (!shape) {
       const pkg = this.packageOf(origin.getSourceFile());
-      const { fields, index } = this.withFile(this.newFile(pkg, name), () => ({
-        fields: this.shapeFields(t, origin).map((f) => `${f.key}:${f.type}`).sort().join(';'),
+      const { fieldList, index } = this.withFile(this.newFile(pkg, name), () => ({
+        fieldList: this.shapeFields(t, origin),
         index: this.indexValue(t, origin),
       }));
+      const fields = fieldList.map((f) => `${f.key}:${f.type}`).sort().join(';');
       const structure = `${fields};[]:${index}`;
       const named = this.shapes.get(`${pkg}.${name}`);
       if (named && named.structure !== structure) this.fail(origin, `Two different types named ${name}`);
@@ -346,13 +382,14 @@ export class Converter {
       if (sameFields && sameFields.hasIndex && !index) existing = sameFields;
       else if (sameFields && !sameFields.hasIndex && index && !sameFields.emitted) {
         Object.assign(sameFields, {
-          type: t, origin, structure, hasIndex: true,
+          type: t, origin, structure, hasIndex: true, fieldList,
         });
         this.shapesByStructure.set(structure, sameFields);
         existing = sameFields;
       }
+      if (!existing && this.isJsonFile(origin.getSourceFile())) existing = this.engineShapeFor(fieldList, index);
       shape = existing ?? {
-        pkg, name, type: t, origin, structure, fields, hasIndex: !!index, emitted: false,
+        pkg, name, type: t, origin, structure, fields, hasIndex: !!index, emitted: false, fieldList,
       };
       if (!existing) {
         this.shapes.set(`${pkg}.${name}`, shape);
@@ -364,6 +401,21 @@ export class Converter {
     }
     this.importClass(shape.pkg, shape.name);
     return shape.name;
+  }
+
+  /**
+   * For an object in a JSON file, the class of the code's own type that has the same fields, or more that are optional,
+   * which TypeScript lets the JSON's value pass to.
+   */
+  private engineShapeFor(fields: Field[], index: string | null): Shape | undefined {
+    let best: Shape | undefined;
+    for (const s of this.shapes.values()) {
+      if (this.isJsonFile(s.origin.getSourceFile()) || s.hasIndex !== !!index) continue;
+      if (!fields.every((f) => s.fieldList.some((g) => g.key === f.key && g.type === f.type))) continue;
+      if (!s.fieldList.every((g) => g.optional || fields.some((f) => f.key === g.key))) continue;
+      if (!best || s.fieldList.length < best.fieldList.length) best = s;
+    }
+    return best;
   }
 
   private emitShape(s: Shape): JavaFile {
@@ -467,7 +519,32 @@ export class Converter {
 
   private isArray(t: T.Type) {
     const n = this.nonNullable(t);
-    return this.checker.isArrayType(n);
+    return this.checker.isArrayType(n) || this.isListTuple(n) || this.arrayUnionElement(n) !== null;
+  }
+
+  /**
+   * For a union of array types whose elements have one Java type, like the `string[] | never[]` of a JSON file's
+   * arrays, the array type whose element type stands for them all.
+   */
+  private arrayUnionElement(t: T.Type): T.Type | null {
+    if (!t.isUnion() || !t.types.every((p) => this.checker.isArrayType(p))) return null;
+    const real = t.types.filter((p) => !(this.checker.getTypeArguments(p as T.TypeReference)[0].flags & ts.TypeFlags.Never));
+    if (!real.length) return t.types[0];
+    const jts = new Set(this.withFile(this.newFile('', ''), () => real.map((p) => this.jtype(this.checker.getTypeArguments(p as T.TypeReference)[0], p.getSymbol()?.declarations?.[0] ?? this.program.getSourceFiles()[0], true))));
+    return jts.size === 1 ? real[0] : null;
+  }
+
+  /** A tuple too long for a Java tuple class whose elements are all strings, numbers or booleans, like names `as const`. */
+  private isListTuple(t: T.Type) {
+    if (!this.checker.isTupleType(t)) return false;
+    const elems = this.typeArgs(t);
+    if (elems.length <= 4) return false;
+    const kinds = new Set(elems.map((x) => {
+      if (this.isStr(x)) return 'string';
+      if (this.isNum(x)) return 'number';
+      return this.isBool(x) ? 'boolean' : null;
+    }));
+    return kinds.size === 1 && !kinds.has(null);
   }
 
   private isTuple(t: T.Type) {
@@ -480,7 +557,7 @@ export class Converter {
    */
   private tupleElements(t: T.Type): readonly T.Type[] | null {
     const ps = this.parts(t);
-    if (!ps.length || !ps.every((p) => this.checker.isTupleType(p))) return null;
+    if (!ps.length || !ps.every((p) => this.checker.isTupleType(p) && !this.isListTuple(p))) return null;
     const lists = ps.map((p) => this.typeArgs(p));
     const longest = lists.reduce((a, b) => (b.length > a.length ? b : a));
     return lists.every((l) => l.every((x, i) => x === longest[i])) ? longest : null;
@@ -569,6 +646,7 @@ export class Converter {
     const base = this.mappedBase(n);
     if (base) return this.isDataClass(base);
     if (n.isIntersection()) return true;
+    if (n.isUnion() && n.types.every((p) => this.isJsonObject(p))) return true;
     const decl = n.getSymbol()?.declarations?.[0];
     return !!decl && this.isEngineFile(decl.getSourceFile())
       && (ts.isInterfaceDeclaration(decl) || ts.isTypeLiteralNode(decl) || ts.isObjectLiteralExpression(decl));
@@ -587,7 +665,7 @@ export class Converter {
   }
 
   private typeArgs(t: T.Type): readonly T.Type[] {
-    return this.checker.getTypeArguments(t as T.TypeReference);
+    return this.checker.getTypeArguments((this.arrayUnionElement(t) ?? t) as T.TypeReference);
   }
 
   private fnSignature(t: T.Type): T.Signature | null {
@@ -634,6 +712,8 @@ export class Converter {
       if (tuple.length < 2 || tuple.length > 4) this.fail(at, 'Tuple size');
       return `${this.rt(`Tuple${tuple.length}`)}<${tuple.map((e) => this.jtype(e, at, true)).join(', ')}>`;
     }
+    const json = this.jsonUnionJtype(t, at);
+    if (json) return json;
     if (this.isMixedUnion(t)) return 'Object';
     const n = ps[0];
     if (n.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown | ts.TypeFlags.NonPrimitive | ts.TypeFlags.Never)) return 'Object';
@@ -641,7 +721,7 @@ export class Converter {
     if (n.flags & ts.TypeFlags.Index) return 'String';
     if (this.isFloat64Array(n)) return this.rt('Float64Array');
     if (this.isAssetType(n)) return 'String';
-    if (this.checker.isArrayType(n)) return `${this.use('java.util.List')}<${this.jtype(this.typeArgs(n)[0], at, true)}>`;
+    if (this.checker.isArrayType(n) || this.isListTuple(n)) return `${this.use('java.util.List')}<${this.jtype(this.typeArgs(n)[0], at, true)}>`;
     if (this.isMap(n)) {
       const [k, v] = this.typeArgs(n);
       return `${this.rt('JsMap')}<${this.jtype(k, at, true)}, ${this.jtype(v, at, true)}>`;
@@ -672,6 +752,26 @@ export class Converter {
       return args.length ? `${name}<${args.map((a) => this.jtype(a, at, true)).join(', ')}>` : name;
     }
     return this.fail(at, `Type ${this.checker.typeToString(t)}`);
+  }
+
+  private isJsonObject(t: T.Type) {
+    const d = t.getSymbol()?.declarations?.[0];
+    return !!d && ts.isObjectLiteralExpression(d) && this.isJsonFile(d.getSourceFile());
+  }
+
+  /**
+   * A union that a JSON file's values make, such as its array's objects of slightly different shapes, as one class with
+   * every field, or a union of array types, as one list type when the arrays' elements agree in Java.
+   */
+  private jsonUnionJtype(t: T.Type, at: T.Node): string | null {
+    const ps = this.parts(t);
+    if (ps.length < 2) return null;
+    if (ps.every((p) => this.isJsonObject(p))) {
+      const d = ps[0].getSymbol()!.declarations![0];
+      return this.shapeRef(this.nonNullable(t), d, this.siteName(d) ?? this.fail(d, 'Anonymous object type'));
+    }
+    const array = this.arrayUnionElement(this.nonNullable(t));
+    return array ? `${this.use('java.util.List')}<${this.jtype(this.typeArgs(array)[0], at, true)}>` : null;
   }
 
   private intersectionJtype(n: T.IntersectionType, at: T.Node): string {
@@ -731,7 +831,7 @@ export class Converter {
     return `public final class ${decl.name.text} {\n${indent(`private ${decl.name.text}() {\n}\n\n${lines.join('\n')}`)}\n}\n`;
   }
 
-  /** Interfaces and object types become plain classes with public fields, which Gson can also fill. */
+  /** Interfaces and object types become plain classes with public fields. */
   private emitDataClass(decl: T.InterfaceDeclaration | T.TypeLiteralNode) {
     const name = this.declName(decl);
     let ext = '';
@@ -1303,7 +1403,7 @@ export class Converter {
     const settled = (t: T.Type) => !(t.flags & (ts.TypeFlags.Any | ts.TypeFlags.Never))
       && !(this.isArray(t) && this.typeArgs(this.nonNullable(t))[0].flags & (ts.TypeFlags.Any | ts.TypeFlags.Never));
     const visit = (n: T.Node) => {
-      if (ts.isIdentifier(n) && n !== d.name && this.checker.getSymbolAtLocation(n) === sym) {
+      if (ts.isIdentifier(n) && n !== d.name && this.valueSymbol(n) === sym) {
         const p = n.parent;
         const isWrite = ts.isBinaryExpression(p) && p.left === n && p.operatorToken.kind === ts.SyntaxKind.EqualsToken;
         const t = isWrite ? this.checker.getBaseTypeOfLiteralType(this.typeOf(p.right)) : this.typeOf(n);
@@ -1342,7 +1442,8 @@ export class Converter {
     }
     if (t.flags & ts.TypeFlags.Any) this.fail(d, 'Local with an implicit any type');
     const jt = this.jtype(t, d);
-    if (!d.initializer) return [`${jt} ${name};`];
+    // Undefined until it is assigned, which Java must see before it is read.
+    if (!d.initializer) return [this.isNullable(t) ? `${jt} ${name} = null;` : `${jt} ${name};`];
     return [`${jt} ${name} = ${this.expr(d.initializer, t)};`];
   }
 
@@ -1556,6 +1657,9 @@ export class Converter {
       // A literal asserted to a type is built as that type.
       let lit: T.Expression = e.expression;
       while (ts.isParenthesizedExpression(lit)) lit = lit.expression;
+      // So is a JSON file's value.
+      const json = ts.isIdentifier(lit) && !ts.isNonNullExpression(e) && !ts.isSatisfiesExpression(e) ? this.jsonImport(this.valueSymbol(lit)) : null;
+      if (json) return this.jsonValue(json, this.typeOf(e), e);
       const asserted = (ts.isAsExpression(e) || ts.isTypeAssertionExpression(e))
         && (ts.isObjectLiteralExpression(lit) || ts.isArrayLiteralExpression(lit));
       return this.expr(e.expression, asserted ? this.typeOf(e) : expected);
@@ -1648,6 +1752,8 @@ export class Converter {
     if (!sym) return this.fail(e, 'Unresolved identifier');
     const asset = this.assetPath(sym);
     if (asset !== null) return javaString(asset);
+    const json = this.jsonImport(sym);
+    if (json) return this.jsonValue(json, this.typeOf(e), e);
     if (sym.flags & ts.SymbolFlags.Alias) sym = this.checker.getAliasedSymbol(sym);
     const local = this.names.get(sym);
     if (local) return this.fn?.refs.has(sym) ? `${local}.v` : local;
@@ -1689,6 +1795,35 @@ export class Converter {
     while (mod && !ts.isModuleDeclaration(mod)) mod = mod.parent;
     if (!mod || !ts.isStringLiteral((mod as T.ModuleDeclaration).name) || !(mod as T.ModuleDeclaration).name.text.includes('*')) return null;
     return ((imp as T.ImportDeclaration).moduleSpecifier as T.StringLiteral).text;
+  }
+
+  /** For the default import of a JSON file, the file. */
+  private jsonImport(sym: T.Symbol | undefined): T.SourceFile | null {
+    if (!sym || !(sym.flags & ts.SymbolFlags.Alias)) return null;
+    const target = this.checker.getAliasedSymbol(sym);
+    const d = target.valueDeclaration ?? target.declarations?.[0];
+    return d && ts.isSourceFile(d) && this.isJsonFile(d) ? d : null;
+  }
+
+  /** A JSON file's value, read from the library's resources as the Java type for `t` the first time it is needed. */
+  private jsonValue(sf: T.SourceFile, t: T.Type, at: T.Node): string {
+    const resource = `${this.packageOf(sf).replace(/\./g, '/')}/${path.basename(sf.fileName)}`;
+    this.resources.set(resource, sf.fileName);
+    const JsJson = this.rt('JsJson');
+    return `${JsJson}.load(${javaString(resource)}, new ${JsJson}.As<${this.jtype(t, at, true)}>() {})`;
+  }
+
+  private emitJsonModule(sf: T.SourceFile): JavaFile {
+    const name = this.moduleClass(sf);
+    const f = this.newFile(this.packageOf(sf), name);
+    this.withFile(f, () => {
+      const root = (sf.statements[0] as T.ExpressionStatement).expression;
+      const t = this.typeOf(root);
+      const value = this.jsonValue(sf, t, root);
+      const get = `public static ${this.jtype(t, root)} value() {\n    return ${value};\n}`;
+      f.body = `public final class ${name} {\n${indent(`private ${name}() {\n}\n\n${get}`)}\n}\n`;
+    });
+    return f;
   }
 
   private assetTypeSet: Set<T.Type> | null = null;
@@ -2267,7 +2402,10 @@ export class Converter {
       const arity = this.lambdaArity(e, sig);
       while (params.length < arity) params.push(this.temp('u'));
       const prevRet = outer.returnType;
-      outer.returnType = ret;
+      // Without its own annotation, a lambda returns what its target type says, as TypeScript checks it.
+      const targetRet = sig?.getReturnType();
+      const generalRet = ts.TypeFlags.Any | ts.TypeFlags.Unknown | ts.TypeFlags.Void | ts.TypeFlags.TypeParameter;
+      outer.returnType = !e.type && targetRet && !(targetRet.flags & generalRet) ? targetRet : ret;
       try {
         const isVoid = (ret.flags & ts.TypeFlags.Void) !== 0 || (sig && (sig.getReturnType().flags & ts.TypeFlags.Void) !== 0);
         const predicate = sig && this.isPredicateReturn(sig.getReturnType());
@@ -2370,6 +2508,7 @@ export class Converter {
     if (ts.isPropertyAccessExpression(callee)) {
       const builtin = this.builtinMethod(e, callee);
       if (builtin !== null) return builtin;
+      if (this.isRecord(this.typeOf(callee.expression))) return `${this.propertyAccess(callee)}.apply(${this.args(args, sig)})`;
       const sym = this.checker.getSymbolAtLocation(callee.name);
       const decl = sym?.valueDeclaration ?? sym?.declarations?.[0];
       if (!decl || !this.isEngineFile(decl.getSourceFile())) return this.fail(e, `Method ${callee.name.text} of a library type`);
@@ -2425,6 +2564,22 @@ export class Converter {
     }
   }
 
+  /** Whether `e` is `Object.prototype.<name>`. */
+  private isObjectPrototype(e: T.Expression, name: string) {
+    if (!ts.isPropertyAccessExpression(e) || e.name.text !== name || !ts.isPropertyAccessExpression(e.expression)) return false;
+    const proto = e.expression;
+    return proto.name.text === 'prototype' && ts.isIdentifier(proto.expression) && proto.expression.text === 'Object' && !!this.libDecl(proto.expression);
+  }
+
+  /** `Object.prototype.hasOwnProperty.call(o, k)`. */
+  private hasOwn(e: T.Expression, o: T.Expression, k: T.Expression): string {
+    const ot = this.typeOf(o);
+    const map = this.mapTypes(ot);
+    if (map) return `${this.paren(o)}.containsKey(${this.mapKey(map.key, k)})`;
+    if (this.isDataClass(ot)) return `${this.paren(o)}.keys().contains(${this.toStr(k)})`;
+    return this.fail(e, 'hasOwnProperty of a value that is not an object');
+  }
+
   private builtinMethod(e: T.CallExpression, callee: T.PropertyAccessExpression): string | null {
     const objNode = callee.expression;
     const name = callee.name.text;
@@ -2432,6 +2587,7 @@ export class Converter {
     const sig = this.checker.getResolvedSignature(e);
     const Js = () => this.rt('Js');
     const JsArray = () => this.rt('JsArray');
+    if (name === 'call' && this.isObjectPrototype(objNode, 'hasOwnProperty') && a.length === 2) return this.hasOwn(e, a[0], a[1]);
     if (ts.isIdentifier(objNode) && this.libDecl(objNode)) {
       const g = objNode.text;
       if (g === 'Math') {
@@ -2516,6 +2672,9 @@ export class Converter {
       if (name === 'toString' && !a.length) return `${Js()}.str(${this.expr(objNode)})`;
       if (name === 'toFixed') return `${Js()}.toFixed(${this.expr(objNode)}, ${a.length ? this.expr(a[0]) : '0.0'})`;
       return this.fail(e, `Number.prototype.${name}`);
+    }
+    if (name === 'toString' && !a.length && this.parts(ot).every((p) => this.isStr(p) || this.isNum(p) || this.isBool(p))) {
+      return `${Js()}.str(${this.expr(objNode)})`;
     }
     if (this.isMap(ot)) {
       switch (name) {

@@ -7,7 +7,7 @@ import java.util.Map;
 
 /**
  * A generated data class that remembers the order its keys were first set in, as JavaScript orders an object's own
- * properties. Fields filled some other way, such as by Gson or a plain field write, follow in declaration order.
+ * properties. Fields filled some other way, such as by a plain field write, follow in declaration order.
  */
 public abstract class JsData implements JsObject {
     private transient LinkedHashSet<String> own;
