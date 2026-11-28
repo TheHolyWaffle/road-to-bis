@@ -211,6 +211,34 @@ rolls, hit chance, dps, hits and time to kill and the time-to-kill distribution.
 and the monster's inputs are read from the TypeScript side's JSON. The cases are for the calc as it ships, so the
 generator keeps out the web app's `items.ts`, which empties the calc's equipment alias table once it has read it.
 
+The rest of the calc's API has golden cases too, built the same way:
+
+- `NPCVsPlayerCalc`, 400 cases: monsters of every attack style, gear that changes what they hit (slayer helmets and
+  their parts, Neitiznot shield, Elysian spirit shield, Dinh's bulwark, Justiciar, Torag's, Rondache), random defence and
+  magic levels, defence potions, missing hitpoints and prayers. They compare the monster's attack roll and max hit, the
+  player's defence roll, hit chance, the hit distribution, damage per tick and second, average damage taken per kill and
+  user issues.
+- `scaleMonster`, 700 cases: Chambers of Xeric (party size, challenge mode, the party's combat, mining and hitpoints
+  levels), Theatre of Blood (party size, normal and entry mode), Tombs of Amascut (invocation and path levels, party
+  size), Vardorvis's current HP, every monster with phases, and every defence reduction (accursed, vulnerability, elder
+  maul, dwh, arclight, emberlight, tonalztic, seercull, bgs, ayak) on monsters with and without a defence floor, plus
+  demonbane vulnerability. They compare the whole scaled monster, key by key, and a quarter of them run a player through
+  the whole calc against it.
+- `calculateEquipmentBonusesFromGear`, 2000 random loadouts across every item, a third of them ranged weapons with valid,
+  mismatched or random ammo and blowpipes with darts, comparing bonuses, attack speed, `ammoApplicability` and the
+  canonical items.
+- The rest of the exports and the data: `getCombatStylesForCategory` and `getDefaultCombatStyle` for every category,
+  `calculateCombatLevel`, every `PotionMap` boost over a range of levels, `spellByName` for every spell (and a missing
+  one), 3000 `ammoApplicability` pairs, and `equipmentAliases`, `getMonsters()`, `availableEquipment` and `spells` field
+  by field.
+- Calc options, 300 cases, half with special-attack weapons: `loadoutName`, `detailedOutput` (the detail lines, which
+  list the steps in the order they first ran), `disableMonsterScaling`, `usingSpecialAttack` and the accuracy, attack
+  and defence roll overrides, on scaled and unscaled monsters. They compare everything the player-versus-monster cases
+  do plus min and max hit, display hit chance, damage over time, prayer drain, spec cost, support and dps, user issues and
+  the detail lines, for the calc and for its `getSpecCalc()`, which runs the sub-calcs `noInit` makes.
+
+The Java tests take about a minute and a half, most of it the time-to-kill distributions.
+
 A `Float64Array` allocates its storage a page at a time when first written, as an engine's zeroed memory is only
 committed when touched: the time-to-kill distribution allocates a ticks × HP grid, 2.8 GB for a 50,000 HP monster, of
 which it writes a small part.
@@ -218,13 +246,17 @@ which it writes a small part.
 Known differences from JavaScript: `null` and `undefined` are both `null` (so `typeof null` is `"undefined"`, and a
 spread skips an optional field that is `null` or explicitly `undefined` rather than copying it), an object literal with
 spreads keeps only the fields of its type, or of its first spread's type where that is a subtype, an array index out of
-range reads as `null` instead of throwing, a number or boolean field that TypeScript says is always there is never
-`=== undefined`, and a `Float64Array` index out of range reads as `NaN` instead of `undefined` (the same in
+range reads as `null` instead of throwing, a number or boolean field that TypeScript says is always there is never `===
+undefined` (an element of an array or of a type with an index signature, and a local holding one, can be: it is boxed,
+and reads as `NaN` or `false` where it is used as a number or boolean, or passed or stored where TypeScript's type is a
+number or boolean), and a `Float64Array` index out of range reads as `NaN` instead of `undefined` (the same in
 arithmetic, but not under `=== undefined` or `??`). `Object.keys` on a data class lists fields that were assigned
-directly after the keys set through literals, spreads, setters and JSON files, in declaration order rather than in
-the order they were assigned. A key in a JSON file that its Java class has no field for is left out, so `Object.keys`
-and spreads don't see it, and a JSON file imported as two different types is read once for each, as separate objects. The holes of `new Array(n)` are `undefined` elements, which `forEach`, `map` and `flat`
-visit rather than skip. A Map's `keys()`, `values()` and `entries()` outside a `for...of` are read into a list when they
-are called rather than iterated lazily. A `sort` comparator that isn't consistent can make Java's sort throw, where
-JavaScript gives some order.
+directly after the keys set through literals, spreads, setters and JSON files, in declaration order rather than in the
+order they were assigned. A required number or boolean field that a JSON file leaves out reads as 0 or `false`, though
+it is not one of the object's keys. A key in a JSON file that its Java class has no field for is left out, so
+`Object.keys` and spreads don't see it, and a JSON file imported as two different types is read once for each, as
+separate objects. The holes of `new Array(n)` are `undefined` elements, which `forEach`, `map` and `flat` visit rather
+than skip. A Map's `keys()`, `values()` and `entries()` outside a `for...of` are read into a list when they are called
+rather than iterated lazily. A `sort` comparator that isn't consistent can make Java's sort throw, where JavaScript
+gives some order.
 
