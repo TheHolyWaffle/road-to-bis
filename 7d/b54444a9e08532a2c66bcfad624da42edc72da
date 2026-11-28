@@ -1,0 +1,64 @@
+README.md
+  h_7743ecf5462a7a 162,176-180,188-189
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/TransformOpts.java
+  h_7743ecf5462a7a 4-5,15-33
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/dists/ClawsModule.java
+  h_7743ecf5462a7a 1-106
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/types/EquipmentPiece.java
+  h_7743ecf5462a7a 1-163
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/types/EquipmentPieceItemVars.java
+  h_7743ecf5462a7a 1-50
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/types/EquipmentStats.java
+  h_7743ecf5462a7a 1-62
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/types/Player.java
+  h_7743ecf5462a7a 1-166
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/types/PlayerBonuses.java
+  h_7743ecf5462a7a 1-74
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/types/PlayerBuffs.java
+  h_7743ecf5462a7a 1-208
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/types/PlayerCombatStyle.java
+  h_7743ecf5462a7a 1-74
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/types/PlayerDefensive.java
+  h_7743ecf5462a7a 1-86
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/types/PlayerEquipment.java
+  h_7743ecf5462a7a 1-158
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/types/PlayerOffensive.java
+  h_7743ecf5462a7a 1-86
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/types/PlayerSkills.java
+  h_7743ecf5462a7a 1-146
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/types/Spell.java
+  h_7743ecf5462a7a 1-86
+runelite/dps-calc/src/main/java/com/roadtobis/dpscalc/runtime/Float64Array.java
+  h_7743ecf5462a7a 1-58
+runelite/dps-calc/src/main/java/com/roadtobis/dpscalc/runtime/Js.java
+  h_7743ecf5462a7a 81-85
+runelite/dps-calc/src/main/java/com/roadtobis/dpscalc/runtime/JsArray.java
+  h_7743ecf5462a7a 55-62
+runelite/dps-calc/src/main/java/com/roadtobis/dpscalc/runtime/Tuple2.java
+  h_7743ecf5462a7a 4-5
+runelite/dps-calc/src/main/java/com/roadtobis/dpscalc/runtime/Tuple3.java
+  h_7743ecf5462a7a 4-6
+runelite/dps-calc/src/main/java/com/roadtobis/dpscalc/runtime/Tuple4.java
+  h_7743ecf5462a7a 4-7
+tools/ts-to-java/__tests__/converter.test.ts
+  h_7743ecf5462a7a 1-106
+tools/ts-to-java/__tests__/fixtures/element-access.ts
+  h_7743ecf5462a7a 1-201
+tools/ts-to-java/config.ts
+  h_7743ecf5462a7a 13
+tools/ts-to-java/converter.ts
+  h_7743ecf5462a7a 56-58,330-351,353-373,375-393,444,446-447,458-459,529,535,540-557,698,700-708,727-728,730,737,747,971-973,978-1004,1096-1124,1216,1231-1233,1306-1310,1382,1384,1405,1407-1409,1411-1413,1417-1426,1433,1437-1555,1569-1573,1634-1635,1637-1638,1761-1762,1764,1768-1773,1775-1776,1790-1795,1797-1799,1844-1847,2026-2029
+vite.config.ts
+  h_7743ecf5462a7a 46
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7db54444a9e08532a2c66bcfad624da42edc72da",
+  "prompts": {},
+  "humans": {
+    "h_7743ecf5462a7a": {
+      "author": "bert.degeyter <787914+TheHolyWaffle@users.noreply.github.com>"
+    }
+  }
+}
