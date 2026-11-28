@@ -6,7 +6,7 @@ import {
   allMonsters, buildMonster, buildPlayer, monsterByKey, monsterKey, playerContext,
 } from '../build-player';
 import {
-  ammoApplicability, availableEquipment, BLOWPIPE_IDS, calculateCombatLevel, calculateEquipmentBonusesFromGear, EngineMath, equipmentAliases, EquipmentCategory,
+  ammoApplicability, AmmoApplicability, availableEquipment, BLOWPIPE_IDS, calculateCombatLevel, calculateEquipmentBonusesFromGear, EngineMath, equipmentAliases, EquipmentCategory,
   getCombatStylesForCategory, getDefaultCombatStyle, getMonsters, HitDist, INITIAL_MONSTER_INPUTS, NPCVsPlayerCalc, PlayerVsNPCCalc,
   Potion, PotionMap, Prayer, scaleMonster, spellByName, spells,
   type EquipmentPiece, type Monster, type Player, type PlayerEquipment, type PlayerSkills,
@@ -478,13 +478,26 @@ const ammoKinds = ['dart', 'bolts', 'arrow', 'javelin'];
 const AMMO = bySlot.get('ammo')!;
 const KINDED_AMMO = AMMO.filter((e) => ammoKinds.some((k) => e.name.toLowerCase().includes(k)));
 
+const validAmmoCache = new Map<number, EquipmentPiece[]>();
+const validAmmo = (weapon: EquipmentPiece) => {
+  if (!validAmmoCache.has(weapon.id)) {
+    validAmmoCache.set(weapon.id, AMMO.filter((a) => ammoApplicability(weapon.id, a.id) === AmmoApplicability.INCLUDED));
+  }
+  return validAmmoCache.get(weapon.id)!;
+};
+
+const AMMO_USERS = AMMO_WEAPONS.filter((w) => validAmmo(w).length);
+
 const equipmentCases = () => {
   const r = rng(6);
   return Array.from({ length: 2000 }, (_, i) => {
     const equipment = equipmentFrom((s) => (r() < 0.15 ? null : pick(r, bySlot.get(s)!)));
     if (i % 3 === 0) {
-      equipment.weapon = pick(r, AMMO_WEAPONS);
-      equipment.ammo = r() < 0.7 ? pick(r, KINDED_AMMO) : pick(r, AMMO);
+      equipment.weapon = r() < 0.7 ? pick(r, AMMO_USERS) : pick(r, AMMO_WEAPONS);
+      const valid = validAmmo(equipment.weapon);
+      const p = r();
+      if (p < 0.6 && valid.length) equipment.ammo = pick(r, valid);
+      else equipment.ammo = p < 0.85 ? pick(r, KINDED_AMMO) : pick(r, AMMO);
       // Blowpipes take their dart from item vars.
       if (BLOWPIPE_IDS.includes(equipment.weapon.id) && r() < 0.7) {
         const dart = pick(r, KINDED_AMMO.filter((e) => e.name.toLowerCase().includes('dart')));
