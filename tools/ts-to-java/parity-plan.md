@@ -6,8 +6,8 @@ Workers branch from it as `dps-java/<slug>` and are merged back with `git merge 
 ## Status
 
 - `--report` unsupported constructs: 0 after chunk 4 (3 after 3, 24 after 2, 71 after 1; baseline 134, 2026-11-28). Full calc in `config.ts`, compiles; 80 Java files + 3 JSON resources
-- Running worker: chunk 6, thread `mcp:launch:ae9f66fed68acfacb44459dc5db40d06efeda320479eb698498ca567089da393` ([link](t3-thread://v2/f6329901-7b5b-4e6a-9250-727871a66da8/mcp:launch:ae9f66fed68acfacb44459dc5db40d06efeda320479eb698498ca567089da393)), branch `dps-java/extra-parity`
-- Coordinator heartbeat: scheduled task `scheduled-task:9df302ec-2c01-4222-91ad-7e6e54c2c1a1` (every 10 min, fallback; workers notify the coordinator thread when done; the coordinator settles each worker thread after merging)
+- Running worker: none. **Done** (2026-11-28): full parity reached, upstream bump to 69eb3b45 passed and is kept.
+- Coordinator heartbeat: scheduled task `scheduled-task:9df302ec-2c01-4222-91ad-7e6e54c2c1a1`, disabled.
 
 ## Chunks
 
@@ -18,7 +18,7 @@ Workers branch from it as `dps-java/<slug>` and are merged back with `git merge 
 | 3 | builtins | `Object.keys/entries`, `Number.isFinite`, `Array.fill/flat`, `String.split`, `Map.values`, for-of over non-arrays, `string \| string[]` and other mixed unions, `process.env`, `console.warn`, throwing non-Errors, implicit-any locals, `never`, unresolved properties/identifiers, UI-only types (`StaticImageData`, image imports), `toFixed`, javac gaps (`Js.or` overloads, `new Array(n)`), un-skip `asHistogram` (getHtk uses it) | merged | mcp:launch:8ef7f332… (settled) | 24→3 (only JSON data globals left). 12 more entries; `skip` now empty |
 | 4 | data | JSON imports (equipment.json, spells.json, monsters) loaded as Java resources; full calc (PlayerVsNPCCalc, NPCVsPlayerCalc, all `dps-calc.ts` exports) in `config.ts`, compiling; Java smoke test | merged | mcp:launch:657d5896… (settled) | merged old chunks 4+5. 3→0. JSON copied to `src/generated/resources` (checked by `--check`), own parser `JsJson`, no Gson. `fullCalcConfig` removed; `skip` holds UI-only utils members. Smoke test matches TS exactly |
 | 5 | pvn-golden | Java golden test for `player-vs-npc.json` (all fields), Java-side player building from item ids; fix semantic diffs until green | merged | mcp:launch:1a6b2b52… (settled) | 800/800 on every field, ~46 s. Float64Array paged allocation fixed an OOM on high-HP TTK grids |
-| 6 | extra-parity | Golden coverage for `calculateEquipmentBonusesFromGear`, `scaleMonster` (raids), `NPCVsPlayerCalc`, `getTtkDistribution`; then the upstream-bump check | running | mcp:launch:ae9f66fe… | upstream-bump check done by the coordinator after this chunk |
+| 6 | extra-parity | Golden coverage for `calculateEquipmentBonusesFromGear`, `scaleMonster` (raids), `NPCVsPlayerCalc`, `getTtkDistribution`; then the upstream-bump check | merged | mcp:launch:ae9f66fe… (settled) | npc-vs-player 400, scale-monster 700, equipment 2000, calc-opts 300, API 6 suites, all green. Fixed unchecked index reads (boxed, no `=== undefined` folding). Java suite ~2 min |
 
 ## Notes
 
@@ -31,3 +31,4 @@ Workers branch from it as `dps-java/<slug>` and are merged back with `git merge 
 - 2026-11-28 15:02–16:30: account usage limit paused chunk 5 and the coordinator; T3 auto-resumed both. A worker run that fails this way can't notify, so heartbeats must check run status (failed / idle) too.
 - Chunk 5: our `src/engine/items.ts` empties the calc's `equipmentAliases` for speed; the golden generator now avoids importing it so TS goldens run the calc as shipped (full alias table), matching Java.
 - Upstream-bump trial (2026-11-28, scratch worktree, upstream 69eb3b45, 2 commits ahead): converts with --report 0, but Java NPEs in getHitChance: `FREEZE_THRESHOLD_NPCS[id]` (number index signature) unboxed to double, and `threshold !== undefined` folded to `true`. Added to chunk 6's scope. Re-run the bump check after chunk 6.
+- Final upstream bump: submodule 3da927f4 → 69eb3b45 (freeze thresholds, Ocellus P3 Untethered). Regenerated with no converter changes; every suite, `npm test`, typecheck and build pass. Committed as `Update the DPS calc to upstream 69eb3b45`.
