@@ -1,0 +1,90 @@
+README.md
+  h_7743ecf5462a7a 162-163,179-183,192-197
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/enums/MonsterAttribute.java
+  h_7743ecf5462a7a 1-24
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/enums/MonsterAttributeModule.java
+  h_7743ecf5462a7a 1-17
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/AlwaysMaxHitMonsters.java
+  h_7743ecf5462a7a 1-67
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/ConstantsModule.java
+  h_7743ecf5462a7a 1-227
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/TransformOpts.java
+  h_7743ecf5462a7a 5,7,16,26
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/scaling/ChambersOfXericModule.java
+  h_7743ecf5462a7a 1-138
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/scaling/PhasesModule.java
+  h_7743ecf5462a7a 1-37
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/scaling/SkillMeta.java
+  h_7743ecf5462a7a 1-91
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/types/BurnImmunity.java
+  h_7743ecf5462a7a 1-11
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/types/EquipmentPiece.java
+  h_7743ecf5462a7a 34,62
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/types/EquipmentPieceItemVars.java
+  h_7743ecf5462a7a 5,7,18,30
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/types/EquipmentStats.java
+  h_7743ecf5462a7a 5,7,20,34
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/types/Monster.java
+  h_7743ecf5462a7a 1-223
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/types/MonsterDefensive.java
+  h_7743ecf5462a7a 1-137
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/types/MonsterImmunities.java
+  h_7743ecf5462a7a 1-41
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/types/MonsterInputs.java
+  h_7743ecf5462a7a 1-185
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/types/MonsterInputsDefenceReductions.java
+  h_7743ecf5462a7a 1-149
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/types/MonsterOffensive.java
+  h_7743ecf5462a7a 1-101
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/types/MonsterSkills.java
+  h_7743ecf5462a7a 1-101
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/types/MonsterWeakness.java
+  h_7743ecf5462a7a 1-53
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/types/PartialMonsterSkills.java
+  h_7743ecf5462a7a 1-101
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/types/Player.java
+  h_7743ecf5462a7a 36,64
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/types/PlayerBonuses.java
+  h_7743ecf5462a7a 5,7,22,38
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/types/PlayerBuffs.java
+  h_7743ecf5462a7a 5,8,45,83
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/types/PlayerCombatStyle.java
+  h_7743ecf5462a7a 5,7,22,38
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/types/PlayerDefensive.java
+  h_7743ecf5462a7a 5,7,24,42
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/types/PlayerEquipment.java
+  h_7743ecf5462a7a 5,7,36,66
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/types/PlayerOffensive.java
+  h_7743ecf5462a7a 5,7,24,42
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/types/PlayerSkills.java
+  h_7743ecf5462a7a 5,7,34,62
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/types/Spell.java
+  h_7743ecf5462a7a 5,7,24,42
+runelite/dps-calc/src/main/java/com/roadtobis/dpscalc/runtime/Js.java
+  h_7743ecf5462a7a 97-100,229-260
+runelite/dps-calc/src/main/java/com/roadtobis/dpscalc/runtime/JsObject.java
+  h_7743ecf5462a7a 1-27
+runelite/dps-calc/src/main/java/com/roadtobis/dpscalc/runtime/Tuple2.java
+  h_7743ecf5462a7a 3,7,10-17,20
+runelite/dps-calc/src/main/java/com/roadtobis/dpscalc/runtime/Tuple3.java
+  h_7743ecf5462a7a 3,8,11-22,26
+runelite/dps-calc/src/main/java/com/roadtobis/dpscalc/runtime/Tuple4.java
+  h_7743ecf5462a7a 3,9,12-27,32
+tools/ts-to-java/__tests__/fixtures/object-types.ts
+  h_7743ecf5462a7a 1-166
+tools/ts-to-java/config.ts
+  h_7743ecf5462a7a 13-16
+tools/ts-to-java/converter.ts
+  h_7743ecf5462a7a 56-70,120-127,146,148-167,176,178,250-281,288-291,297-376,445-469,532-534,536-537,595-598,600,602,614,617-619,624-626,631-633,639-653,705,718,722-744,748-749,908-909,1384-1391,1395-1398,1483-1490,1500-1501,1525-1550,1574,1614-1615,1621-1622,1664-1667,1956-1957,1963-1980,1985-1990,2010,2039-2040,2043-2049,2076-2107
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c0017a9a63caede1d3d7927c6d2da336ab59b57d",
+  "prompts": {},
+  "humans": {
+    "h_7743ecf5462a7a": {
+      "author": "bert.degeyter <787914+TheHolyWaffle@users.noreply.github.com>"
+    }
+  }
+}
