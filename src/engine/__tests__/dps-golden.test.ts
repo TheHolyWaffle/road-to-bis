@@ -6,9 +6,19 @@ import {
   allMonsters, buildMonster, buildPlayer, monsterByKey, monsterKey, playerContext,
 } from '../build-player';
 import {
-  availableEquipment, EngineMath, equipmentAliases, EquipmentCategory, getCombatStylesForCategory, HitDist, PlayerVsNPCCalc, Potion, spells,
-  type EquipmentPiece, type PlayerEquipment,
+  ammoApplicability, availableEquipment, BLOWPIPE_IDS, calculateCombatLevel, calculateEquipmentBonusesFromGear, EngineMath, equipmentAliases, EquipmentCategory,
+  getCombatStylesForCategory, getDefaultCombatStyle, getMonsters, HitDist, INITIAL_MONSTER_INPUTS, NPCVsPlayerCalc, PlayerVsNPCCalc,
+  Potion, PotionMap, Prayer, scaleMonster, spellByName, spells,
+  type EquipmentPiece, type Monster, type Player, type PlayerEquipment, type PlayerSkills,
 } from '../dps-calc';
+import { getCanonicalEquipment, WEAPON_SPEC_COSTS } from '@/lib/Equipment';
+import {
+  MONSTER_PHASES_BY_ID, TOB_EM_MONSTER_IDS, TOB_MONSTER_IDS, TOMBS_OF_AMASCUT_MONSTER_IDS,
+} from '@/lib/constants';
+import { getDefenceFloor } from '@/lib/scaling/DefenceReduction';
+import { MonsterAttribute } from '@/enums/MonsterAttribute';
+import { FeatureStatus } from '@/utils';
+import type { CalcOpts } from '@/lib/BaseCalc';
 import recommendedEquipment from '../../data/recommended-equipment.json';
 import { emptyEquipment } from '../empty-player';
 import { maxedSettings } from './maxed-settings';
@@ -229,57 +239,362 @@ const recommendedLoadout = (r: Rng) => {
   return { monster: matches.length ? pick(r, matches) : pick(r, allMonsters), equipment, family };
 };
 
+/** A player and monster for the loadout, and what the Java test builds the same ones from. */
+const loadoutCase = (r: Rng, loadout: { monster: Monster | Omit<Monster, 'inputs'>, equipment: PlayerEquipment, family?: Family }, inputs?: Monster['inputs']) => {
+  const monster = buildMonster(monsterKey(loadout.monster));
+  if (inputs) monster.inputs = inputs;
+  const { equipment } = loadout;
+  const weapon = equipment.weapon;
+  if (weapon?.isTwoHanded) equipment.shield = null;
+  const styles = getCombatStylesForCategory(weapon?.category ?? EquipmentCategory.UNARMED);
+  const usable = styles.length ? styles : getCombatStylesForCategory(EquipmentCategory.UNARMED);
+  const preferred = usable.filter((st) => loadout.family && familyOf(st.type) === loadout.family);
+  const style = pick(r, preferred.length ? preferred : usable);
+  const spell = style.type === 'magic' && r() < 0.8 ? pick(r, spells) : null;
+  const family = familyOf(style.type);
+  const ctx = playerContext(family, randomSettings(r, family), r() < 0.3, monster);
+  const player = buildPlayer({ equipment, style, spell }, ctx);
+  const input = {
+    items: Object.fromEntries(SLOTS.map((s) => [s, equipment[s]?.id ?? null])),
+    monster: monsterInput(monster),
+    style: { name: style.name, type: style.type, stance: style.stance },
+    spell: spell?.name ?? null,
+  };
+  return { input, player, monster };
+};
+
+// Some monsters share a key; the index says which one buildMonster found.
+const monsterInput = (monster: Monster) => ({
+  index: allMonsters.indexOf(monsterByKey.get(monsterKey(monster))!),
+  id: monster.id,
+  name: monster.name,
+  version: monster.version,
+  inputs: monster.inputs,
+});
+
+/** The player without its gear, which the Java test builds from item ids. */
+const withoutGear = (player: Player) => ({ ...player, equipment: emptyEquipment() });
+
+const errorOf = (f: () => Record<string, unknown>) => {
+  try {
+    return f();
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+};
+
+const pvnResults = (calc: PlayerVsNPCCalc) => {
+  const dist = calc.getDistribution();
+  return {
+    maxAttackRoll: calc.getMaxAttackRoll(),
+    npcDefenceRoll: calc.getNPCDefenceRoll(),
+    hitChance: calc.getHitChance(),
+    max: calc.getMax(),
+    expectedDamage: dist.getExpectedDamage(),
+    expectedAttackSpeed: calc.getExpectedAttackSpeed(),
+    dps: calc.getDps(),
+    htk: calc.getHtk(),
+    ttk: calc.getTtk(),
+    ttkDistribution: [...calc.getTtkDistribution()],
+  };
+};
+
 const playerVsNpcCases = () => {
   const r = rng(3);
   return Array.from({ length: 800 }, (_, i) => {
-    const loadout = i % 2 ? recommendedLoadout(r) : randomLoadout(r);
-    const monster = buildMonster(monsterKey(loadout.monster));
-    const { equipment } = loadout;
-    const weapon = equipment.weapon;
-    if (weapon?.isTwoHanded) equipment.shield = null;
-    const styles = getCombatStylesForCategory(weapon?.category ?? EquipmentCategory.UNARMED);
-    const usable = styles.length ? styles : getCombatStylesForCategory(EquipmentCategory.UNARMED);
-    const preferred = usable.filter((st) => loadout.family && familyOf(st.type) === loadout.family);
-    const style = pick(r, preferred.length ? preferred : usable);
-    const spell = style.type === 'magic' && r() < 0.8 ? pick(r, spells) : null;
-    const family = familyOf(style.type);
-    const ctx = playerContext(family, randomSettings(r, family), r() < 0.3, monster);
-    const player = buildPlayer({ equipment, style, spell }, ctx);
-    let expected: Record<string, unknown>;
-    try {
-      const calc = new PlayerVsNPCCalc(player, monster);
-      const dist = calc.getDistribution();
-      expected = {
-        maxAttackRoll: calc.getMaxAttackRoll(),
-        npcDefenceRoll: calc.getNPCDefenceRoll(),
-        hitChance: calc.getHitChance(),
-        max: calc.getMax(),
-        expectedDamage: dist.getExpectedDamage(),
-        expectedAttackSpeed: calc.getExpectedAttackSpeed(),
-        dps: calc.getDps(),
-        htk: calc.getHtk(),
-        ttk: calc.getTtk(),
-        ttkDistribution: [...calc.getTtkDistribution()],
-      };
-    } catch (e) {
-      expected = { error: (e as Error).message };
-    }
-    // What the Java test builds the same player and monster from, through the converted calc's own data.
-    const input = {
-      items: Object.fromEntries(SLOTS.map((s) => [s, equipment[s]?.id ?? null])),
-      monster: {
-        // Some monsters share a key; the index says which one buildMonster found.
-        index: allMonsters.indexOf(monsterByKey.get(monsterKey(monster))!),
-        id: monster.id,
-        name: monster.name,
-        version: monster.version,
-        inputs: monster.inputs,
-      },
-      style: { name: style.name, type: style.type, stance: style.stance },
-      spell: spell?.name ?? null,
-    };
+    const { input, player, monster } = loadoutCase(r, i % 2 ? recommendedLoadout(r) : randomLoadout(r));
+    const expected = errorOf(() => pvnResults(new PlayerVsNPCCalc(player, monster)));
     return {
       input, player, monster, expected,
+    };
+  });
+};
+
+// ---- NPC vs player ----
+
+/** Gear that changes what a monster hits, with the monsters it is for. */
+const DEFENSIVE_GEAR: [slot: keyof PlayerEquipment, item: string, monsters: string[]][] = [
+  ['head', 'Nose peg', ['Aberrant spectre']],
+  ['head', 'Face mask', ['Dust devil']],
+  ['head', 'Earmuffs', ['Banshee']],
+  ['head', 'Spiny helmet', ['Wall beast']],
+  ['head', 'Reinforced goggles', ['Sourhog']],
+  ['head', 'Slayer helmet (i)', ['Aberrant spectre', 'Dust devil', 'Banshee', 'Wall beast', 'Sourhog']],
+  ['shield', 'Neitiznot shield', ['Ice troll female', 'Thrower Troll', 'Thrower troll (Trollheim)']],
+  ['shield', 'Elysian spirit shield', []],
+  ['shield', "Dinh's bulwark", []],
+  ['shield', 'Rondache', []],
+  ['body', 'Justiciar chestguard', []],
+  ['body', "Torag's platebody", []],
+];
+const JUSTICIAR: [keyof PlayerEquipment, string][] = [['head', 'Justiciar faceguard'], ['body', 'Justiciar chestguard'], ['legs', 'Justiciar legguards']];
+const TORAGS: [keyof PlayerEquipment, string][] = [['head', "Torag's helm"], ['body', "Torag's platebody"], ['legs', "Torag's platelegs"], ['weapon', "Torag's hammers"]];
+
+const styledMonsters = allMonsters.filter((m) => m.style);
+const byStyle = (st: string) => styledMonsters.filter((m) => m.style === st);
+const DEFENCE_POTIONS = [Potion.DEFENCE, Potion.SUPER_DEFENCE, Potion.SUPER_COMBAT, Potion.OVERLOAD_PLUS, Potion.FORGOTTEN_BREW];
+
+const npcVsPlayerCases = () => {
+  const r = rng(4);
+  const prayers = Object.values(Prayer).filter((p): p is Prayer => typeof p === 'number');
+  return Array.from({ length: 400 }, (_, i) => {
+    const loadout = i % 2 ? recommendedLoadout(r) : randomLoadout(r);
+    const kind = int(r, 0, 4);
+    if (kind === 0) loadout.monster = pick(r, byStyle('magic'));
+    else if (kind === 1) loadout.monster = pick(r, byStyle('ranged'));
+    else if (kind === 2) loadout.monster = pick(r, styledMonsters);
+    else if (kind === 3) {
+      const [slot, item, monsters] = pick(r, DEFENSIVE_GEAR);
+      const set = item.startsWith('Justiciar') ? JUSTICIAR : item.startsWith('Torag') ? TORAGS : [[slot, item] as const];
+      for (const [s, name] of set) loadout.equipment[s] = byName.get(name) ?? null;
+      const named = allMonsters.filter((m) => monsters.includes(m.name));
+      loadout.monster = named.length && r() < 0.8 ? pick(r, named) : pick(r, styledMonsters);
+    }
+    const { input, player, monster } = loadoutCase(r, loadout);
+    player.skills.def = int(r, 1, 99);
+    player.skills.magic = int(r, 1, 99);
+    player.skills.hp = int(r, 10, 99);
+    const potion = r() < 0.5 ? pick(r, DEFENCE_POTIONS) : null;
+    if (potion !== null) {
+      for (const [k, v] of Object.entries(PotionMap[potion].calculateFn(player.skills)) as [keyof PlayerSkills, number][]) player.boosts[k] = v;
+    }
+    // Torag's set effect is from missing hitpoints.
+    if (r() < 0.4) player.boosts.hp = -int(r, 0, player.skills.hp - 1);
+    if (r() < 0.6) player.prayers = Array.from(new Set(Array.from({ length: int(r, 1, 3) }, () => pick(r, prayers))));
+    if (r() < 0.2) {
+      const styles = getCombatStylesForCategory(player.equipment.weapon?.category ?? EquipmentCategory.UNARMED);
+      if (styles.length) player.style = pick(r, styles);
+      Object.assign(player, calculateEquipmentBonusesFromGear(player, monster));
+    }
+    const expected = errorOf(() => {
+      const calc = new NPCVsPlayerCalc(player, monster);
+      return {
+        npcMaxAttackRoll: calc.getNPCMaxAttackRoll(),
+        npcMaxHit: calc.getNPCMaxHit(),
+        playerDefenceRoll: calc.getPlayerDefenceRoll(),
+        hitChance: calc.getHitChance(),
+        expectedDamage: calc.getDistribution().getExpectedDamage(),
+        hits: calc.getDistribution().singleHitsplat.hits.map((h) => [h.probability, h.getSum()]),
+        dpt: calc.getDpt(),
+        dps: calc.getDps(),
+        averageDamageTaken: calc.getAverageDamageTaken() ?? null,
+        userIssues: calc.userIssues,
+      };
+    });
+    return {
+      input: { ...input, style: { name: player.style.name, type: player.style.type, stance: player.style.stance } },
+      player: withoutGear(player),
+      expected,
+    };
+  });
+};
+
+// ---- Monster scaling ----
+
+const idsIn = (ids: number[]) => allMonsters.filter((m) => ids.includes(m.id));
+const COX = allMonsters.filter((m) => m.attributes.includes(MonsterAttribute.XERICIAN));
+const TOB = idsIn([...TOB_MONSTER_IDS, ...TOB_EM_MONSTER_IDS]);
+const TOA = idsIn(TOMBS_OF_AMASCUT_MONSTER_IDS);
+const VARDORVIS = allMonsters.filter((m) => m.name === 'Vardorvis');
+const PHASED = allMonsters.filter((m) => MONSTER_PHASES_BY_ID[m.id]);
+const FLOORED = allMonsters.filter((m) => getDefenceFloor({ ...m, inputs: INITIAL_MONSTER_INPUTS }) > 0);
+
+const randomReductions = (r: Rng): Monster['inputs']['defenceReductions'] => {
+  const some = (lo: number, hi: number) => (r() < 0.35 ? int(r, lo, hi) : 0);
+  return {
+    vulnerability: r() < 0.3,
+    accursed: r() < 0.2,
+    elderMaul: some(1, 3),
+    dwh: some(1, 4),
+    arclight: some(1, 3),
+    emberlight: some(1, 3),
+    bgs: some(1, 600),
+    tonalztic: some(1, 3),
+    seercull: some(1, 60),
+    ayak: some(1, 120),
+  };
+};
+
+const randomInputs = (r: Rng, m: Omit<Monster, 'inputs'>, kind: string): Monster['inputs'] => {
+  const inputs: Monster['inputs'] = {
+    ...INITIAL_MONSTER_INPUTS,
+    monsterCurrentHp: int(r, 0, m.skills.hp),
+    defenceReductions: kind === 'reductions' || r() < 0.25 ? randomReductions(r) : INITIAL_MONSTER_INPUTS.defenceReductions,
+  };
+  if (kind === 'cox') {
+    inputs.partySize = r() < 0.5 ? int(r, 1, 5) : int(r, 1, 100);
+    inputs.isFromCoxCm = r() < 0.5;
+    inputs.partyMaxCombatLevel = int(r, 3, 126);
+    inputs.partySumMiningLevel = int(r, 1, 99 * inputs.partySize);
+    inputs.partyMaxHpLevel = int(r, 10, 99);
+  } else if (kind === 'tob') {
+    inputs.partySize = int(r, 0, 6);
+  } else if (kind === 'toa') {
+    inputs.toaInvocationLevel = 5 * int(r, 0, 120);
+    inputs.toaPathLevel = int(r, -1, 7);
+    inputs.partySize = int(r, 0, 9);
+  } else if (kind === 'vardorvis') {
+    inputs.monsterCurrentHp = int(r, 0, 1400);
+  } else if (kind === 'phase') {
+    inputs.phase = pick(r, MONSTER_PHASES_BY_ID[m.id]);
+  }
+  if (r() < 0.15) inputs.demonbaneVulnerability = int(r, 0, 200);
+  return inputs;
+};
+
+const SCALING_POOLS: [string, Omit<Monster, 'inputs'>[]][] = [
+  ['cox', COX], ['tob', TOB], ['toa', TOA], ['vardorvis', VARDORVIS], ['phase', PHASED], ['reductions', FLOORED], ['reductions', allMonsters],
+];
+
+const scaleMonsterCases = () => {
+  const r = rng(5);
+  return Array.from({ length: 700 }, (_, i) => {
+    const [kind, pool] = SCALING_POOLS[i % SCALING_POOLS.length];
+    const base = pick(r, pool);
+    const monster = { ...buildMonster(monsterKey(base)), inputs: randomInputs(r, base, kind) };
+    const scaled = scaleMonster(monster);
+    // A player against every fourth one, through the whole calc.
+    let calc;
+    if (i % 4 === 0) {
+      const loadout = r() < 0.5 ? recommendedLoadout(r) : randomLoadout(r);
+      loadout.monster = base;
+      const c = loadoutCase(r, loadout, monster.inputs);
+      calc = { input: c.input, player: withoutGear(c.player), expected: errorOf(() => pvnResults(new PlayerVsNPCCalc(c.player, c.monster))) };
+    }
+    return {
+      kind, monster: monsterInput(monster), scaled, calc,
+    };
+  });
+};
+
+// ---- Equipment ----
+
+const weaponsIn = (categories: EquipmentCategory[]) => bySlot.get('weapon')!.filter((e) => categories.includes(e.category as EquipmentCategory));
+const AMMO_WEAPONS = [
+  ...weaponsIn([EquipmentCategory.BOW, EquipmentCategory.CROSSBOW, EquipmentCategory.THROWN, EquipmentCategory.CHINCHOMPA, EquipmentCategory.GUN]),
+  ...bySlot.get('weapon')!.filter((e) => BLOWPIPE_IDS.includes(e.id)),
+];
+const ammoKinds = ['dart', 'bolts', 'arrow', 'javelin'];
+const AMMO = bySlot.get('ammo')!;
+const KINDED_AMMO = AMMO.filter((e) => ammoKinds.some((k) => e.name.toLowerCase().includes(k)));
+
+const equipmentCases = () => {
+  const r = rng(6);
+  return Array.from({ length: 2000 }, (_, i) => {
+    const equipment = equipmentFrom((s) => (r() < 0.15 ? null : pick(r, bySlot.get(s)!)));
+    if (i % 3 === 0) {
+      equipment.weapon = pick(r, AMMO_WEAPONS);
+      equipment.ammo = r() < 0.7 ? pick(r, KINDED_AMMO) : pick(r, AMMO);
+      // Blowpipes take their dart from item vars.
+      if (BLOWPIPE_IDS.includes(equipment.weapon.id) && r() < 0.7) {
+        const dart = pick(r, KINDED_AMMO.filter((e) => e.name.toLowerCase().includes('dart')));
+        equipment.weapon = { ...equipment.weapon, itemVars: { blowpipeDartId: dart.id, blowpipeDartName: dart.name } };
+      }
+    }
+    const { input, player, monster } = loadoutCase(r, { monster: pick(r, allMonsters), equipment });
+    const weapon = player.equipment.weapon;
+    return {
+      input: { ...input, itemVars: weapon?.itemVars ?? null },
+      player: withoutGear(player),
+      expected: {
+        bonuses: player.bonuses,
+        offensive: player.offensive,
+        defensive: player.defensive,
+        attackSpeed: player.attackSpeed,
+        ammoApplicability: ammoApplicability(weapon?.id, player.equipment.ammo?.id),
+        canonicalIds: (() => {
+          const canonical = getCanonicalEquipment(player.equipment);
+          return Object.fromEntries(SLOTS.map((s) => [s, canonical[s]?.id ?? null]));
+        })(),
+        monsterId: monster.id,
+      },
+    };
+  });
+};
+
+// ---- The rest of the API, and the data ----
+
+const apiCases = () => {
+  const r = rng(7);
+  const categories = Object.values(EquipmentCategory);
+  const skillsAt = (f: () => number): PlayerSkills => ({
+    atk: f(), def: f(), hp: f(), magic: f(), prayer: f(), ranged: f(), str: f(), mining: f(), herblore: f(), farming: f(),
+  });
+  const levels = [1, 2, 10, 13, 25, 40, 50, 60, 70, 75, 80, 90, 98, 99, 110, 120];
+  const potionSkills = [...levels.map((l) => skillsAt(() => l)), ...Array.from({ length: 30 }, () => skillsAt(() => int(r, 1, 120)))];
+  const potions = Object.values(Potion).filter((p): p is Potion => typeof p === 'number');
+  return {
+    combatStyles: categories.map((c) => [c, getCombatStylesForCategory(c), getDefaultCombatStyle(c)]),
+    combatLevels: Array.from({ length: 400 }, () => {
+      const skills = skillsAt(() => int(r, 1, 99));
+      return [skills, calculateCombatLevel(skills)];
+    }),
+    potions: potions.map((p) => [p, PotionMap[p].name, PotionMap[p].order, potionSkills.map((s) => [s, PotionMap[p].calculateFn(s)])]),
+    spells: [...spells.map((s) => s.name), 'Not a spell', ''].map((n) => [n, spellByName(n)]),
+    ammoApplicability: Array.from({ length: 3000 }, () => {
+      const weapon = r() < 0.1 ? undefined : (r() < 0.6 ? pick(r, AMMO_WEAPONS) : pick(r, bySlot.get('weapon')!)).id;
+      const ammo = r() < 0.1 ? undefined : (r() < 0.6 ? pick(r, KINDED_AMMO) : pick(r, AMMO)).id;
+      return [weapon ?? null, ammo ?? null, ammoApplicability(weapon, ammo)];
+    }),
+    equipmentAliases,
+    monsters: getMonsters(),
+    equipment: availableEquipment,
+    spellList: spells,
+  };
+};
+
+// ---- Calc options ----
+
+const SPEC_WEAPONS = Object.keys(WEAPON_SPEC_COSTS).map((n) => byName.get(n)).filter((e): e is EquipmentPiece => !!e);
+
+const calcOptsCases = () => {
+  const r = rng(8);
+  return Array.from({ length: 300 }, (_, i) => {
+    const loadout = i % 2 ? recommendedLoadout(r) : randomLoadout(r);
+    if (r() < 0.6) loadout.equipment.weapon = pick(r, SPEC_WEAPONS);
+    let inputs: Monster['inputs'] | undefined;
+    if (r() < 0.3) {
+      const [kind, pool] = pick(r, SCALING_POOLS);
+      loadout.monster = pick(r, pool);
+      inputs = randomInputs(r, loadout.monster, kind);
+    }
+    const { input, player, monster } = loadoutCase(r, loadout, inputs);
+    if (r() < 0.3) player.buffs.soulreaperStacks = int(r, 0, 5);
+    const opts: CalcOpts = {};
+    if (r() < 0.5) opts.loadoutName = `loadout ${i}`;
+    if (r() < 0.6) opts.detailedOutput = true;
+    if (r() < 0.25) opts.disableMonsterScaling = true;
+    if (r() < 0.3) opts.usingSpecialAttack = true;
+    if (r() < 0.25) {
+      opts.overrides = {};
+      if (r() < 0.5) opts.overrides.accuracy = r();
+      if (r() < 0.5) opts.overrides.attackRoll = int(r, 0, 60_000);
+      if (r() < 0.5) opts.overrides.defenceRoll = int(r, 0, 60_000);
+    }
+    const results = (calc: PlayerVsNPCCalc) => ({
+      ...pvnResults(calc),
+      minAndMax: calc.getMinAndMax(),
+      displayHitChance: calc.getDisplayHitChance(),
+      doTExpected: calc.getDoTExpected(),
+      doTMax: calc.getDoTMax(),
+      attackSpeed: calc.getAttackSpeed(),
+      dpt: calc.getDpt(),
+      prayerTicks: calc.getPrayerTicks(),
+      prayerDuration: calc.getPrayerDuration(),
+      specCost: calc.getSpecCost() ?? null,
+      specSupported: calc.isSpecSupported(),
+      specDps: calc.getSpecCost() || calc.isSpecSupported() === FeatureStatus.IMPLEMENTED ? calc.getSpecDps() : null,
+      userIssues: calc.userIssues,
+      details: calc.details,
+    });
+    const expected = errorOf(() => {
+      const calc = new PlayerVsNPCCalc(player, monster, opts);
+      const out = results(calc);
+      const spec = calc.getSpecCalc();
+      return { ...out, spec: spec ? results(spec) : null };
+    });
+    return {
+      input, opts, player: withoutGear(player), expected,
     };
   });
 };
@@ -295,5 +610,10 @@ describe.skipIf(!process.env.DPS_GOLDEN)('golden cases for the Java calc', () =>
     write('hit-dist.json', hitDistCases());
     write('math.json', mathCases());
     write('player-vs-npc.json', playerVsNpcCases());
-  });
+    write('npc-vs-player.json', npcVsPlayerCases());
+    write('scale-monster.json', scaleMonsterCases());
+    write('equipment.json', equipmentCases());
+    write('api.json', [apiCases()]);
+    write('calc-opts.json', calcOptsCases());
+  }, 600_000);
 });

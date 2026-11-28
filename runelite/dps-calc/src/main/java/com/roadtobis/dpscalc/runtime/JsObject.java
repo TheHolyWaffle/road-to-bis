@@ -29,7 +29,12 @@ public interface JsObject {
         Set<String> p = new HashSet<>(Arrays.asList(present));
         List<String> order = new ArrayList<>(src.keys());
         for (String k : always) {
-            if (!order.contains(k)) {
+            if (order.contains(k)) {
+                continue;
+            }
+            if (src instanceof JsData && target instanceof JsData && ((JsData) src).isAbsent(k)) {
+                ((JsData) target).absent(k);
+            } else {
                 order.add(k);
             }
         }
