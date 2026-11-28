@@ -2607,7 +2607,7 @@ export class Converter {
       case 'BigInt': return `${this.use('java.math.BigInteger')}.valueOf((long) ${this.paren(a[0])})`;
       case 'Number': return this.isNum(this.typeOf(a[0])) ? this.expr(a[0]) : `${this.rt('Js')}.toNumber(${this.expr(a[0])})`;
       case 'String': return this.toStr(a[0]);
-      case 'isNaN': return `Double.isNaN(${this.expr(a[0])})`;
+      case 'isNaN': return `Double.isNaN(${this.mayBeNull(a[0]) ? `${this.rt('Js')}.num(${this.expr(a[0])})` : this.expr(a[0])})`;
       case 'Error': return `${this.rt('Js')}.error(${a.length ? this.expr(a[0]) : '""'})`;
       case 'parseInt': return `${this.rt('Js')}.parseInt(${[this.toStr(a[0]), ...a.slice(1).map((x) => this.expr(x))].join(', ')})`;
       case 'Array': return this.newArray(e, a);
@@ -2642,8 +2642,9 @@ export class Converter {
     if (ts.isIdentifier(objNode) && this.libDecl(objNode)) {
       const g = objNode.text;
       if (g === 'Math') {
-        const direct = ['floor', 'ceil', 'sqrt', 'abs', 'log', 'exp', 'log10', 'sin', 'cos'];
-        if (direct.includes(name)) return `Math.${name}(${this.args(a, sig)})`;
+        if (['floor', 'ceil', 'sqrt', 'abs'].includes(name)) return `Math.${name}(${this.args(a, sig)})`;
+        // fdlibm, as V8 uses, rather than Math's intrinsics, which may differ in the last bit.
+        if (['log', 'exp', 'log10', 'sin', 'cos'].includes(name)) return `StrictMath.${name}(${this.args(a, sig)})`;
         if (['trunc', 'max', 'min', 'round', 'pow'].includes(name)) return `${Js()}.${name}(${this.args(a, sig)})`;
         return this.fail(e, `Math.${name}`);
       }
@@ -2709,8 +2710,9 @@ export class Converter {
         case 'startsWith': case 'endsWith':
           if (a.length !== 1) this.fail(e, `${name} with a position`);
           return `${obj()}.${name}(${this.expr(a[0])})`;
-        case 'toLowerCase': case 'toUpperCase': case 'trim':
-          return `${obj()}.${name === 'toLowerCase' ? 'toLowerCase(java.util.Locale.ROOT)' : name === 'toUpperCase' ? 'toUpperCase(java.util.Locale.ROOT)' : 'trim()'}`;
+        case 'toLowerCase': case 'toUpperCase':
+          return `${obj()}.${name === 'toLowerCase' ? 'toLowerCase' : 'toUpperCase'}(java.util.Locale.ROOT)`;
+        case 'trim': return `${Js()}.trim(${this.expr(objNode)})`;
         case 'toString': return obj();
         case 'split': {
           if (a.length !== 1) this.fail(e, 'split with a limit');
@@ -2734,7 +2736,7 @@ export class Converter {
         case 'set':
           if (valueUsed) this.fail(e, 'Map.set used as a value');
           return `${obj()}.put(${this.args(a, sig)})`;
-        case 'delete': return `(${obj()}.remove(${this.expr(a[0])}) != null)`;
+        case 'delete': return `${Js()}.delete(${this.expr(objNode)}, ${this.expr(a[0])})`;
         // Iterators become lists, read when the call is made.
         case 'keys': return `${JsArray()}.from(${obj()}.keySet())`;
         case 'values': return `${JsArray()}.from(${obj()}.values())`;

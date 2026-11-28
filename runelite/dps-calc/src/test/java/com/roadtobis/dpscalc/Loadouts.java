@@ -167,7 +167,8 @@ final class Loadouts {
             try {
                 check.accept(c, at);
             } catch (AssertionError | RuntimeException e) {
-                failures.add(e instanceof AssertionError ? e.getMessage() : at + e + " at " + e.getStackTrace()[0]);
+                StackTraceElement[] trace = e.getStackTrace();
+                failures.add(e instanceof AssertionError ? e.getMessage() : at + e + (trace.length > 0 ? " at " + trace[0] : ""));
             }
         }
         failures.stream().limit(50).forEach(System.out::println);

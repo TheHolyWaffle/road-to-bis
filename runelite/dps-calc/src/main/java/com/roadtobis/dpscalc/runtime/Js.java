@@ -170,7 +170,78 @@ public final class Js {
             return x;
         }
         double f = Math.floor(x);
-        return x - f >= 0.5 ? f + 1 : f;
+        double r = x - f >= 0.5 ? f + 1 : f;
+        return r == 0 && x < 0 ? -0.0 : r;
+    }
+
+    /** {@code Number(x)}, where null reads as undefined. */
+    public static double toNumber(Object x) {
+        if (x == null) {
+            return Double.NaN;
+        }
+        if (x instanceof Double) {
+            return (Double) x;
+        }
+        if (x instanceof Boolean) {
+            return (Boolean) x ? 1 : 0;
+        }
+        if (x instanceof String) {
+            return toNumber((String) x);
+        }
+        throw error("Can't convert " + x + " to a number");
+    }
+
+    private static final Pattern DECIMAL = Pattern.compile("[+-]?(\\d+\\.?\\d*|\\.\\d+)([eE][+-]?\\d+)?");
+
+    public static double toNumber(String s) {
+        if (s == null) {
+            return Double.NaN;
+        }
+        String t = trim(s);
+        if (t.isEmpty()) {
+            return 0;
+        }
+        switch (t) {
+            case "Infinity":
+            case "+Infinity":
+                return Double.POSITIVE_INFINITY;
+            case "-Infinity":
+                return Double.NEGATIVE_INFINITY;
+            default:
+                break;
+        }
+        if (t.length() > 2 && t.charAt(0) == '0') {
+            char p = Character.toLowerCase(t.charAt(1));
+            int radix = p == 'x' ? 16 : p == 'o' ? 8 : p == 'b' ? 2 : 0;
+            if (radix != 0) {
+                try {
+                    return new java.math.BigInteger(t.substring(2), radix).doubleValue();
+                } catch (NumberFormatException e) {
+                    return Double.NaN;
+                }
+            }
+        }
+        return DECIMAL.matcher(t).matches() ? Double.parseDouble(t) : Double.NaN;
+    }
+
+    /** {@code String.prototype.trim()}, with JavaScript's whitespace. */
+    public static String trim(String s) {
+        int b = 0;
+        int e = s.length();
+        while (b < e && isSpace(s.charAt(b))) {
+            b++;
+        }
+        while (e > b && isSpace(s.charAt(e - 1))) {
+            e--;
+        }
+        return s.substring(b, e);
+    }
+
+    /** {@code m.delete(k)}, which is true when the key was there, whatever its value. */
+    public static boolean delete(Map<?, ?> m, Object k) {
+        boolean had = m.containsKey(k);
+        m.remove(k);
+        return had;
     }
 
     /**
