@@ -1,0 +1,32 @@
+runelite/dps-calc/src/main/java/com/roadtobis/dpscalc/runtime/Js.java
+  h_7743ecf5462a7a 142-155,270-275,308,311,318,321-325,456-463,466,468,532,534,536
+runelite/dps-calc/src/main/java/com/roadtobis/dpscalc/runtime/JsArray.java
+  h_7743ecf5462a7a 175,177-179,184-186,226-235
+runelite/dps-calc/src/main/java/com/roadtobis/dpscalc/runtime/JsJson.java
+  h_7743ecf5462a7a 42-43,211-217,420-427
+runelite/dps-calc/src/test/java/com/roadtobis/dpscalc/CalcOptsGoldenTest.java
+  h_7743ecf5462a7a 43-50
+runelite/dps-calc/src/test/java/com/roadtobis/dpscalc/Loadouts.java
+  h_7743ecf5462a7a 5,50-51,54-68,71
+runelite/dps-calc/src/test/java/com/roadtobis/dpscalc/NpcVsPlayerGoldenTest.java
+  h_7743ecf5462a7a 23-24
+runelite/dps-calc/src/test/java/com/roadtobis/dpscalc/PlayerVsNpcGoldenTest.java
+  h_7743ecf5462a7a 16-22
+src/engine/__tests__/dps-golden.test.ts
+  h_7743ecf5462a7a 25
+tools/ts-to-java/convert.ts
+  h_7743ecf5462a7a 80-88,90,97-98,101,103
+tools/ts-to-java/converter.ts
+  h_7743ecf5462a7a 34,393,496,498-502,506-507,511,515,745,773,925-926,947-948,952,2647,2686,2706
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "203eca709464056a02edc84c156caed88087598c",
+  "prompts": {},
+  "humans": {
+    "h_7743ecf5462a7a": {
+      "author": "bert.degeyter <787914+TheHolyWaffle@users.noreply.github.com>"
+    }
+  }
+}
