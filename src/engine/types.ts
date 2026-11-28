@@ -24,12 +24,12 @@ export interface CombatSettings {
   spellbooks: Spellbook[];
   /** Treat all tradeable ammo and darts as available, since they are consumables rather than upgrades. */
   anyAmmo: boolean;
-  /**
-   * Report setups whose damage depends on the monster's HP (ruby bolts, Vardorvis) at their exact average over a whole
-   * kill, instead of their DPS at half HP. Slower.
-   */
-  exactKillTime: boolean;
 }
+
+/** Item ids by slot that a monster's mechanics demand; any one of a slot's items will do. */
+export type RequiredGear = Partial<Record<Slot, number[]>>;
+
+export const requiredIds = (required: RequiredGear = {}) => Object.values(required).flat();
 
 export interface MonsterSpec {
   /** `${id}|${name}|${version}`, see monsterKey(). */
@@ -46,6 +46,7 @@ export interface MonsterSpec {
   encounter?: string;
   /** HP you take off it per kill of the fight, when that isn't its full HP (each Hydra phase is a quarter of it). */
   hp?: number;
+  required?: RequiredGear;
 }
 
 export interface MonsterScaling {

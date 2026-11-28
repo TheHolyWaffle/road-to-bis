@@ -28,7 +28,12 @@ export interface Pool {
   armour: Record<ArmourSlot, EquipmentPiece[]>;
   ammo: EquipmentPiece[];
   dart: EquipmentPiece | null;
+  /** Slots the monster demands an item in, which can't be left empty. */
+  required: Set<Slot>;
 }
+
+/** The items a monster demands, by slot; any one of a slot's items will do. */
+export type Requirements = Partial<Record<Slot, EquipmentPiece[]>>;
 
 /** Anything the search can maximise: an Evaluator, or one penalised by cost. */
 export interface Scorer {
@@ -82,23 +87,42 @@ const pruneWeapons = (weapons: EquipmentPiece[], family: Family, cost: CostOf) =
   return [...kept, ...weapons.filter(isSpecial)];
 };
 
-export const buildPool = (items: EquipmentPiece[], family: Family, settings: CombatSettings, cost = free): Pool => {
+/**
+ * The items the search may choose from. A slot with requirements only offers the required items among `items`, and a
+ * pool missing every option for one has no weapons, as no loadout can meet it.
+ */
+export const buildPool = (
+  items: EquipmentPiece[],
+  family: Family,
+  settings: CombatSettings,
+  cost = free,
+  requirements: Requirements = {},
+): Pool => {
+  const offered = (slot: Slot, relevant: (i: EquipmentPiece) => boolean) => {
+    const allowed = requirements[slot]?.map((r) => r.id);
+    return uniqueById(items.filter((i) => i.slot === slot && (allowed ? allowed.includes(i.id) : relevant(i))));
+  };
   const darts = [...items.filter(isDart), ...(settings.anyAmmo ? ANY_DARTS : [])];
   const dart = darts.reduce<EquipmentPiece | null>((b, d) => (!b || d.bonuses.ranged_str > b.bonuses.ranged_str ? d : b), null);
   const armour = Object.fromEntries(ARMOUR_SLOTS.map((slot) => [
     slot,
-    paretoPrune(uniqueById(items.filter((i) => i.slot === slot && isRelevant(i, family))), family, isSpecial, cost),
+    paretoPrune(offered(slot, (i) => isRelevant(i, family)), family, requirements[slot] ? () => true : isSpecial, cost),
   ])) as Pool['armour'];
+  const required = new Set(Object.keys(requirements) as Slot[]);
+  const allAmmo = uniqueById([...items.filter((i) => i.slot === 'ammo'), ...(settings.anyAmmo ? ANY_AMMO : [])]);
+  const allowedAmmo = requirements.ammo?.map((r) => r.id);
+  const ammo = allowedAmmo ? allAmmo.filter((a) => allowedAmmo.includes(a.id)) : family === 'ranged' ? allAmmo : [];
+  const infeasible = ARMOUR_SLOTS.some((slot) => required.has(slot) && !armour[slot].length) || (required.has('ammo') && !ammo.length);
+  const weapons = infeasible ? [] : pruneWeapons(offered('weapon', () => true).filter((w) => weaponFamilies(w).includes(family)), family, cost)
+    .filter((w) => !(required.has('shield') && w.isTwoHanded));
   return {
     family,
     settings,
-    weapons: pruneWeapons(uniqueById(items.filter((i) => i.slot === 'weapon' && weaponFamilies(i).includes(family))), family, cost)
-      .map((w) => withDart(w, dart)),
+    weapons: weapons.map((w) => withDart(w, dart)),
     armour,
-    ammo: family === 'ranged'
-      ? uniqueById([...items.filter((i) => i.slot === 'ammo'), ...(settings.anyAmmo ? ANY_AMMO : [])])
-      : [],
+    ammo,
     dart,
+    required,
   };
 };
 
@@ -170,11 +194,10 @@ export class Evaluator implements Scorer {
   }
 
   /**
-   * The DPS to report for a found loadout. With exact kill time on, HP-dependent setups are re-scored by simulating
-   * whole kills from full HP; that's far too slow to do for every loadout the search tries.
+   * The DPS to report for a found loadout: HP-dependent setups are re-scored by simulating whole kills from full HP,
+   * which is far too slow to do for every loadout the search tries.
    */
   reportedDps(st: LoadoutState): number {
-    if (!this.ctx.settings.exactKillTime) return this.dps(st);
     return Evaluator.memo(this.exactCache, st, () => {
       const player = buildPlayer(st, this.ctx);
       const calc = new PlayerVsNPCCalc(player, this.fullHpMonster);
@@ -202,11 +225,16 @@ const EPS = 1e-9;
 const ammoCache = new WeakMap<Pool, Map<number, (EquipmentPiece | null)[]>>();
 
 const ammoOptions = (weapon: EquipmentPiece, pool: Pool): (EquipmentPiece | null)[] => {
-  if (!weaponNeedsAmmo(weapon)) return [null];
+  const needsAmmo = weaponNeedsAmmo(weapon);
+  if (!needsAmmo && !pool.required.has('ammo')) return [null];
   let byWeapon = ammoCache.get(pool);
   if (!byWeapon) ammoCache.set(pool, byWeapon = new Map());
   let options = byWeapon.get(weapon.id);
-  if (!options) byWeapon.set(weapon.id, options = paretoPrune(pool.ammo.filter((a) => ammoFitsWeapon(weapon, a)), 'ranged', isSpecialAmmo));
+  if (!options) {
+    const fitting = pool.ammo.filter((a) => !needsAmmo || ammoFitsWeapon(weapon, a));
+    options = pool.required.has('ammo') ? fitting : paretoPrune(fitting, 'ranged', isSpecialAmmo);
+    byWeapon.set(weapon.id, options);
+  }
   return options;
 };
 
@@ -229,15 +257,29 @@ export const bestWeaponSetup = (st: LoadoutState, ev: Scorer, pool: Pool): Score
   return best;
 };
 
+/** The loadout with the pool's required items put on where it lacks them. */
+const meetingRequirements = (st: LoadoutState, pool: Pool): LoadoutState => {
+  if (!pool.required.size) return st;
+  const has = (options: EquipmentPiece[], piece: EquipmentPiece | null) => options.some((p) => p.id === piece?.id);
+  const next = pool.required.has('weapon') && pool.weapons.length && !has(pool.weapons, st.equipment.weapon)
+    ? withWeapon(st.equipment, pool.weapons[0])
+    : st;
+  const missing = ARMOUR_SLOTS.filter((slot) => pool.required.has(slot) && !has(pool.armour[slot], next.equipment[slot]));
+  if (!missing.length) return next;
+  const equipment = { ...next.equipment };
+  for (const slot of missing) equipment[slot] = pool.armour[slot][0] ?? null;
+  return { ...next, equipment };
+};
+
 /** Coordinate ascent: swap one slot at a time while DPS improves. */
 export const ascend = (start: LoadoutState, ev: Scorer, pool: Pool): Scored | null => {
-  let cur = bestWeaponSetup(start, ev, pool);
+  let cur = bestWeaponSetup(meetingRequirements(start, pool), ev, pool);
   if (!cur) return null;
   for (let pass = 0; pass < 6; pass++) {
     let improved = false;
     for (const slot of ARMOUR_SLOTS) {
       if (slot === 'shield' && cur.state.equipment.weapon?.isTwoHanded) continue;
-      for (const cand of [null, ...pool.armour[slot]]) {
+      for (const cand of pool.required.has(slot) ? pool.armour[slot] : [null, ...pool.armour[slot]]) {
         if ((cand?.id ?? null) === (cur.state.equipment[slot]?.id ?? null)) continue;
         const next: LoadoutState = { ...cur.state, equipment: { ...cur.state.equipment, [slot]: cand } };
         const score = ev.score(next);
@@ -276,7 +318,7 @@ const perPool = <T>(compute: (pool: Pool) => T) => {
 const heuristicArmour = perPool((pool: Pool): PlayerEquipment => {
   const eq = emptyEquipment();
   for (const slot of ARMOUR_SLOTS) {
-    let best: EquipmentPiece | null = null;
+    let best: EquipmentPiece | null = pool.required.has(slot) ? pool.armour[slot][0] : null;
     let bestScore = 0;
     for (const p of pool.armour[slot]) {
       const s = heuristicScore(p, pool.family);

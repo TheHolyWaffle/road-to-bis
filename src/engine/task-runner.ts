@@ -3,7 +3,7 @@ import { type EquipmentPiece, isDefined, type Monster } from './dps-calc';
 import { itemById } from './items';
 import {
   ascend, bestWeaponSetup, buildPool, type CostOf, Evaluator, fromRef, loadoutCost, optimize, Penalized, type Pool,
-  type Scored, toRef, wearing,
+  type Requirements, type Scored, toRef, wearing,
 } from './optimizer';
 import {
   type CombatSettings, type Family, type Frontier, type FrontierPoint, GEAR_SLOTS, type LoadoutRef, type MonsterSpec,
@@ -77,6 +77,8 @@ const NO_LOADOUT: OptimizedLoadout = { loadout: null, dps: 0 };
 const JOINT_SHORTLIST = 4;
 const JOINT_MAX_STEPS = 60;
 
+const uniqueById = (items: EquipmentPiece[]) => [...new Map(items.map((i) => [i.id, i])).values()];
+
 const best = (...xs: (Scored | null)[]) => xs.reduce<Scored | null>((b, x) => (x && (!b || x.score > b.score) ? x : b), null);
 
 export const createTaskRunner = (ctx: SearchContext) => {
@@ -84,13 +86,23 @@ export const createTaskRunner = (ctx: SearchContext) => {
   const costs = new Map(ctx.candidates);
   const candidates = ctx.candidates.map(([id]) => itemById(id)).filter(isDefined);
   const costOf: CostOf = (p: EquipmentPiece) => costs.get(p.id) ?? 0;
+  const specs = new Map(ctx.monsters.map((m) => [m.key, m]));
+  const requirements = new Map(ctx.monsters.map((m): [string, Requirements] => [m.key, Object.fromEntries(
+    Object.entries(m.required ?? {})
+      .map(([slot, ids]) => [slot, ids.map(itemById).filter(isDefined)])
+      .filter(([, pieces]) => pieces.length),
+  )]));
+  /** Monsters with the same requirements share pools. */
+  const requirementKeys = new Map(ctx.monsters.map((m) => [m.key, JSON.stringify(m.required ?? {})]));
+  const requirementKey = (monster?: string) => requirementKeys.get(monster ?? '') ?? '{}';
+  const ownedIds = new Set(ctx.ownedIds);
+  const ownedRequired = new Map([...requirements].map(([key, r]) => [key, Object.values(r).flat().filter((p) => ownedIds.has(p.id))]));
   const pools = new Map<string, Pool>();
-  const pool = (key: string, f: Family, items: () => EquipmentPiece[]) => {
-    const k = `${key}|${f}`;
-    if (!pools.has(k)) pools.set(k, buildPool(items(), f, ctx.settings, costOf));
+  const pool = (key: string, f: Family, items: () => EquipmentPiece[], monster?: string) => {
+    const k = `${key}|${f}|${requirementKey(monster)}`;
+    if (!pools.has(k)) pools.set(k, buildPool(items(), f, ctx.settings, costOf, requirements.get(monster ?? '')));
     return pools.get(k)!;
   };
-  const specs = new Map(ctx.monsters.map((m) => [m.key, m]));
   const monsters = new Map<string, Monster>();
   const monster = (key: string) => {
     if (!monsters.has(key)) monsters.set(key, buildMonster(key, specs.get(key)?.scaling));
@@ -107,9 +119,9 @@ export const createTaskRunner = (ctx: SearchContext) => {
     return evaluators.get(k)!;
   };
   const totalCalcs = () => [...evaluators.values()].reduce((sum, ev) => sum + ev.calcs, 0);
-  const ownedPool = (f: Family) => pool('owned', f, () => owned);
+  const ownedPool = (f: Family, monster?: string) => pool('owned', f, () => owned, monster);
+  const fullPool = (f: Family, monster?: string) => pool('all', f, () => [...owned, ...candidates], monster);
 
-  const ownedIds = new Set(ctx.ownedIds);
   /** Items in the loadout that cost something, so leaving out free ones like imbues you can do anyway. */
   const bought = (st: LoadoutState) => GEAR_SLOTS
     .map((slot) => st.equipment[slot])
@@ -117,18 +129,26 @@ export const createTaskRunner = (ctx: SearchContext) => {
   const keyOf = (items: EquipmentPiece[]) => items.map((i) => i.id).sort((a, b) => a - b).join(',');
 
   /** The best loadout using only what you own plus `items`, searched from `starts` and from your baseline. */
-  const poolWith = (family: Family, items: EquipmentPiece[]) => {
-    // Owned items another owned item beats stay beaten, so the owned pool's survivors stand in for everything owned.
+  const poolWith = (family: Family, monster: string, items: EquipmentPiece[]) => {
+    // Owned items another owned item beats stay beaten, so the owned pool's survivors stand in for everything owned,
+    // except the required items it may have beaten.
     const { weapons, armour, ammo } = ownedPool(family);
-    return buildPool([...weapons, ...Object.values(armour).flat(), ...ammo, ...items], family, ctx.settings, costOf);
+    return buildPool(
+      [...weapons, ...Object.values(armour).flat(), ...ammo, ...ownedRequired.get(monster) ?? [], ...items],
+      family,
+      ctx.settings,
+      costOf,
+      requirements.get(monster),
+    );
   };
   const bestUsing = (
     family: Family,
+    monster: string,
     ev: Evaluator,
     baseline: LoadoutState | null,
     items: EquipmentPiece[],
     starts: LoadoutState[] = [],
-    p = poolWith(family, items),
+    p = poolWith(family, monster, items),
   ) => {
     if (!baseline) return optimize(p, ev);
     return best(ascend(wearing(baseline, items, p), ev, p), ...starts.map((st) => ascend(st, ev, p)));
@@ -139,11 +159,11 @@ export const createTaskRunner = (ctx: SearchContext) => {
    * adds the most score per gp, starting from your gear. Backwards: drop whichever loses the least, starting from the
    * full loadout. Every loadout tried along the way is returned, so this also covers each item bought on its own.
    */
-  const buildOrders = (family: Family, ev: Evaluator, baseline: LoadoutState | null, target: Scored, memo: Map<string, Scored | null>) => {
+  const buildOrders = (family: Family, monster: string, ev: Evaluator, baseline: LoadoutState | null, target: Scored, memo: Map<string, Scored | null>) => {
     const free = GEAR_SLOTS.map((slot) => target.state.equipment[slot]).filter((p): p is EquipmentPiece => !!p && !ownedIds.has(p.id) && costOf(p) === 0);
     const using = (items: EquipmentPiece[], from: LoadoutState[]) => {
       const key = keyOf(items);
-      if (!memo.has(key)) memo.set(key, bestUsing(family, ev, baseline, [...free, ...items], from));
+      if (!memo.has(key)) memo.set(key, bestUsing(family, monster, ev, baseline, [...free, ...items], from));
       return memo.get(key) ?? null;
     };
     const all = bought(target.state);
@@ -205,9 +225,9 @@ export const createTaskRunner = (ctx: SearchContext) => {
   const beats = (score: number, than: number) => score > than * (1 + 1e-6) + 1e-9;
 
   const frontier = (task: FrontierTask, ev: Evaluator): Frontier => {
-    const fullPool = pool('all', task.family, () => [...owned, ...candidates]);
-    const baseline = optimize(ownedPool(task.family), ev);
-    const bis = best(optimize(fullPool, ev), baseline && optimize(fullPool, ev, { start: baseline.state }));
+    const all = fullPool(task.family, task.monster);
+    const baseline = optimize(ownedPool(task.family, task.monster), ev);
+    const bis = best(optimize(all, ev), baseline && optimize(all, ev, { start: baseline.state }));
     if (!bis) return { baseline: NO_LOADOUT, points: [] };
 
     // Sweeping from stingy to generous, each search starts from the previous answer and from what you own, since
@@ -218,7 +238,7 @@ export const createTaskRunner = (ctx: SearchContext) => {
     for (const rate of RATES) {
       const scorer = new Penalized(ev, cost, (bis.score * rate) / 1e7);
       const starts = new Set([prev, baseline?.state, bis.state].filter(isDefined));
-      const s = best(...[...starts].map((start) => optimize(fullPool, scorer, { start })));
+      const s = best(...[...starts].map((start) => optimize(all, scorer, { start })));
       if (s) {
         found.push(s.state);
         prev = s.state;
@@ -240,7 +260,7 @@ export const createTaskRunner = (ctx: SearchContext) => {
     const memo = new Map<string, Scored | null>();
     const steps = new Map<string, Scored>();
     for (const s of curve) {
-      for (const b of buildOrders(task.family, ev, baseline?.state ?? null, s, memo)) steps.set(JSON.stringify(toRef(b.state)), b);
+      for (const b of buildOrders(task.family, task.monster, ev, baseline?.state ?? null, s, memo)) steps.set(JSON.stringify(toRef(b.state)), b);
     }
     return {
       baseline: baseline ? { loadout: toRef(baseline.state), ...ev.report(baseline.state) } : NO_LOADOUT,
@@ -255,7 +275,7 @@ export const createTaskRunner = (ctx: SearchContext) => {
     const seen = new Set<string>();
     const points: FrontierPoint[] = [];
     for (const ids of task.itemSets) {
-      const s = bestUsing(task.family, ev, baseline, ids.map(itemById).filter(isDefined), baseline ? [baseline] : []);
+      const s = bestUsing(task.family, task.monster, ev, baseline, ids.map(itemById).filter(isDefined), baseline ? [baseline] : []);
       if (!s || !beats(s.score, baseScore)) continue;
       const key = JSON.stringify(toRef(s.state));
       if (seen.has(key)) continue;
@@ -271,18 +291,25 @@ export const createTaskRunner = (ctx: SearchContext) => {
    */
   const joint = (task: JointTask): number[][] => {
     const { family } = task;
-    const fullPool = pool('all', family, () => [...owned, ...candidates]);
     const members = task.members.map((m) => {
       const ev = evaluator(m.monster, family);
       const baseline = m.baseline ? fromRef(m.baseline, ownedPool(family)) : null;
       const current: Scored | null = baseline && { state: baseline, score: ev.score(baseline) };
       // Quick estimates by option, valid while `current` is what they were made against.
       return {
-        ev, weight: m.weight, baseline, current, quickFor: current, quick: new Map<string, number>(),
+        monster: m.monster,
+        ev,
+        weight: m.weight,
+        baseline,
+        current,
+        quickFor: current,
+        quick: new Map<string, number>(),
+        pool: fullPool(family, m.monster),
       };
     });
     type Member = typeof members[number];
-    const buyable = [...fullPool.weapons, ...Object.values(fullPool.armour).flat()]
+    // Each member's own pool, as a generic pool may have pruned items a monster demands.
+    const buyable = uniqueById(members.flatMap(({ pool: { weapons, armour } }) => [...weapons, ...Object.values(armour).flat()]))
       .filter((p) => !ownedIds.has(p.id) && costOf(p) > 0)
       .map((p) => [p]);
     const bundles = task.bundles
@@ -300,8 +327,8 @@ export const createTaskRunner = (ctx: SearchContext) => {
         m.quick.clear();
       }
       if (!m.quick.has(key)) {
-        const st = wearing(m.current.state, extra, fullPool);
-        const s = extra.some((p) => p.slot === 'weapon') ? bestWeaponSetup(st, m.ev, fullPool)?.score ?? 0 : m.ev.score(st);
+        const st = wearing(m.current.state, extra, m.pool);
+        const s = extra.some((p) => p.slot === 'weapon') ? bestWeaponSetup(st, m.ev, m.pool)?.score ?? 0 : m.ev.score(st);
         m.quick.set(key, Math.max(0, gain(m, s)));
       }
       return m.quick.get(key)!;
@@ -310,10 +337,13 @@ export const createTaskRunner = (ctx: SearchContext) => {
     const fullMemo = new Map<string, (Scored | null)[]>();
     const full = (key: string, extra: EquipmentPiece[]) => {
       if (!fullMemo.has(key)) {
-        const p = poolWith(family, [...chosen, ...extra]);
+        const items = [...chosen, ...extra];
+        const byRequirements = new Map<string, Pool>();
         fullMemo.set(key, members.map((m) => {
-          const starts = m.current ? [m.current.state, wearing(m.current.state, extra, fullPool)] : [];
-          return best(m.current, bestUsing(family, m.ev, m.baseline, [...chosen, ...extra], starts, p));
+          const k = requirementKey(m.monster);
+          if (!byRequirements.has(k)) byRequirements.set(k, poolWith(family, m.monster, items));
+          const starts = m.current ? [m.current.state, wearing(m.current.state, extra, m.pool)] : [];
+          return best(m.current, bestUsing(family, m.monster, m.ev, m.baseline, items, starts, byRequirements.get(k)));
         }));
       }
       return fullMemo.get(key)!;

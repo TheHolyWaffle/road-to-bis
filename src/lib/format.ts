@@ -1,3 +1,10 @@
+import type { Slot } from '../engine/types';
+
+export const SLOT_NAMES: Record<Slot, string> = {
+  head: 'Head', cape: 'Cape', neck: 'Neck', ammo: 'Ammo', weapon: 'Weapon', body: 'Body',
+  shield: 'Shield', legs: 'Legs', hands: 'Hands', feet: 'Feet', ring: 'Ring',
+};
+
 /** Formats gp like an in-game item stack, including its colour band. */
 export const formatGp = (gp: number): { text: string; band: 'low' | 'k' | 'm' } => {
   if (gp >= 10_000_000) return { text: `${(gp / 1e6).toFixed(gp >= 1e9 ? 0 : 1).replace(/\.0$/, '')}M`, band: 'm' };

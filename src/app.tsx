@@ -20,7 +20,7 @@ import { loadPrices, type PriceIndex } from './engine/prices';
 import { type Progress, runSearch, type SearchOutput } from './engine/search';
 import type { SearchContext } from './engine/task-runner';
 import {
-  type CombatSettings, FAMILIES, type MonsterSpec,
+  type CombatSettings, FAMILIES, type MonsterSpec, requiredIds,
 } from './engine/types';
 import { maxedSkills } from './engine/empty-player';
 import { WorkerPool } from './engine/worker-pool';
@@ -39,7 +39,6 @@ const DEFAULT_SETTINGS: CombatSettings = {
   potions: { melee: [Potion.SUPER_COMBAT], ranged: [Potion.RANGING], magic: [Potion.SATURATED_HEART] },
   spellbooks: ['standard', 'ancient', 'arceuus'],
   anyAmmo: true,
-  exactKillTime: false,
 };
 
 const REPO = 'https://github.com/TheHolyWaffle/road-to-bis';
@@ -132,15 +131,18 @@ export const App = () => {
   }, [bank, removedIds]);
 
   const families = useMemo(() => FAMILIES.filter((f) => monsters.some((m) => m.families.includes(f))), [monsters]);
+  const required = useMemo(() => new Set(monsters.flatMap((m) => requiredIds(m.required))), [monsters]);
+  // A monster demanding an item overrides not suggesting it.
+  const excluded = useMemo(() => new Set(excludedIds.filter((id) => !required.has(id))), [excludedIds, required]);
   const candidates = useMemo(() => (prices.status === 'ready'
     ? buildCandidates(ownedIds, prices.index, {
-      families, excluded: new Set(excludedIds), ownedQuantities, includeEarned: options.includeEarned,
+      families, excluded, ownedQuantities, includeEarned: options.includeEarned, required,
     })
-    : null), [prices, ownedIds, families, excludedIds, ownedQuantities, options.includeEarned]);
+    : null), [prices, ownedIds, families, excluded, ownedQuantities, options.includeEarned, required]);
 
   // Monster weights only affect the path, so changing them rebuilds it without a new search.
   const signature = useMemo(
-    () => JSON.stringify([ownedIds, settings, monsters.map((m) => [m.key, m.families, m.onTask, m.scaling]), candidates?.map((u) => u.key), sell]),
+    () => JSON.stringify([ownedIds, settings, monsters.map((m) => [m.key, m.families, m.onTask, m.scaling, m.required]), candidates?.map((u) => u.key), sell]),
     [ownedIds, settings, monsters, candidates, sell],
   );
 
@@ -208,7 +210,6 @@ export const App = () => {
     if (!run) return null;
     // Weights and how phases group into fights only affect the path, so they're taken from the current setup.
     const current = new Map(monsters.map((m) => [m.key, m]));
-    const excluded = new Set(excludedIds);
     const owned = new Set(run.ownedIds);
     const keep = <T,>(entries: [number, T][]) => new Map(entries.filter(([id]) => !excluded.has(id)));
     return {
@@ -226,7 +227,7 @@ export const App = () => {
       stock: new Map(run.stock),
       sell,
     };
-  }, [run, monsters, excludedIds, sell]);
+  }, [run, monsters, excluded, sell]);
   const pathInput = useMemo(() => baseInput && { ...baseInput, budget: plannedBudget }, [baseInput, plannedBudget]);
   const everyBudget = useRef<{ input: PathInput; steps: PathStep[] } | null>(null);
 
@@ -284,8 +285,6 @@ export const App = () => {
           <BudgetStep
             options={options}
             onOptions={setOptions}
-            settings={settings}
-            onSettings={setSettings}
             canRun={canRun}
             running={running}
             onRun={startSearch}

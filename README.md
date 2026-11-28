@@ -129,11 +129,11 @@ Pricing:
 - The path only considers loadouts the search found. The joint search adds one item or curve item set at a time, so it
   can still miss a set whose value only shows once several monsters' needs are combined, and a monster's loadout after a step is the best one the search already found with the items
   held, not a fresh search. The beam search improves the order but doesn't guarantee the best one.
-- Effects that depend on the monster's current HP are evaluated at half HP, unlike the wiki calculator's full-HP
-  default. That's close to their average over a kill: at Vorkath, ruby dragon bolts (e) score 11.46 DPS this way, against
-  11.28 over a whole kill and 12.01 at full HP. Turn on **Exact kill time** to re-score the setups the search finds by
-  simulating whole kills from full HP. The search still picks setups at half HP, as simulating every setup it tries
-  would take minutes; it adds about 40% to a search with ruby bolts, and more with Vardorvis.
+- While searching, effects that depend on the monster's current HP are evaluated at half HP, unlike the wiki
+  calculator's full-HP default. That's close to their average over a kill: at Vorkath, ruby dragon bolts (e) score
+  11.46 DPS this way, against 11.28 over a whole kill and 12.01 at full HP. The setups the search finds are then
+  re-scored by simulating whole kills from full HP, so the DPS shown is exact; simulating every setup it tries would
+  take minutes.
 
 ## Deploying and data updates
 

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { isRelevant, itemById } from '../engine/items';
-import { FAMILIES, SLOTS, type Slot } from '../engine/types';
-import { equipmentImage, plural } from '../lib/format';
+import { FAMILIES, SLOTS } from '../engine/types';
+import { equipmentImage, plural, SLOT_NAMES } from '../lib/format';
 import { InfoTip } from './info-tip';
 import { Step } from './step';
 
@@ -14,11 +14,6 @@ interface Props {
   removedIds: number[];
   onRemovedIds: (ids: number[]) => void;
 }
-
-const SLOT_NAMES: Record<Slot, string> = {
-  head: 'Head', cape: 'Cape', neck: 'Neck', ammo: 'Ammo', weapon: 'Weapons', body: 'Body',
-  shield: 'Shield', legs: 'Legs', hands: 'Hands', feet: 'Feet', ring: 'Ring',
-};
 
 const isCombatGear = (id: number) => {
   const item = itemById(id);
@@ -91,7 +86,7 @@ export const BankStep = ({
             if (!ids.length) return null;
             return (
               <div key={slot} className="owned-slot">
-                <h3>{SLOT_NAMES[slot]}</h3>
+                <h3>{slot === 'weapon' ? 'Weapons' : SLOT_NAMES[slot]}</h3>
                 <div className="owned-grid">
                   {ids.map((id) => {
                     const item = itemById(id)!;

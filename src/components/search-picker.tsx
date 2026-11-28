@@ -12,12 +12,15 @@ interface Props {
   placeholder: string;
   label: string;
   onPick: (option: PickerOption) => void;
+  autoFocus?: boolean;
+  /** Escape on an empty search. */
+  onEscape?: () => void;
 }
 
 const MAX_SHOWN = 30;
 
 export const SearchPicker = ({
-  options, placeholder, label, onPick,
+  options, placeholder, label, onPick, autoFocus, onEscape,
 }: Props) => {
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
@@ -53,13 +56,17 @@ export const SearchPicker = ({
         aria-controls={listId}
         aria-activedescendant={matches[active] ? `${listId}-${active}` : undefined}
         placeholder={placeholder}
+        autoFocus={autoFocus}
         value={query}
         onChange={(e) => { setQuery(e.target.value); setActive(0); }}
         onKeyDown={(e) => {
           if (e.key === 'ArrowDown') { e.preventDefault(); setActive((a) => Math.min(a + 1, matches.length - 1)); }
           if (e.key === 'ArrowUp') { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)); }
           if (e.key === 'Enter' && matches[active]) { e.preventDefault(); pick(matches[active]); }
-          if (e.key === 'Escape') setQuery('');
+          if (e.key === 'Escape') {
+            if (query) setQuery('');
+            else onEscape?.();
+          }
         }}
       />
       {matches.length > 0 && (

@@ -451,8 +451,19 @@ tbody th { font-weight: 500; }
 .item-icon img { object-fit: contain; }
 
 .loadout { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
-.loadout-items { display: flex; flex-wrap: wrap; gap: 2px; }
-.loadout-items > span { padding: 1px; border-radius: 3px; }
+.loadout-items {
+  display: grid;
+  grid-template-columns: repeat(3, 32px);
+  grid-auto-rows: 32px;
+  grid-template-areas:
+    '. head .'
+    'cape neck ammo'
+    'weapon body shield'
+    '. legs .'
+    'hands feet ring';
+  gap: 3px;
+}
+.loadout-items > span { display: grid; place-items: center; border-radius: 3px; background: var(--slate); border: 1px solid var(--line); }
 .loadout-items > .is-new { background: rgb(233 185 58 / 0.25); outline: 1px solid var(--gold-deep); }
 .loadout-style { color: var(--muted); font-size: 0.85rem; }
 
@@ -616,6 +627,16 @@ tbody th { font-weight: 500; }
 .fight-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 .fight-head .icon-button { margin-left: auto; }
 .fight .monster-list li { background: var(--slate-sunken); }
+
+.required-gear { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 0.85rem; }
+.required-slot { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.required-slot-name { color: var(--muted); }
+.required-item { display: inline-flex; align-items: center; gap: 4px; padding: 1px 0 1px 4px; background: var(--slate-sunken); border: 1px solid var(--line); border-radius: 4px; }
+.monster-list .required-item img { width: 20px; height: 20px; }
+.required-item .icon-button { font-size: 1rem; padding: 0 5px; }
+.required-add { display: flex; flex: 1 1 220px; align-items: center; gap: 8px; }
+.required-add .picker { flex: 1; }
+.required-add .picker-list img { width: 26px; height: 26px; }
 .weight input.hp { width: 5em; }
 
 .fight-row th, .fight-row td { font-weight: 600; border-bottom-color: transparent; }
