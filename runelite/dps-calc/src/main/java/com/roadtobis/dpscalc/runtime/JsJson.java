@@ -39,6 +39,8 @@ public final class JsJson {
     private static final Map<String, Object> CACHE = new ConcurrentHashMap<>();
 
     private static final Map<Class<?>, Map<String, Field>> FIELDS = new ConcurrentHashMap<>();
+    private static final Map<Class<?>, java.util.Optional<Type>> REST_TYPES = new ConcurrentHashMap<>();
+    private static final Map<Class<?>, java.lang.reflect.Constructor<?>> CONSTRUCTORS = new ConcurrentHashMap<>();
 
     @SuppressWarnings("unchecked")
     public static <T> T load(String resource, As<T> as) {
@@ -206,7 +208,13 @@ public final class JsJson {
         JsData data(Class<? extends JsData> cls, String at) {
             JsData o;
             try {
-                o = cls.getDeclaredConstructor().newInstance();
+                o = (JsData) CONSTRUCTORS.computeIfAbsent(cls, c -> {
+                    try {
+                        return c.getDeclaredConstructor();
+                    } catch (NoSuchMethodException e) {
+                        throw new IllegalStateException(e);
+                    }
+                }).newInstance();
             } catch (ReflectiveOperationException e) {
                 throw new IllegalStateException(e);
             }
@@ -409,11 +417,14 @@ public final class JsJson {
 
     /** The value type of a data class's index signature, if it has one. */
     private static Type restType(Class<?> cls) {
-        try {
-            return typeArg(cls.getField("$rest").getGenericType(), 1);
-        } catch (NoSuchFieldException e) {
-            return null;
-        }
+        return REST_TYPES.computeIfAbsent(cls, c -> {
+            for (Field f : c.getFields()) {
+                if (f.getName().equals("$rest")) {
+                    return java.util.Optional.of(typeArg(f.getGenericType(), 1));
+                }
+            }
+            return java.util.Optional.empty();
+        }).orElse(null);
     }
 
     private static Class<?> rawClass(Type t) {

@@ -139,6 +139,20 @@ public final class Js {
         return x < 0 ? Math.ceil(x) : Math.floor(x);
     }
 
+    public static double max(double a, double b) {
+        if (Double.isNaN(a) || Double.isNaN(b)) {
+            return Double.NaN;
+        }
+        return b > a || (b == 0 && a == 0 && 1 / a < 0) ? b : a;
+    }
+
+    public static double min(double a, double b) {
+        if (Double.isNaN(a) || Double.isNaN(b)) {
+            return Double.NaN;
+        }
+        return b < a || (b == 0 && a == 0 && 1 / b < 0) ? b : a;
+    }
+
     public static double max(double... xs) {
         double r = Double.NEGATIVE_INFINITY;
         for (double x : xs) {
@@ -253,6 +267,12 @@ public final class Js {
             return Double.NaN;
         }
         if (y == Math.rint(y) && Math.abs(y) <= 64 && !Double.isNaN(x) && !Double.isInfinite(x) && x != 0) {
+            if (y == 1) {
+                return x;
+            }
+            if (y == 2) {
+                return x * x;
+            }
             BigDecimal p = new BigDecimal(x).pow((int) Math.abs(y));
             return y >= 0 ? p.doubleValue() : BigDecimal.ONE.divide(p, MathContext.DECIMAL128).doubleValue();
         }
@@ -285,19 +305,24 @@ public final class Js {
         if (x == Math.rint(x) && Math.abs(x) < 9007199254740992.0) {
             return Long.toString((long) x);
         }
+        BigDecimal exact = new BigDecimal(x);
         BigDecimal shortest = null;
         for (int p = 1; p <= 17; p++) {
-            BigDecimal d = new BigDecimal(x).round(new MathContext(p));
+            BigDecimal d = exact.round(new MathContext(p));
             if (d.doubleValue() == x) {
                 shortest = d;
                 break;
             }
         }
         if (shortest == null) {
-            shortest = new BigDecimal(x);
+            shortest = exact;
         }
         String unscaled = shortest.unscaledValue().abs().toString();
-        String digits = unscaled.replaceAll("0+$", "");
+        int end = unscaled.length();
+        while (end > 1 && unscaled.charAt(end - 1) == '0') {
+            end--;
+        }
+        String digits = unscaled.substring(0, end);
         int k = digits.length();
         // x = 0.digits * 10^n, as in the ECMAScript Number::toString algorithm.
         int n = unscaled.length() - shortest.scale();
@@ -359,14 +384,6 @@ public final class Js {
             return "function";
         }
         return "object";
-    }
-
-    public static String typeOf(double x) {
-        return "number";
-    }
-
-    public static String typeOf(boolean x) {
-        return "boolean";
     }
 
     public static RuntimeException error(String message) {
@@ -436,15 +453,19 @@ public final class Js {
 
     /** Integer-like keys first, ascending, then the rest in their order, as JavaScript orders an object's keys. */
     public static List<String> orderKeys(List<String> keys) {
-        List<String> ints = new ArrayList<>();
-        List<String> rest = new ArrayList<>();
-        for (String k : keys) {
-            (isArrayIndex(k) ? ints : rest).add(k);
+        return orderBy(keys, k -> k);
+    }
+
+    private static <T> List<T> orderBy(List<T> items, java.util.function.Function<T, String> key) {
+        List<T> ints = new ArrayList<>();
+        List<T> rest = new ArrayList<>();
+        for (T x : items) {
+            (isArrayIndex(key.apply(x)) ? ints : rest).add(x);
         }
         if (ints.isEmpty()) {
-            return keys;
+            return items;
         }
-        ints.sort((a, b) -> Long.compare(Long.parseLong(a), Long.parseLong(b)));
+        ints.sort((a, b) -> Long.compare(Long.parseLong(key.apply(a)), Long.parseLong(key.apply(b))));
         ints.addAll(rest);
         return ints;
     }
@@ -508,18 +529,11 @@ public final class Js {
     /** A map's entries with their keys as strings, in {@link #orderKeys} order. */
     @SuppressWarnings("unchecked")
     private static <V> List<Tuple2<String, V>> mapEntries(Map<?, ?> m) {
-        List<Tuple2<String, V>> ints = new ArrayList<>();
-        List<Tuple2<String, V>> rest = new ArrayList<>();
+        List<Tuple2<String, V>> entries = new ArrayList<>(m.size());
         for (Map.Entry<?, ?> e : m.entrySet()) {
-            String k = str(e.getKey());
-            (isArrayIndex(k) ? ints : rest).add(new Tuple2<>(k, (V) e.getValue()));
+            entries.add(new Tuple2<>(str(e.getKey()), (V) e.getValue()));
         }
-        if (ints.isEmpty()) {
-            return rest;
-        }
-        ints.sort((a, b) -> Long.compare(Long.parseLong(a.e0), Long.parseLong(b.e0)));
-        ints.addAll(rest);
-        return ints;
+        return orderBy(entries, e -> e.e0);
     }
 
     /** {@code Object.values(o)}. */

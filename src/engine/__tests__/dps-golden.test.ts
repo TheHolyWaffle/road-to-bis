@@ -22,6 +22,7 @@ import type { CalcOpts } from '@/lib/BaseCalc';
 import recommendedEquipment from '../../data/recommended-equipment.json';
 import { emptyEquipment } from '../empty-player';
 import { maxedSettings } from './maxed-settings';
+import { SLOTS } from '../types';
 import type { CombatSettings, Family } from '../types';
 
 const outDir = new URL('../../../scratch/dps-golden/', import.meta.url);
@@ -204,7 +205,6 @@ const randomSettings = (r: Rng, family: Family): CombatSettings => ({
   potions: { ...maxedSettings.potions, [family]: pick(r, FAMILY_POTIONS[family]) },
 });
 
-const SLOTS: (keyof PlayerEquipment)[] = ['head', 'cape', 'neck', 'ammo', 'weapon', 'body', 'shield', 'legs', 'hands', 'feet', 'ring'];
 const byName = new Map<string, EquipmentPiece>();
 for (const e of availableEquipment) if (!byName.has(e.name)) byName.set(e.name, e);
 

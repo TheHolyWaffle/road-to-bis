@@ -1,8 +1,5 @@
 package com.roadtobis.dpscalc;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.fail;
-
 import com.google.gson.JsonObject;
 import com.roadtobis.dpscalc.lib.PlayerVsNPCCalc;
 import com.roadtobis.dpscalc.types.Monster;
@@ -16,17 +13,13 @@ class PlayerVsNpcGoldenTest {
         at += "(" + input.getAsJsonObject("monster").get("name").getAsString() + ") ";
         Monster monster = Loadouts.monster(input.getAsJsonObject("monster"));
         Player player = Loadouts.player(input, ts, monster, at);
-        if (x.has("error")) {
-            try {
-                PlayerVsNPCCalc calc = new PlayerVsNPCCalc(player, monster);
-                calc.getDps();
-                calc.getHtk();
-                calc.getTtkDistribution();
-            } catch (RuntimeException e) {
-                assertEquals(x.get("error").getAsString(), e.getMessage(), at + "error");
-                return;
-            }
-            fail(at + "expected the error " + x.get("error"));
+        if (Loadouts.expectsError(x, at, () -> {
+            PlayerVsNPCCalc calc = new PlayerVsNPCCalc(player, monster);
+            calc.getDps();
+            calc.getHtk();
+            calc.getTtkDistribution();
+        })) {
+            return;
         }
         Loadouts.assertPvn(x, new PlayerVsNPCCalc(player, monster), at);
     }

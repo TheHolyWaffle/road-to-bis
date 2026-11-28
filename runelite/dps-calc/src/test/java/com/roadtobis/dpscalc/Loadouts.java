@@ -2,6 +2,7 @@ package com.roadtobis.dpscalc;
 
 import static com.roadtobis.dpscalc.Golden.assertNum;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.fail;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonArray;
@@ -46,11 +47,28 @@ final class Loadouts {
         }
     }
 
+    private static final List<Monster> MONSTERS = MonstersModule.getMonsters();
+
     static final String[] SLOTS = {"head", "cape", "neck", "ammo", "weapon", "body", "shield", "legs", "hands", "feet", "ring"};
+
+    /** Whether the case expects an error, which {@code run} must then throw with the same message. */
+    static boolean expectsError(JsonObject x, String at, Runnable run) {
+        if (!x.has("error")) {
+            return false;
+        }
+        try {
+            run.run();
+        } catch (RuntimeException e) {
+            assertEquals(x.get("error").getAsString(), e.getMessage(), at + "error");
+            return true;
+        }
+        fail(at + "expected the error " + x.get("error"));
+        return true;
+    }
 
     /** A monster by its index in {@code getMonsters()}, with the case's inputs. */
     static Monster monster(JsonObject m) {
-        Monster x = MonstersModule.getMonsters().get(m.get("index").getAsInt());
+        Monster x = MONSTERS.get(m.get("index").getAsInt());
         assertEquals(m.get("id").getAsDouble(), x.id);
         assertEquals(m.get("name").getAsString(), x.name);
         assertEquals(m.get("version").getAsString(), x.version == null ? "" : x.version);

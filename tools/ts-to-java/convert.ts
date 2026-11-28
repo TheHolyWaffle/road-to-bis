@@ -77,30 +77,29 @@ if (mode === '--report') {
   wanted.set(path.join('..', 'engine-commit'), `${engineCommit}\n`);
   const resourceRel = (r: string) => path.join(path.relative(outDir, resourcesDir), ...r.split('/'));
   for (const [r, src] of resources) wanted.set(resourceRel(r), readFileSync(src));
+  const changed = [...wanted].filter(([rel, content]) => {
+    const p = path.join(outDir, rel);
+    return !existsSync(p) || !readFileSync(p).equals(Buffer.from(content));
+  }).map(([rel]) => rel);
+  const unwanted = [
+    ...listFiles(outDir, '.java').filter((rel) => !wanted.has(rel)),
+    ...listFiles(resourcesDir, '').map((rel) => path.join(path.relative(outDir, resourcesDir), rel))
+      .filter((rel) => !wanted.has(rel) && statSync(path.join(outDir, rel)).isFile()),
+  ];
   if (mode === '--check') {
-    const stale: string[] = [];
-    for (const [rel, content] of wanted) {
-      const p = path.join(outDir, rel);
-      if (!existsSync(p) || !readFileSync(p).equals(Buffer.from(content))) stale.push(rel);
-    }
-    for (const rel of listFiles(outDir, '.java')) if (!wanted.has(rel)) stale.push(`${rel} (no longer generated)`);
-    for (const rel of listFiles(resourcesDir, '')) {
-      const r = path.join(path.relative(outDir, resourcesDir), rel);
-      if (!wanted.has(r) && statSync(path.join(resourcesDir, rel)).isFile()) stale.push(`${r} (no longer generated)`);
-    }
+    const stale = [...changed, ...unwanted.map((rel) => `${rel} (no longer generated)`)];
     if (stale.length) {
       console.error(`The generated Java is out of date; run \`npm run dps-java\`:\n${stale.map((s) => `  ${s}`).join('\n')}`);
       process.exit(1);
     }
     console.log(`The generated Java (${files.length} files, ${resources.size} JSON resources) is up to date.`);
   } else {
-    rmSync(outDir, { recursive: true, force: true });
-    rmSync(resourcesDir, { recursive: true, force: true });
-    for (const [rel, text] of wanted) {
+    for (const rel of unwanted) rmSync(path.join(outDir, rel));
+    for (const rel of changed) {
       const p = path.join(outDir, rel);
       mkdirSync(path.dirname(p), { recursive: true });
-      writeFileSync(p, text);
+      writeFileSync(p, wanted.get(rel)!);
     }
-    console.log(`Wrote ${files.length} Java files and ${resources.size} JSON resources to ${path.dirname(OUT_DIR)}`);
+    console.log(`Updated ${changed.length} and removed ${unwanted.length} files of the generated Java (${files.length} files, ${resources.size} JSON resources).`);
   }
 }

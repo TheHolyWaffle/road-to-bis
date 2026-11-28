@@ -2,8 +2,6 @@ package com.roadtobis.dpscalc;
 
 import static com.roadtobis.dpscalc.Golden.assertDeep;
 import static com.roadtobis.dpscalc.Golden.assertNum;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.fail;
 
 import com.google.gson.JsonObject;
 import com.roadtobis.dpscalc.lib.NPCVsPlayerCalc;
@@ -22,14 +20,8 @@ class NpcVsPlayerGoldenTest {
         at += "(" + input.getAsJsonObject("monster").get("name").getAsString() + ") ";
         Monster monster = Loadouts.monster(input.getAsJsonObject("monster"));
         Player player = Loadouts.player(input, c.getAsJsonObject("player"), monster, at);
-        if (x.has("error")) {
-            try {
-                new NPCVsPlayerCalc(player, monster).getAverageDamageTaken();
-            } catch (RuntimeException e) {
-                assertEquals(x.get("error").getAsString(), e.getMessage(), at + "error");
-                return;
-            }
-            fail(at + "expected the error " + x.get("error"));
+        if (Loadouts.expectsError(x, at, () -> new NPCVsPlayerCalc(player, monster).getAverageDamageTaken())) {
+            return;
         }
         NPCVsPlayerCalc calc = new NPCVsPlayerCalc(player, monster);
         assertNum(x.get("npcMaxAttackRoll"), calc.getNPCMaxAttackRoll(), at + "npcMaxAttackRoll");

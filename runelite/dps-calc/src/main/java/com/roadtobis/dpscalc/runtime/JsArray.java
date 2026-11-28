@@ -172,16 +172,18 @@ public final class JsArray {
         return r;
     }
 
+    /** Visits the indexes the list had when the call began, reading each element when it is reached, as JavaScript does. */
     public static <T> void forEach(List<T> a, VFn1<? super T> f) {
-        for (T x : new ArrayList<>(a)) {
-            f.apply(x);
+        int n = a.size();
+        for (int i = 0; i < n && i < a.size(); i++) {
+            f.apply(a.get(i));
         }
     }
 
     public static <T> void forEach(List<T> a, VFn2<? super T, Double> f) {
-        List<T> copy = new ArrayList<>(a);
-        for (int i = 0; i < copy.size(); i++) {
-            f.apply(copy.get(i), (double) i);
+        int n = a.size();
+        for (int i = 0; i < n && i < a.size(); i++) {
+            f.apply(a.get(i), (double) i);
         }
     }
 
@@ -219,6 +221,16 @@ public final class JsArray {
             }
         }
         return -1;
+    }
+
+    public static boolean includes(List<?> a, double v) {
+        boolean nan = Double.isNaN(v);
+        for (Object x : a) {
+            if (x instanceof Double && (nan ? ((Double) x).isNaN() : (Double) x == v)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** SameValueZero, as Array.prototype.includes compares. */

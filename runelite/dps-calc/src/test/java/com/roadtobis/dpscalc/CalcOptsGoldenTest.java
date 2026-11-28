@@ -2,9 +2,7 @@ package com.roadtobis.dpscalc;
 
 import static com.roadtobis.dpscalc.Golden.assertDeep;
 import static com.roadtobis.dpscalc.Golden.assertNum;
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assertions.fail;
 
 import com.google.gson.JsonObject;
 import com.roadtobis.dpscalc.lib.CalcOpts;
@@ -42,18 +40,14 @@ class CalcOptsGoldenTest {
         Monster monster = Loadouts.monster(input.getAsJsonObject("monster"));
         Player player = Loadouts.player(input, c.getAsJsonObject("player"), monster, at);
         CalcOpts opts = JsJson.parse(c.get("opts").toString(), new JsJson.As<CalcOpts>() {});
-        if (x.has("error")) {
-            try {
-                PlayerVsNPCCalc calc = new PlayerVsNPCCalc(player, monster, opts);
-                calc.getDps();
-                calc.getHtk();
-                calc.getTtkDistribution();
-                calc.getSpecCalc();
-            } catch (RuntimeException e) {
-                assertEquals(x.get("error").getAsString(), e.getMessage(), at + "error");
-                return;
-            }
-            fail(at + "expected the error " + x.get("error"));
+        if (Loadouts.expectsError(x, at, () -> {
+            PlayerVsNPCCalc calc = new PlayerVsNPCCalc(player, monster, opts);
+            calc.getDps();
+            calc.getHtk();
+            calc.getTtkDistribution();
+            calc.getSpecCalc();
+        })) {
+            return;
         }
         PlayerVsNPCCalc calc = new PlayerVsNPCCalc(player, monster, opts);
         results(x, calc, at);

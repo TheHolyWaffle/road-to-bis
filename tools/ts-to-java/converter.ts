@@ -31,6 +31,7 @@ const JAVA_KEYWORDS = new Set(`abstract assert boolean break byte case catch cha
 
 const RUNTIME = 'com.roadtobis.dpscalc.runtime';
 
+const isNullLit = (n: T.Expression) => n.kind === ts.SyntaxKind.NullKeyword || (ts.isIdentifier(n) && n.text === 'undefined');
 const javaIdent = (name: string) => (JAVA_KEYWORDS.has(name) ? `${name}_` : name);
 const pascal = (s: string) => s.replace(/(^|[-_\s])(\w)/g, (_, __, c: string) => c.toUpperCase());
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -60,8 +61,6 @@ interface Shape {
   type: T.Type;
   origin: T.Node;
   structure: string;
-  /** The structure without the index signature. */
-  fields: string;
   hasIndex: boolean;
   emitted: boolean;
   fieldList: Field[];
@@ -391,7 +390,7 @@ export class Converter {
       }
       if (!existing && this.isJsonFile(origin.getSourceFile())) existing = this.engineShapeFor(fieldList, index);
       shape = existing ?? {
-        pkg, name, type: t, origin, structure, fields, hasIndex: !!index, emitted: false, fieldList,
+        pkg, name, type: t, origin, structure, hasIndex: !!index, emitted: false, fieldList,
       };
       if (!existing) {
         this.shapes.set(`${pkg}.${name}`, shape);
@@ -494,25 +493,26 @@ export class Converter {
     return (t.isUnion() ? t.types : [t]).filter((p) => !Converter.isNullish(p));
   }
 
-  isNum(t: T.Type) {
+  private allParts(t: T.Type, flags: T.TypeFlags) {
     const ps = this.parts(t);
-    return ps.length > 0 && ps.every((p) => (p.flags & (ts.TypeFlags.Number | ts.TypeFlags.NumberLiteral)) !== 0);
+    return ps.length > 0 && ps.every((p) => (p.flags & flags) !== 0);
+  }
+
+  isNum(t: T.Type) {
+    return this.allParts(t, ts.TypeFlags.Number | ts.TypeFlags.NumberLiteral);
   }
 
   isStr(t: T.Type) {
-    const ps = this.parts(t);
-    return ps.length > 0 && ps.every((p) => (p.flags & (ts.TypeFlags.String | ts.TypeFlags.StringLiteral
-      | ts.TypeFlags.TemplateLiteral | ts.TypeFlags.StringMapping)) !== 0);
+    return this.allParts(t, ts.TypeFlags.String | ts.TypeFlags.StringLiteral | ts.TypeFlags.TemplateLiteral
+      | ts.TypeFlags.StringMapping);
   }
 
   isBool(t: T.Type) {
-    const ps = this.parts(t);
-    return ps.length > 0 && ps.every((p) => (p.flags & (ts.TypeFlags.Boolean | ts.TypeFlags.BooleanLiteral)) !== 0);
+    return this.allParts(t, ts.TypeFlags.Boolean | ts.TypeFlags.BooleanLiteral);
   }
 
   isBigInt(t: T.Type) {
-    const ps = this.parts(t);
-    return ps.length > 0 && ps.every((p) => (p.flags & (ts.TypeFlags.BigInt | ts.TypeFlags.BigIntLiteral)) !== 0);
+    return this.allParts(t, ts.TypeFlags.BigInt | ts.TypeFlags.BigIntLiteral);
   }
 
   isNullable(t: T.Type) {
@@ -742,7 +742,7 @@ export class Converter {
     const sym = n.getSymbol();
     const decl = sym?.declarations?.[0];
     if (decl && ts.isObjectLiteralExpression(decl) && this.isEngineFile(decl.getSourceFile())) {
-      return this.shapeRef(n, decl, this.siteName(decl) ?? this.fail(decl, 'Anonymous object type'));
+      return this.shapeRef(n, decl, this.declName(decl));
     }
     if (decl && this.isEngineFile(decl.getSourceFile()) && (ts.isClassDeclaration(decl) || ts.isInterfaceDeclaration(decl)
       || ts.isTypeLiteralNode(decl) || ts.isEnumDeclaration(decl))) {
@@ -770,7 +770,7 @@ export class Converter {
     if (ps.length < 2) return null;
     if (ps.every((p) => this.isJsonObject(p))) {
       const d = ps[0].getSymbol()!.declarations![0];
-      return this.shapeRef(this.nonNullable(t), d, this.siteName(d) ?? this.fail(d, 'Anonymous object type'));
+      return this.shapeRef(this.nonNullable(t), d, this.declName(d));
     }
     const array = this.arrayUnionElement(this.nonNullable(t));
     return array ? `${this.use('java.util.List')}<${this.jtype(this.typeArgs(array)[0], at, true)}>` : null;
@@ -922,9 +922,8 @@ export class Converter {
   }
 
   private visibility(m: T.Node) {
-    const mods = ts.canHaveModifiers(m) ? ts.getModifiers(m) ?? [] : [];
-    if (mods.some((x) => x.kind === ts.SyntaxKind.PrivateKeyword)) return 'private';
-    if (mods.some((x) => x.kind === ts.SyntaxKind.ProtectedKeyword)) return 'protected';
+    if (this.hasModifier(m, ts.SyntaxKind.PrivateKeyword)) return 'private';
+    if (this.hasModifier(m, ts.SyntaxKind.ProtectedKeyword)) return 'protected';
     return 'public';
   }
 
@@ -945,12 +944,12 @@ export class Converter {
       return `${vis} ${isStatic ? 'static ' : ''}${fin}${type} ${javaIdent(sym.getName())}${init};`;
     }
     if (ts.isConstructorDeclaration(m)) {
-      const fields = m.parameters.filter((p) => ts.isParameterPropertyDeclaration(p, m)).map((p) => {
+      const props = m.parameters.filter((p) => ts.isParameterPropertyDeclaration(p, m));
+      const fields = props.map((p) => {
         const t = this.typeOf(p.name);
         return `${this.visibility(p)} ${this.jtype(t, p, !!p.questionToken)} ${javaIdent(p.name.getText())};`;
       });
-      const assigns = m.parameters.filter((p) => ts.isParameterPropertyDeclaration(p, m))
-        .map((p) => `this.${javaIdent(p.name.getText())} = ${javaIdent(p.name.getText())};`);
+      const assigns = props.map((p) => `this.${javaIdent(p.name.getText())} = ${javaIdent(p.name.getText())};`);
       const ctors = this.emitFunction(m, { isStatic: false, className: cls, name: cls, vis: 'public', prologue: assigns, isCtor: true });
       return [...fields, ...(fields.length ? [''] : []), ctors].join('\n');
     }
@@ -1605,7 +1604,6 @@ export class Converter {
   /** `a === b` for a Java expression `a` of type `at` and a TypeScript expression `b`. */
   private equality(a: string, at: T.Type, bNode: T.Expression, negate: boolean, aNode?: T.Expression): string {
     const bt = this.typeOf(bNode);
-    const isNullLit = (n: T.Expression) => n.kind === ts.SyntaxKind.NullKeyword || (ts.isIdentifier(n) && n.text === 'undefined');
     if (isNullLit(bNode)) {
       // A Java primitive is never null, though JavaScript may give undefined where TypeScript's type says otherwise.
       if (aNode && (this.isNum(at) || this.isBool(at)) && this.isPrimitive(aNode)) {
@@ -2205,9 +2203,7 @@ export class Converter {
       case ts.SyntaxKind.ExclamationEqualsToken: {
         const negate = k === ts.SyntaxKind.ExclamationEqualsEqualsToken || k === ts.SyntaxKind.ExclamationEqualsToken;
         const loose = k === ts.SyntaxKind.EqualsEqualsToken || k === ts.SyntaxKind.ExclamationEqualsToken;
-        const isNullLit = (n: T.Expression) => n.kind === ts.SyntaxKind.NullKeyword || (ts.isIdentifier(n) && n.text === 'undefined');
         if (loose && !isNullLit(e.left) && !isNullLit(e.right)) this.fail(e, 'Loose equality');
-        if (isNullLit(e.left)) return `${this.expr(e.right)} ${negate ? '!=' : '=='} null`;
         return this.equality(this.expr(e.left), lt, e.right, negate, e.left);
       }
       case ts.SyntaxKind.AmpersandAmpersandToken:
@@ -2648,9 +2644,7 @@ export class Converter {
         if (['trunc', 'max', 'min', 'round', 'pow'].includes(name)) return `${Js()}.${name}(${this.args(a, sig)})`;
         return this.fail(e, `Math.${name}`);
       }
-      if (g === 'Number' && name === 'isInteger') return `${Js()}.isInteger(${this.expr(a[0])})`;
-      if (g === 'Number' && name === 'isFinite') return `${Js()}.isFinite(${this.expr(a[0])})`;
-      if (g === 'Number' && name === 'isNaN') return `${Js()}.isNaN(${this.expr(a[0])})`;
+      if (g === 'Number' && ['isInteger', 'isFinite', 'isNaN'].includes(name)) return `${Js()}.${name}(${this.expr(a[0])})`;
       if (g === 'Object' && (name === 'keys' || name === 'values' || name === 'entries') && a.length === 1) {
         const rt = this.typeOf(e);
         let targ = '';
@@ -2689,10 +2683,8 @@ export class Converter {
         case 'includes': case 'indexOf':
           if (a.length !== 1) this.fail(e, `${name} with a start index`);
           return `${JsArray()}.${name}(${this.expr(objNode)}, ${this.expr(a[0])})`;
-        case 'slice': case 'join':
+        case 'slice': case 'join': case 'concat':
           return `${JsArray()}.${name}(${[this.expr(objNode), ...a.map((x) => this.expr(x))].join(', ')})`;
-        case 'concat':
-          return `${JsArray()}.concat(${[this.expr(objNode), ...a.map((x) => this.expr(x))].join(', ')})`;
         case 'sort':
           return `${JsArray()}.sort(${[this.expr(objNode), ...a.map((_, i) => cb(i))].join(', ')})`;
         case 'fill':
@@ -2711,7 +2703,7 @@ export class Converter {
           if (a.length !== 1) this.fail(e, `${name} with a position`);
           return `${obj()}.${name}(${this.expr(a[0])})`;
         case 'toLowerCase': case 'toUpperCase':
-          return `${obj()}.${name === 'toLowerCase' ? 'toLowerCase' : 'toUpperCase'}(java.util.Locale.ROOT)`;
+          return `${obj()}.${name}(java.util.Locale.ROOT)`;
         case 'trim': return `${Js()}.trim(${this.expr(objNode)})`;
         case 'toString': return obj();
         case 'split': {
