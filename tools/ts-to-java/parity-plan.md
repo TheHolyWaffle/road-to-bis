@@ -5,8 +5,8 @@ Workers branch from it as `dps-java/<slug>` and are merged back with `git merge 
 
 ## Status
 
-- `--report` unsupported constructs: 3 after chunk 3 (24 after 2, 71 after 1; baseline 134, 2026-11-28)
-- Running worker: chunk 4, thread `mcp:launch:657d58963c38d6ce7a56fad825202c8f7c2655eed1558ad33128a1b30c285047` ([link](t3-thread://v2/f6329901-7b5b-4e6a-9250-727871a66da8/mcp:launch:657d58963c38d6ce7a56fad825202c8f7c2655eed1558ad33128a1b30c285047)), branch `dps-java/data`
+- `--report` unsupported constructs: 0 after chunk 4 (3 after 3, 24 after 2, 71 after 1; baseline 134, 2026-11-28). Full calc in `config.ts`, compiles; 80 Java files + 3 JSON resources
+- Running worker: chunk 5, thread `mcp:launch:1a6b2b526e3849c2544499304094abec729ddea71c689417e04d90cb4f879725` ([link](t3-thread://v2/f6329901-7b5b-4e6a-9250-727871a66da8/mcp:launch:1a6b2b526e3849c2544499304094abec729ddea71c689417e04d90cb4f879725)), branch `dps-java/pvn-golden`
 - Coordinator heartbeat: scheduled task `scheduled-task:9df302ec-2c01-4222-91ad-7e6e54c2c1a1` (every 10 min, fallback; workers notify the coordinator thread when done; the coordinator settles each worker thread after merging)
 
 ## Chunks
@@ -16,8 +16,8 @@ Workers branch from it as `dps-java/<slug>` and are merged back with `git merge 
 | 1 | element-access | Computed-key element access/assignment on fixed-shape objects (`skills[k]`, `offensive[style.type]`), computed property names, assignment to tuple/array elements, destructuring assignment and destructured parameters, `Float64Array` (+`subarray`), `keyof T` | merged | mcp:launch:adf8706e… (settled) | 134→71. Added `claws.ts`, `Player.ts` to entries; converter test harness `tools/ts-to-java/__tests__/converter.test.ts` |
 | 2 | object-types | Anonymous object types (in unions, arrays, records like `{melee: number[]; ...}`), intersection types, literal-typed object types (`{transformInaccurate: false}`), `Pick<>`, spreads after other properties and of different types, number-keyed records, unions of tuples / classes (`AttackDistribution \| HitDistribution`, `[HitTransformer] \| [HitTransformer, TransformOpts]`), `Partial<X>` presence semantics for spreads | merged | mcp:launch:25567327… (settled) | 71→24. `string \| string[]` done here too. 5 more entries in config.ts |
 | 3 | builtins | `Object.keys/entries`, `Number.isFinite`, `Array.fill/flat`, `String.split`, `Map.values`, for-of over non-arrays, `string \| string[]` and other mixed unions, `process.env`, `console.warn`, throwing non-Errors, implicit-any locals, `never`, unresolved properties/identifiers, UI-only types (`StaticImageData`, image imports), `toFixed`, javac gaps (`Js.or` overloads, `new Array(n)`), un-skip `asHistogram` (getHtk uses it) | merged | mcp:launch:8ef7f332… (settled) | 24→3 (only JSON data globals left). 12 more entries; `skip` now empty |
-| 4 | data | JSON imports (equipment.json, spells.json, monsters) loaded as Java resources; full calc (PlayerVsNPCCalc, NPCVsPlayerCalc, all `dps-calc.ts` exports) in `config.ts`, compiling; Java smoke test | running | mcp:launch:657d5896… | merged old chunks 4+5 |
-| 5 | pvn-golden | Java golden test for `player-vs-npc.json` (all fields), Java-side player building from item ids; fix semantic diffs until green | todo | | |
+| 4 | data | JSON imports (equipment.json, spells.json, monsters) loaded as Java resources; full calc (PlayerVsNPCCalc, NPCVsPlayerCalc, all `dps-calc.ts` exports) in `config.ts`, compiling; Java smoke test | merged | mcp:launch:657d5896… (settled) | merged old chunks 4+5. 3→0. JSON copied to `src/generated/resources` (checked by `--check`), own parser `JsJson`, no Gson. `fullCalcConfig` removed; `skip` holds UI-only utils members. Smoke test matches TS exactly |
+| 5 | pvn-golden | Java golden test for `player-vs-npc.json` (all fields), Java-side player building from item ids; fix semantic diffs until green | running | mcp:launch:1a6b2b52… | |
 | 6 | extra-parity | Golden coverage for `calculateEquipmentBonusesFromGear`, `scaleMonster` (raids), `NPCVsPlayerCalc`, `getTtkDistribution`; then the upstream-bump check | todo | | |
 
 ## Notes
