@@ -22,6 +22,8 @@ export type {
 export type { Monster } from '@/types/Monster';
 export type { Spell, Spellbook } from '@/types/Spell';
 export type { CombatStyleType, PlayerCombatStyle } from '@/types/PlayerCombatStyle';
+export * as HitDist from '@/lib/HitDist';
+export * as EngineMath from '@/lib/Math';
 export { default as playerVsNpcSource } from '@/lib/PlayerVsNPCCalc.ts?raw';
 export { default as baseCalcSource } from '@/lib/BaseCalc.ts?raw';
 export { default as equipmentSource } from '@/lib/Equipment.ts?raw';

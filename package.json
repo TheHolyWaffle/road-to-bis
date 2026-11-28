@@ -15,7 +15,9 @@
     "fetch-recipes": "node scripts/fetch-recipes.mjs",
     "benchmark": "BENCHMARK=1 vitest run benchmark",
     "fetch-recommended-equipment": "node scripts/fetch-recommended-equipment.mjs",
-    "path-check": "PATH_CHECK=1 vitest run path-check"
+    "path-check": "PATH_CHECK=1 vitest run path-check",
+    "dps-golden": "DPS_GOLDEN=1 vitest run dps-golden",
+    "dps-java": "node tools/ts-to-java/convert.ts"
   },
   "dependencies": {
     "ky": "^2.2.0",

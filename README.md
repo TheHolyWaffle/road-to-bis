@@ -154,3 +154,32 @@ npm run prepare-engine
 
 Everything imported from the engine goes through `src/engine/dps-calc.ts`. Item effects the engine handles by name are
 picked up from its source automatically.
+
+## The Java calc
+
+`runelite/dps-calc` is a Java 11 library for a future RuneLite plugin: the engine's TypeScript converted into Java by
+`tools/ts-to-java`, so upstream changes reach it by rerunning the converter rather than by porting by hand. It covers
+`HitDist.ts` and `Math.ts` so far; `config.ts` lists what is converted.
+
+```sh
+npm run dps-java              # regenerate runelite/dps-calc/src/generated from the engine
+npm run dps-java -- --check   # fail if the committed Java is stale
+npm run dps-java -- --report  # what the converter can't yet convert in the whole calc
+npm run dps-golden            # golden cases from the TypeScript calc, into scratch/dps-golden
+(cd runelite && ./gradlew test)  # compare the Java against them
+```
+
+The converter uses the engine's own TypeScript 5 compiler API, as TypeScript 7 has none. It maps every `number` to a
+`double` and keeps JavaScript's semantics through a small runtime (`runtime/Js.java` and friends): truncation, ToInt32
+for bitwise operators, insertion-ordered maps, d3's handling of missing values, and JavaScript number formatting. It
+fails on any construct it doesn't know rather than guessing, so an upstream change that needs converter work shows up
+as a failed conversion, not as wrong numbers.
+
+The golden cases are random hit distributions, the engine's math helpers, and 800 player-versus-monster loadouts (half
+random gear, half the wiki's recommended gear for the monster's strategy page). The Java must match the TypeScript to
+within 1e-12; in practice it is bit-exact, apart from V8's `**`, which isn't always correctly rounded. The
+player-versus-monster cases wait on the converter covering `PlayerVsNPCCalc.ts`.
+
+Known differences from JavaScript: `null` and `undefined` are both `null`, an object spread copies only the fields its
+type declares, and an array index out of range reads as `null` instead of throwing.
+

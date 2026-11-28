@@ -1,0 +1,21 @@
+export interface ConvertConfig {
+  /** Files whose every top-level declaration is converted. Declarations they reference elsewhere follow. */
+  entries: string[];
+  /** `Class.member` names left out of the Java, for members that only serve the web UI. */
+  skip: string[];
+}
+
+export const ENGINE_ROOT = 'vendor/osrs-dps-calc';
+export const OUT_DIR = 'runelite/dps-calc/src/generated/java';
+export const BASE_PACKAGE = 'com.roadtobis.dpscalc';
+
+export const config: ConvertConfig = {
+  entries: ['src/lib/Math.ts', 'src/lib/HitDist.ts'],
+  skip: ['AttackDistribution.asHistogram'],
+};
+
+/** What the converter would need to cover to convert the whole calc. */
+export const fullCalcConfig: ConvertConfig = {
+  entries: ['src/lib/PlayerVsNPCCalc.ts'],
+  skip: config.skip,
+};

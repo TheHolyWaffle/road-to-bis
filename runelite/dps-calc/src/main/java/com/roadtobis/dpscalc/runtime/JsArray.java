@@ -1,0 +1,200 @@
+package com.roadtobis.dpscalc.runtime;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
+/** Array.prototype methods over Java lists. Every list returned is a new, mutable ArrayList. */
+public final class JsArray {
+    private JsArray() {
+    }
+
+    @SafeVarargs
+    public static <T> List<T> of(T... xs) {
+        return new ArrayList<>(Arrays.asList(xs));
+    }
+
+    /** Array spread: {@code [...a, ...b]}. */
+    @SafeVarargs
+    public static <T> List<T> concat(List<? extends T>... lists) {
+        List<T> r = new ArrayList<>();
+        for (List<? extends T> l : lists) {
+            r.addAll(l);
+        }
+        return r;
+    }
+
+    /** {@code a[i]}, which is undefined out of range. */
+    public static <T> T get(List<T> a, double i) {
+        int idx = (int) i;
+        return idx == i && idx >= 0 && idx < a.size() ? a.get(idx) : null;
+    }
+
+    public static <T> T set(List<T> a, double i, T v) {
+        int idx = (int) i;
+        if (idx != i || idx < 0) {
+            throw Js.error("Unsupported array index " + i);
+        }
+        while (a.size() <= idx) {
+            a.add(null);
+        }
+        a.set(idx, v);
+        return v;
+    }
+
+    public static <T> double push(List<T> a, T v) {
+        a.add(v);
+        return a.size();
+    }
+
+    public static <T> double pushAll(List<T> a, List<? extends T> vs) {
+        a.addAll(vs);
+        return a.size();
+    }
+
+    public static <T, R> List<R> map(List<T> a, Fn1<? super T, ? extends R> f) {
+        List<R> r = new ArrayList<>(a.size());
+        for (T x : a) {
+            r.add(f.apply(x));
+        }
+        return r;
+    }
+
+    public static <T, R> List<R> map(List<T> a, Fn2<? super T, Double, ? extends R> f) {
+        List<R> r = new ArrayList<>(a.size());
+        for (int i = 0; i < a.size(); i++) {
+            r.add(f.apply(a.get(i), (double) i));
+        }
+        return r;
+    }
+
+    public static <T> List<T> filter(List<T> a, Fn1<? super T, Boolean> f) {
+        List<T> r = new ArrayList<>();
+        for (T x : a) {
+            if (f.apply(x)) {
+                r.add(x);
+            }
+        }
+        return r;
+    }
+
+    public static <T> void forEach(List<T> a, VFn1<? super T> f) {
+        for (T x : new ArrayList<>(a)) {
+            f.apply(x);
+        }
+    }
+
+    public static <T> boolean some(List<T> a, Fn1<? super T, Boolean> f) {
+        for (T x : a) {
+            if (f.apply(x)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static <T> boolean every(List<T> a, Fn1<? super T, Boolean> f) {
+        for (T x : a) {
+            if (!f.apply(x)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    public static <T> T find(List<T> a, Fn1<? super T, Boolean> f) {
+        for (T x : a) {
+            if (f.apply(x)) {
+                return x;
+            }
+        }
+        return null;
+    }
+
+    public static <T> double findIndex(List<T> a, Fn1<? super T, Boolean> f) {
+        for (int i = 0; i < a.size(); i++) {
+            if (f.apply(a.get(i))) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /** SameValueZero, as Array.prototype.includes compares. */
+    public static boolean includes(List<?> a, Object v) {
+        for (Object x : a) {
+            if (Js.same(x, v) || (x instanceof Double && v instanceof Double && ((Double) x).isNaN() && ((Double) v).isNaN())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static double indexOf(List<?> a, Object v) {
+        for (int i = 0; i < a.size(); i++) {
+            if (Js.same(a.get(i), v)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    public static <T> List<T> slice(List<T> a, double start) {
+        return slice(a, start, a.size());
+    }
+
+    public static <T> List<T> slice(List<T> a, double start, double end) {
+        int n = a.size();
+        int s = clampIndex(start, n);
+        int e = clampIndex(end, n);
+        return s >= e ? new ArrayList<>() : new ArrayList<>(a.subList(s, e));
+    }
+
+    private static int clampIndex(double i, int n) {
+        double t = Js.trunc(i);
+        if (Double.isNaN(t)) {
+            return 0;
+        }
+        if (t < 0) {
+            return (int) Math.max(0, n + t);
+        }
+        return (int) Math.min(t, n);
+    }
+
+    public static <T> T reduce(List<T> a, Fn2<? super T, ? super T, ? extends T> f) {
+        if (a.isEmpty()) {
+            throw Js.error("Reduce of empty array with no initial value");
+        }
+        T acc = a.get(0);
+        for (int i = 1; i < a.size(); i++) {
+            acc = f.apply(acc, a.get(i));
+        }
+        return acc;
+    }
+
+    public static <T, R> R reduce(List<T> a, Fn2<? super R, ? super T, ? extends R> f, R initial) {
+        R acc = initial;
+        for (T x : a) {
+            acc = f.apply(acc, x);
+        }
+        return acc;
+    }
+
+    public static String join(List<?> a, String sep) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < a.size(); i++) {
+            if (i > 0) {
+                sb.append(sep);
+            }
+            Object x = a.get(i);
+            if (x != null) {
+                sb.append(Js.str(x));
+            }
+        }
+        return sb.toString();
+    }
+
+    public static String join(List<?> a) {
+        return join(a, ",");
+    }
+}

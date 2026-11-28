@@ -1,0 +1,1727 @@
+import path from 'node:path';
+import ts from './ts.ts';
+import type * as T from '../../vendor/osrs-dps-calc/node_modules/typescript/lib/typescript.d.ts';
+
+export interface JavaFile {
+  pkg: string;
+  name: string;
+  imports: Set<string>;
+  body: string;
+}
+
+export interface Problem {
+  file: string;
+  line: number;
+  message: string;
+}
+
+class Unsupported extends Error {
+  readonly node: T.Node;
+
+  constructor(node: T.Node, message: string) {
+    super(message);
+    this.node = node;
+  }
+}
+
+const JAVA_KEYWORDS = new Set(`abstract assert boolean break byte case catch char class const continue default do double
+  else enum extends final finally float for goto if implements import instanceof int interface long native new package
+  private protected public return short static strictfp super switch synchronized this throw throws transient try void
+  volatile while var record yield true false null`.split(/\s+/));
+
+const RUNTIME = 'com.roadtobis.dpscalc.runtime';
+
+const javaIdent = (name: string) => (JAVA_KEYWORDS.has(name) ? `${name}_` : name);
+const pascal = (s: string) => s.replace(/(^|[-_\s])(\w)/g, (_, __, c: string) => c.toUpperCase());
+const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const indent = (text: string, by = '    ') => text.split('\n').map((l) => (l ? by + l : l)).join('\n');
+
+const javaString = (s: string) => `"${[...s].map((c) => {
+  if (c === '"') return '\\"';
+  if (c === '\\') return '\\\\';
+  if (c === '\n') return '\\n';
+  if (c === '\r') return '\\r';
+  if (c === '\t') return '\\t';
+  const code = c.codePointAt(0)!;
+  if (code < 0x20 || code > 0x7e) return c.split('').map((u) => `\\u${u.charCodeAt(0).toString(16).padStart(4, '0')}`).join('');
+  return c;
+}).join('')}"`;
+
+const javaNumber = (n: number) => {
+  if (Number.isInteger(n) && Math.abs(n) < 1e15) return `${n}.0`;
+  const s = String(n);
+  return /[.eE]/.test(s) ? s : `${s}.0`;
+};
+
+interface Scope {
+  names: Set<string>;
+}
+
+/** State for the function body being emitted. */
+interface FnCtx {
+  isStatic: boolean;
+  className: string;
+  scopes: Scope[];
+  /** Locals that lambdas capture and that are reassigned, held in a Ref. */
+  refs: Set<T.Symbol>;
+  /** Locals whose Java type is boxed, such as lambda parameters. */
+  boxed: Set<T.Symbol>;
+  temp: number;
+  /** Labels to break out of a switch emitted as an if chain. */
+  switches: { node: T.SwitchStatement; label: string }[];
+  returnType: T.Type | null;
+}
+
+export class Converter {
+  readonly program: T.Program;
+
+  readonly checker: T.TypeChecker;
+
+  private readonly engineSrc: string;
+
+  private readonly basePackage: string;
+
+  private readonly skip: Set<string>;
+
+  private readonly collect: boolean;
+
+  readonly problems: Problem[] = [];
+
+  private readonly queue: T.Node[] = [];
+
+  private readonly seen = new Set<T.Node>();
+
+  private readonly moduleMembers = new Map<T.SourceFile, Set<T.Node>>();
+
+  private cur: JavaFile | null = null;
+
+  private fn: FnCtx | null = null;
+
+  private names = new Map<T.Symbol, string>();
+
+  constructor(program: T.Program, engineSrc: string, basePackage: string, skip: string[], collect: boolean) {
+    this.program = program;
+    this.checker = program.getTypeChecker();
+    this.engineSrc = engineSrc;
+    this.basePackage = basePackage;
+    this.skip = new Set(skip);
+    this.collect = collect;
+  }
+
+  run(entries: T.SourceFile[]): JavaFile[] {
+    for (const sf of entries) {
+      for (const st of sf.statements) {
+        if (ts.isVariableStatement(st)) st.declarationList.declarations.forEach((d) => this.require(d));
+        else if (ts.isImportDeclaration(st) || ts.isExportDeclaration(st) || ts.isExportAssignment(st)) continue;
+        else this.require(st);
+      }
+    }
+    const files = new Map<string, JavaFile>();
+    while (this.queue.length) {
+      const decl = this.queue.shift()!;
+      if (this.isModuleMember(decl)) {
+        const sf = decl.getSourceFile();
+        if (!this.moduleMembers.has(sf)) this.moduleMembers.set(sf, new Set());
+        this.moduleMembers.get(sf)!.add(decl);
+        continue;
+      }
+      const f = this.guard(decl, () => this.emitTypeDecl(decl));
+      if (f) files.set(`${f.pkg}.${f.name}`, f);
+    }
+    // Module members are emitted after the queue drains, but emitting them can queue more declarations.
+    const emittedModules = new Map<T.SourceFile, number>();
+    for (;;) {
+      let changed = false;
+      for (const [sf, members] of [...this.moduleMembers]) {
+        if (emittedModules.get(sf) === members.size) continue;
+        emittedModules.set(sf, members.size);
+        changed = true;
+        const f = this.emitModule(sf, members);
+        files.set(`${f.pkg}.${f.name}`, f);
+      }
+      while (this.queue.length) {
+        changed = true;
+        const decl = this.queue.shift()!;
+        if (this.isModuleMember(decl)) {
+          const sf = decl.getSourceFile();
+          if (!this.moduleMembers.has(sf)) this.moduleMembers.set(sf, new Set());
+          this.moduleMembers.get(sf)!.add(decl);
+        } else {
+          const f = this.guard(decl, () => this.emitTypeDecl(decl));
+          if (f) files.set(`${f.pkg}.${f.name}`, f);
+        }
+      }
+      if (!changed) break;
+    }
+    return [...files.values()].sort((a, b) => `${a.pkg}.${a.name}`.localeCompare(`${b.pkg}.${b.name}`));
+  }
+
+  private problem(node: T.Node, message: string) {
+    const sf = node.getSourceFile();
+    const { line } = sf.getLineAndCharacterOfPosition(node.getStart());
+    this.problems.push({ file: path.relative(path.dirname(this.engineSrc), sf.fileName), line: line + 1, message });
+  }
+
+  /** Runs an emit step; when collecting problems, records an unsupported construct and carries on. */
+  private guard<R>(node: T.Node, f: () => R): R | null {
+    if (!this.collect) return f();
+    try {
+      return f();
+    } catch (e) {
+      if (e instanceof Unsupported) {
+        this.problem(e.node, e.message);
+        return null;
+      }
+      throw e;
+    }
+  }
+
+  private fail(node: T.Node, message: string): never {
+    throw new Unsupported(node, `${message}: \`${node.getText().slice(0, 80).replace(/\s+/g, ' ')}\``);
+  }
+
+  /** Where an unsupported construct is, for error messages. */
+  where(e: unknown): string | null {
+    if (!(e instanceof Unsupported)) return null;
+    const sf = e.node.getSourceFile();
+    const { line } = sf.getLineAndCharacterOfPosition(e.node.getStart());
+    return `${path.relative(path.dirname(this.engineSrc), sf.fileName)}:${line + 1}  ${e.message}`;
+  }
+
+  // ---- Declarations and naming ----
+
+  private isEngineFile(sf: T.SourceFile) {
+    return sf.fileName.startsWith(this.engineSrc) && !sf.isDeclarationFile;
+  }
+
+  private isModuleMember(decl: T.Node) {
+    return ts.isFunctionDeclaration(decl) || ts.isVariableDeclaration(decl);
+  }
+
+  private require(decl: T.Node) {
+    if (this.seen.has(decl)) return;
+    if (ts.isTypeAliasDeclaration(decl) && !this.isObjectAlias(decl)) return;
+    if (ts.isImportDeclaration(decl) || ts.isExpressionStatement(decl)) return;
+    this.seen.add(decl);
+    this.queue.push(decl);
+  }
+
+  private isObjectAlias(decl: T.TypeAliasDeclaration) {
+    return ts.isTypeLiteralNode(decl.type);
+  }
+
+  private packageOf(sf: T.SourceFile) {
+    const rel = path.relative(this.engineSrc, path.dirname(sf.fileName));
+    return rel ? `${this.basePackage}.${rel.split(path.sep).map((p) => p.toLowerCase()).join('.')}` : this.basePackage;
+  }
+
+  private moduleClass(sf: T.SourceFile) {
+    return `${pascal(path.basename(sf.fileName).replace(/\.tsx?$/, ''))}Module`;
+  }
+
+  private declName(decl: T.Node): string {
+    if ((ts.isClassDeclaration(decl) || ts.isInterfaceDeclaration(decl) || ts.isEnumDeclaration(decl)
+      || ts.isTypeAliasDeclaration(decl)) && decl.name) return decl.name.text;
+    if (ts.isTypeLiteralNode(decl)) {
+      const p = decl.parent;
+      if (ts.isTypeAliasDeclaration(p)) return p.name.text;
+      if (ts.isPropertySignature(p) && ts.isIdentifier(p.name)) {
+        const owner = p.parent;
+        if (ts.isInterfaceDeclaration(owner) || ts.isTypeLiteralNode(owner)) return this.declName(owner) + capitalize(p.name.text);
+      }
+    }
+    return this.fail(decl, 'Anonymous object type');
+  }
+
+  /** Imports a generated class into the file being written and returns its simple name. */
+  private classRef(decl: T.Node): string {
+    const target = ts.isTypeAliasDeclaration(decl) ? decl.type : decl;
+    if (!this.isEngineFile(decl.getSourceFile())) this.fail(decl, 'Type from outside the engine');
+    this.require(ts.isTypeLiteralNode(target) && !ts.isTypeAliasDeclaration(target.parent) ? target : decl);
+    const name = this.declName(target);
+    this.importClass(this.packageOf(decl.getSourceFile()), name);
+    return name;
+  }
+
+  private moduleRef(sf: T.SourceFile): string {
+    const name = this.moduleClass(sf);
+    this.importClass(this.packageOf(sf), name);
+    return name;
+  }
+
+  private importClass(pkg: string, name: string) {
+    if (this.cur && pkg !== this.cur.pkg) this.cur.imports.add(`${pkg}.${name}`);
+  }
+
+  private use(fqcn: string) {
+    this.cur?.imports.add(fqcn);
+    return fqcn.slice(fqcn.lastIndexOf('.') + 1);
+  }
+
+  private rt(name: string) {
+    return this.use(`${RUNTIME}.${name}`);
+  }
+
+  // ---- Types ----
+
+  private typeOf(node: T.Node) {
+    return this.checker.getTypeAtLocation(node);
+  }
+
+  private nonNullable(t: T.Type) {
+    return this.checker.getNonNullableType(t);
+  }
+
+  private static isNullish(t: T.Type) {
+    return (t.flags & (ts.TypeFlags.Undefined | ts.TypeFlags.Null | ts.TypeFlags.Void)) !== 0;
+  }
+
+  private parts(t: T.Type) {
+    return (t.isUnion() ? t.types : [t]).filter((p) => !Converter.isNullish(p));
+  }
+
+  isNum(t: T.Type) {
+    const ps = this.parts(t);
+    return ps.length > 0 && ps.every((p) => (p.flags & (ts.TypeFlags.Number | ts.TypeFlags.NumberLiteral)) !== 0);
+  }
+
+  isStr(t: T.Type) {
+    const ps = this.parts(t);
+    return ps.length > 0 && ps.every((p) => (p.flags & (ts.TypeFlags.String | ts.TypeFlags.StringLiteral
+      | ts.TypeFlags.TemplateLiteral | ts.TypeFlags.StringMapping)) !== 0);
+  }
+
+  isBool(t: T.Type) {
+    const ps = this.parts(t);
+    return ps.length > 0 && ps.every((p) => (p.flags & (ts.TypeFlags.Boolean | ts.TypeFlags.BooleanLiteral)) !== 0);
+  }
+
+  isBigInt(t: T.Type) {
+    const ps = this.parts(t);
+    return ps.length > 0 && ps.every((p) => (p.flags & (ts.TypeFlags.BigInt | ts.TypeFlags.BigIntLiteral)) !== 0);
+  }
+
+  isNullable(t: T.Type) {
+    return t.isUnion() ? t.types.some(Converter.isNullish) : Converter.isNullish(t);
+  }
+
+  private isArray(t: T.Type) {
+    const n = this.nonNullable(t);
+    return this.checker.isArrayType(n);
+  }
+
+  private isTuple(t: T.Type) {
+    return this.checker.isTupleType(this.nonNullable(t));
+  }
+
+  private isLibType(t: T.Type, ...names: string[]) {
+    const sym = this.nonNullable(t).getSymbol();
+    return !!sym && names.includes(sym.getName())
+      && !!sym.declarations?.some((d) => d.getSourceFile().isDeclarationFile);
+  }
+
+  private isMap(t: T.Type) {
+    return this.isLibType(t, 'Map', 'ReadonlyMap');
+  }
+
+  private isRecord(t: T.Type) {
+    const n = this.nonNullable(t);
+    if (n.aliasSymbol?.getName() === 'Record') return true;
+    return !n.getSymbol()?.declarations?.length && this.checker.getIndexInfosOfType(n).length > 0
+      && n.getProperties().length === 0;
+  }
+
+  private typeArgs(t: T.Type): readonly T.Type[] {
+    return this.checker.getTypeArguments(t as T.TypeReference);
+  }
+
+  private fnSignature(t: T.Type): T.Signature | null {
+    const n = this.nonNullable(t);
+    const sigs = n.getCallSignatures();
+    if (sigs.length === 1 && n.getProperties().length === 0) return sigs[0];
+    return null;
+  }
+
+  private paramType(p: T.Symbol, at: T.Node) {
+    return this.checker.getTypeOfSymbolAtLocation(p, p.valueDeclaration ?? at);
+  }
+
+  /** The type an argument for the parameter has, which for a rest parameter is its element type. */
+  private argType(p: T.Symbol, at: T.Node) {
+    const t = this.paramType(p, at);
+    const d = p.valueDeclaration;
+    if (d && ts.isParameter(d) && d.dotDotDotToken && this.checker.isArrayType(t)) return this.typeArgs(t)[0];
+    return t;
+  }
+
+  private fnType(sig: T.Signature, at: T.Node, arity = sig.getParameters().length) {
+    const params = sig.getParameters().slice(0, arity).map((p) => this.jtype(this.paramType(p, at), at, true));
+    const ret = sig.getReturnType();
+    const isVoid = (ret.flags & (ts.TypeFlags.Void | ts.TypeFlags.Undefined)) !== 0;
+    if (params.length > 4) this.fail(at, 'Function type with more than four parameters');
+    const name = this.rt(`${isVoid ? 'V' : ''}Fn${params.length}`);
+    const args = isVoid ? params : [...params, this.jtype(ret, at, true)];
+    return args.length ? `${name}<${args.join(', ')}>` : name;
+  }
+
+  /** The Java type for a TypeScript type; `boxed` for generic arguments and nullable values. */
+  jtype(t: T.Type, at: T.Node, boxed = false): string {
+    const nullable = this.isNullable(t);
+    const b = boxed || nullable;
+    if (this.isNum(t)) return b ? 'Double' : 'double';
+    if (this.isBool(t)) return b ? 'Boolean' : 'boolean';
+    if (this.isStr(t)) return 'String';
+    if (this.isBigInt(t)) return this.use('java.math.BigInteger');
+    const ps = this.parts(t);
+    if (ps.length === 0) return (t.flags & ts.TypeFlags.Void) ? 'void' : 'Object';
+    if (ps.length > 1) {
+      const enumLike = ps.every((p) => (p.flags & ts.TypeFlags.EnumLiteral) !== 0);
+      if (!enumLike) this.fail(at, `Union type ${this.checker.typeToString(t)}`);
+    }
+    const n = ps[0];
+    if (n.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) return 'Object';
+    if (n.flags & ts.TypeFlags.TypeParameter) return n.getSymbol()!.getName();
+    if (this.checker.isTupleType(n)) {
+      const els = this.typeArgs(n);
+      if (els.length < 2 || els.length > 4) this.fail(at, 'Tuple size');
+      return `${this.rt(`Tuple${els.length}`)}<${els.map((e) => this.jtype(e, at, true)).join(', ')}>`;
+    }
+    if (this.checker.isArrayType(n)) return `${this.use('java.util.List')}<${this.jtype(this.typeArgs(n)[0], at, true)}>`;
+    if (this.isMap(n)) {
+      const [k, v] = this.typeArgs(n);
+      return `${this.rt('JsMap')}<${this.jtype(k, at, true)}, ${this.jtype(v, at, true)}>`;
+    }
+    const alias = n.aliasSymbol?.getName();
+    if (alias === 'Record') {
+      const [k, v] = n.aliasTypeArguments!;
+      if (!this.isStr(k)) this.fail(at, 'Record with non-string keys');
+      return `${this.use('java.util.Map')}<String, ${this.jtype(v, at, true)}>`;
+    }
+    if ((alias === 'Partial' || alias === 'Required' || alias === 'Readonly') && n.aliasTypeArguments?.length === 1) {
+      return this.jtype(n.aliasTypeArguments[0], at, boxed);
+    }
+    const sig = this.fnSignature(n);
+    if (sig) return this.fnType(sig, at);
+    const sym = n.getSymbol();
+    const decl = sym?.declarations?.[0];
+    if (decl && this.isEngineFile(decl.getSourceFile()) && (ts.isClassDeclaration(decl) || ts.isInterfaceDeclaration(decl)
+      || ts.isTypeLiteralNode(decl) || ts.isEnumDeclaration(decl))) {
+      const aliasDecl = n.aliasSymbol?.declarations?.[0];
+      const name = this.classRef(aliasDecl && ts.isTypeAliasDeclaration(aliasDecl) ? aliasDecl : decl);
+      const args = (n as T.TypeReference).target && (n as T.TypeReference).target !== n ? this.typeArgs(n) : [];
+      return args.length ? `${name}<${args.map((a) => this.jtype(a, at, true)).join(', ')}>` : name;
+    }
+    if (this.isRecord(n)) {
+      const info = this.checker.getIndexInfosOfType(n)[0];
+      return `${this.use('java.util.Map')}<String, ${this.jtype(info.type, at, true)}>`;
+    }
+    return this.fail(at, `Type ${this.checker.typeToString(t)}`);
+  }
+
+  // ---- Type declarations ----
+
+  private newFile(pkg: string, name: string): JavaFile {
+    return { pkg, name, imports: new Set(), body: '' };
+  }
+
+  private withFile<R>(f: JavaFile, g: () => R): R {
+    const prev = this.cur;
+    this.cur = f;
+    try {
+      return g();
+    } finally {
+      this.cur = prev;
+    }
+  }
+
+  private emitTypeDecl(decl: T.Node): JavaFile | null {
+    const sf = decl.getSourceFile();
+    const target = ts.isTypeAliasDeclaration(decl) ? decl.type : decl;
+    const f = this.newFile(this.packageOf(sf), this.declName(target));
+    this.withFile(f, () => {
+      if (ts.isClassDeclaration(decl)) f.body = this.emitClass(decl);
+      else if (ts.isEnumDeclaration(decl)) f.body = this.emitEnum(decl);
+      else if (ts.isInterfaceDeclaration(decl) || ts.isTypeLiteralNode(target)) {
+        f.body = this.emitDataClass(target as T.InterfaceDeclaration | T.TypeLiteralNode);
+      } else this.fail(decl, 'Declaration kind');
+    });
+    return f;
+  }
+
+  private emitEnum(decl: T.EnumDeclaration) {
+    const lines = decl.members.map((m) => {
+      const v = this.checker.getConstantValue(m);
+      if (v === undefined) this.fail(m, 'Computed enum member');
+      const name = javaIdent(m.name.getText());
+      return typeof v === 'string'
+        ? `public static final String ${name} = ${javaString(v)};`
+        : `public static final double ${name} = ${javaNumber(v)};`;
+    });
+    return `public final class ${decl.name.text} {\n${indent(`private ${decl.name.text}() {\n}\n\n${lines.join('\n')}`)}\n}\n`;
+  }
+
+  /** Interfaces and object types become plain classes with public fields, which Gson can also fill. */
+  private emitDataClass(decl: T.InterfaceDeclaration | T.TypeLiteralNode) {
+    const name = this.declName(decl);
+    let ext = '';
+    if (ts.isInterfaceDeclaration(decl) && decl.heritageClauses?.length) {
+      const types = decl.heritageClauses.flatMap((h) => h.types);
+      if (types.length > 1) this.fail(decl, 'Interface extending several interfaces');
+      ext = ` extends ${this.jtype(this.typeOf(types[0]), types[0])}`;
+    }
+    const fields: { name: string, type: string }[] = [];
+    for (const m of decl.members) {
+      if (ts.isIndexSignatureDeclaration(m)) this.fail(m, 'Index signature in an object type');
+      if (!ts.isPropertySignature(m) && !ts.isMethodSignature(m)) this.fail(m, 'Object type member');
+      const sym = this.checker.getSymbolAtLocation(m.name)!;
+      const t = ts.isMethodSignature(m) ? this.typeOf(m) : this.checker.getTypeOfSymbolAtLocation(sym, m);
+      fields.push({ name: javaIdent(sym.getName()), type: this.jtype(t, m, !!m.questionToken) });
+    }
+    const out: string[] = fields.map((fl) => `public ${fl.type} ${fl.name};`);
+    const copyBody = [`${name} c = new ${name}();`, ...this.allFields(decl).map((fl) => `c.${fl} = this.${fl};`), 'return c;'];
+    out.push('', `public ${name} copy() {\n${indent(copyBody.join('\n'))}\n}`);
+    for (const fl of fields) {
+      out.push('', `public ${name} set${capitalize(fl.name)}(${fl.type} v) {\n${indent(`this.${fl.name} = v;\nreturn this;`)}\n}`);
+    }
+    return `public class ${name}${ext} {\n${indent(out.join('\n'))}\n}\n`;
+  }
+
+  private allFields(decl: T.InterfaceDeclaration | T.TypeLiteralNode): string[] {
+    const t = this.typeOf(ts.isInterfaceDeclaration(decl) ? decl.name : decl);
+    return t.getProperties().map((p) => javaIdent(p.getName()));
+  }
+
+  private memberSkipped(cls: string, member: T.ClassElement) {
+    return !!member.name && this.skip.has(`${cls}.${member.name.getText()}`);
+  }
+
+  private emitClass(decl: T.ClassDeclaration) {
+    const name = decl.name!.text;
+    const mods = decl.modifiers?.some((m) => m.kind === ts.SyntaxKind.AbstractKeyword) ? 'abstract ' : '';
+    const typeParams = decl.typeParameters?.length ? `<${decl.typeParameters.map((p) => p.name.text).join(', ')}>` : '';
+    let ext = '';
+    for (const h of decl.heritageClauses ?? []) {
+      if (h.token === ts.SyntaxKind.ExtendsKeyword) ext = ` extends ${this.jtype(this.typeOf(h.types[0]), h.types[0])}`;
+    }
+    const members: string[] = [];
+    for (const m of decl.members) {
+      if (this.memberSkipped(name, m)) continue;
+      const out = this.guard(m, () => this.emitClassMember(name, m));
+      if (out) members.push(out);
+    }
+    return `public ${mods}class ${name}${typeParams}${ext} {\n${indent(members.join('\n\n'))}\n}\n`;
+  }
+
+  private visibility(m: T.Node) {
+    const mods = ts.canHaveModifiers(m) ? ts.getModifiers(m) ?? [] : [];
+    if (mods.some((x) => x.kind === ts.SyntaxKind.PrivateKeyword)) return 'private';
+    if (mods.some((x) => x.kind === ts.SyntaxKind.ProtectedKeyword)) return 'protected';
+    return 'public';
+  }
+
+  private hasModifier(m: T.Node, kind: T.SyntaxKind) {
+    const mods = ts.canHaveModifiers(m) ? ts.getModifiers(m) ?? [] : [];
+    return mods.some((x) => x.kind === kind);
+  }
+
+  private emitClassMember(cls: string, m: T.ClassElement): string | null {
+    const isStatic = this.hasModifier(m, ts.SyntaxKind.StaticKeyword);
+    const vis = this.visibility(m);
+    if (ts.isPropertyDeclaration(m)) {
+      const sym = this.checker.getSymbolAtLocation(m.name)!;
+      const t = this.checker.getTypeOfSymbolAtLocation(sym, m);
+      const type = this.jtype(t, m, !!m.questionToken);
+      const fin = isStatic && this.hasModifier(m, ts.SyntaxKind.ReadonlyKeyword) ? 'final ' : '';
+      const init = m.initializer ? ` = ${this.inFn({ isStatic, className: cls, returnType: null }, () => this.expr(m.initializer!, t))}` : '';
+      return `${vis} ${isStatic ? 'static ' : ''}${fin}${type} ${javaIdent(sym.getName())}${init};`;
+    }
+    if (ts.isConstructorDeclaration(m)) {
+      const fields = m.parameters.filter((p) => ts.isParameterPropertyDeclaration(p, m)).map((p) => {
+        const t = this.typeOf(p.name);
+        return `${this.visibility(p)} ${this.jtype(t, p, !!p.questionToken)} ${javaIdent(p.name.getText())};`;
+      });
+      const assigns = m.parameters.filter((p) => ts.isParameterPropertyDeclaration(p, m))
+        .map((p) => `this.${javaIdent(p.name.getText())} = ${javaIdent(p.name.getText())};`);
+      const ctors = this.emitFunction(m, { isStatic: false, className: cls, name: cls, vis: 'public', prologue: assigns, isCtor: true });
+      return [...fields, ...(fields.length ? [''] : []), ctors].join('\n');
+    }
+    if (ts.isMethodDeclaration(m)) {
+      const name = m.name.getText();
+      return this.emitFunction(m, {
+        isStatic,
+        className: cls,
+        name: javaIdent(name),
+        vis,
+        override: name === 'toString',
+        isAbstract: this.hasModifier(m, ts.SyntaxKind.AbstractKeyword),
+      });
+    }
+    if (ts.isGetAccessorDeclaration(m)) {
+      return this.emitFunction(m, { isStatic, className: cls, name: `get${capitalize(m.name.getText())}`, vis });
+    }
+    if (ts.isSetAccessorDeclaration(m)) {
+      return this.emitFunction(m, { isStatic, className: cls, name: `set${capitalize(m.name.getText())}`, vis });
+    }
+    if (ts.isSemicolonClassElement(m)) return null;
+    return this.fail(m, 'Class member');
+  }
+
+  // ---- Module classes (top-level functions and constants) ----
+
+  private emitModule(sf: T.SourceFile, members: Set<T.Node>): JavaFile {
+    const name = this.moduleClass(sf);
+    const f = this.newFile(this.packageOf(sf), name);
+    this.withFile(f, () => {
+      const ordered = [...members].sort((a, b) => a.pos - b.pos);
+      const out: string[] = [`private ${name}() {\n}`];
+      for (const d of ordered) {
+        const text = this.guard(d, () => this.emitModuleMember(name, d));
+        if (text) out.push(text);
+      }
+      f.body = `public final class ${name} {\n${indent(out.join('\n\n'))}\n}\n`;
+    });
+    return f;
+  }
+
+  private emitModuleMember(cls: string, d: T.Node): string {
+    if (ts.isFunctionDeclaration(d)) {
+      return this.emitFunction(d, { isStatic: true, className: cls, name: javaIdent(d.name!.text), vis: 'public' });
+    }
+    const v = d as T.VariableDeclaration;
+    if (!ts.isIdentifier(v.name)) this.fail(v, 'Destructured module constant');
+    const init = v.initializer;
+    if (init && (ts.isArrowFunction(init) || ts.isFunctionExpression(init))) {
+      return this.emitFunction(init, { isStatic: true, className: cls, name: javaIdent(v.name.text), vis: 'public' });
+    }
+    const t = this.typeOf(v.name);
+    const isConst = (v.parent.flags & ts.NodeFlags.Const) !== 0;
+    const value = init ? ` = ${this.inFn({ isStatic: true, className: cls, returnType: null }, () => this.expr(init, t))}` : '';
+    return `public static ${isConst ? 'final ' : ''}${this.jtype(t, v)} ${javaIdent(v.name.text)}${value};`;
+  }
+
+  // ---- Functions ----
+
+  private inFn<R>(opts: { isStatic: boolean, className: string, returnType: T.Type | null }, g: () => R): R {
+    const prev = this.fn;
+    this.fn = {
+      ...opts, scopes: [{ names: new Set() }], refs: new Set(), boxed: new Set(), temp: 0, switches: [],
+    };
+    try {
+      return g();
+    } finally {
+      this.fn = prev;
+    }
+  }
+
+  private emitFunction(node: T.SignatureDeclaration & { body?: T.Node }, o: {
+    isStatic: boolean, className: string, name: string, vis: string, prologue?: string[], isCtor?: boolean,
+    override?: boolean, isAbstract?: boolean,
+  }): string {
+    const sig = this.checker.getSignatureFromDeclaration(node)!;
+    const ret = o.isCtor ? null : sig.getReturnType();
+    return this.inFn({ isStatic: o.isStatic, className: o.className, returnType: ret }, () => {
+      this.markRefs(node);
+      const params = node.parameters.map((p) => {
+        if (!ts.isIdentifier(p.name)) this.fail(p, 'Destructured parameter');
+        const sym = this.checker.getSymbolAtLocation(p.name)!;
+        const t = this.typeOf(p.name);
+        const name = this.declareLocal(sym, p.name.text);
+        const optional = !!p.questionToken || !!p.initializer;
+        return {
+          p, name, type: this.jtype(t, p, !!p.questionToken), optional, sym,
+        };
+      });
+      const firstOptional = params.findIndex((p) => p.optional);
+      const retType = ret ? this.jtype(ret, node) : '';
+      const typeParams = node.typeParameters?.length ? `<${node.typeParameters.map((p) => {
+        const c = p.constraint ? ` extends ${this.jtype(this.typeOf(p.constraint), p)}` : '';
+        return p.name.text + c;
+      }).join(', ')}> ` : '';
+      const head = (ps: typeof params) => `${o.override ? '@Override\n' : ''}${o.vis} ${o.isStatic ? 'static ' : ''}${o.isAbstract ? 'abstract ' : ''}${typeParams}${o.isCtor ? '' : `${retType} `}${o.name}(${ps.map((p) => `${p.type} ${p.name}`).join(', ')})`;
+
+      let body: string;
+      if (!node.body) body = '';
+      else {
+        const refInit = params.filter((p) => this.fn!.refs.has(p.sym));
+        const pre = [...(o.prologue ?? []), ...refInit.map((p) => `${this.rt('Ref')}<${this.jtype(this.typeOf(p.p.name), p.p, true)}> ${p.name}$ref = new Ref<>(${p.name});`)];
+        // A captured, reassigned parameter is read through its Ref from here on.
+        for (const p of refInit) this.names.set(p.sym, `${p.name}$ref`);
+        if (ts.isBlock(node.body)) {
+          const stmts = this.block(node.body.statements);
+          body = [...pre, ...stmts].join('\n');
+        } else {
+          body = [...pre, ret && (ret.flags & ts.TypeFlags.Void) ? `${this.expr(node.body as T.Expression)};` : `return ${this.expr(node.body as T.Expression, ret ?? undefined)};`].join('\n');
+        }
+        for (const p of refInit) this.names.set(p.sym, p.name);
+      }
+      const out: string[] = [];
+      out.push(node.body ? `${head(params)} {\n${indent(body)}\n}` : `${head(params)};`);
+      // Trailing optional parameters become overloads that pass the defaults.
+      if (firstOptional >= 0 && node.body) {
+        for (let n = params.length - 1; n >= firstOptional; n--) {
+          if (!params.slice(n).every((p) => p.optional)) continue;
+          const args = params.map((p, i) => {
+            if (i < n) return p.name;
+            return p.p.initializer ? this.expr(p.p.initializer, this.typeOf(p.p.name)) : 'null';
+          });
+          const call = o.isCtor ? `this(${args.join(', ')});` : `${retType === 'void' ? '' : 'return '}${o.name}(${args.join(', ')});`;
+          out.push(`${head(params.slice(0, n))} {\n${indent(call)}\n}`);
+        }
+      }
+      return out.join('\n\n');
+    });
+  }
+
+  /** Finds locals that a nested function captures and that are assigned after their declaration. */
+  private markRefs(fnNode: T.Node) {
+    const assigned = new Set<T.Symbol>();
+    const captured = new Set<T.Symbol>();
+    const fnOf = (n: T.Node): T.Node => {
+      let p = n.parent;
+      while (p && !ts.isFunctionLike(p)) p = p.parent;
+      return p;
+    };
+    const visit = (n: T.Node) => {
+      if (ts.isIdentifier(n)) {
+        const sym = this.checker.getSymbolAtLocation(n);
+        const decl = sym?.valueDeclaration;
+        if (sym && decl && (ts.isVariableDeclaration(decl) || ts.isParameter(decl)) && decl.getSourceFile() === n.getSourceFile()) {
+          const declFn = fnOf(decl);
+          if (declFn && fnOf(n) !== declFn && !(ts.isVariableDeclaration(decl) && decl.name === n) && !(ts.isParameter(decl) && decl.name === n)) {
+            captured.add(sym);
+          }
+          const p = n.parent;
+          const isWrite = (ts.isBinaryExpression(p) && p.left === n && p.operatorToken.kind >= ts.SyntaxKind.FirstAssignment
+            && p.operatorToken.kind <= ts.SyntaxKind.LastAssignment)
+            || ((ts.isPrefixUnaryExpression(p) || ts.isPostfixUnaryExpression(p))
+              && (p.operator === ts.SyntaxKind.PlusPlusToken || p.operator === ts.SyntaxKind.MinusMinusToken));
+          if (isWrite) assigned.add(sym);
+        }
+      }
+      ts.forEachChild(n, visit);
+    };
+    visit(fnNode);
+    for (const s of captured) if (assigned.has(s)) this.fn!.refs.add(s);
+  }
+
+  private declareLocal(sym: T.Symbol, name: string): string {
+    const ctx = this.fn!;
+    let jn = javaIdent(name);
+    const taken = (x: string) => ctx.scopes.some((s) => s.names.has(x));
+    if (taken(jn)) {
+      let i = 1;
+      while (taken(`${jn}$${i}`)) i++;
+      jn = `${jn}$${i}`;
+    }
+    ctx.scopes[ctx.scopes.length - 1].names.add(jn);
+    this.names.set(sym, jn);
+    return jn;
+  }
+
+  private temp(prefix = 't') {
+    const ctx = this.fn!;
+    let jn: string;
+    do jn = `$${prefix}${ctx.temp++}`; while (ctx.scopes.some((s) => s.names.has(jn)));
+    ctx.scopes[ctx.scopes.length - 1].names.add(jn);
+    return jn;
+  }
+
+  private scoped<R>(g: () => R): R {
+    this.fn!.scopes.push({ names: new Set() });
+    try {
+      return g();
+    } finally {
+      this.fn!.scopes.pop();
+    }
+  }
+
+  // ---- Statements ----
+
+  private block(stmts: readonly T.Statement[]): string[] {
+    return this.scoped(() => stmts.flatMap((s) => this.guard(s, () => this.stmt(s)) ?? [`/* UNSUPPORTED */`]));
+  }
+
+  private body(s: T.Statement): string {
+    if (ts.isBlock(s)) return `{\n${indent(this.block(s.statements).join('\n'))}\n}`;
+    return `{\n${indent(this.scoped(() => this.stmt(s)).join('\n'))}\n}`;
+  }
+
+  private stmt(s: T.Statement): string[] {
+    if (ts.isBlock(s)) return [this.body(s)];
+    if (ts.isEmptyStatement(s)) return [];
+    if (ts.isVariableStatement(s)) return s.declarationList.declarations.flatMap((d) => this.varDecl(d));
+    if (ts.isReturnStatement(s)) {
+      if (!s.expression) return ['return;'];
+      return [`return ${this.expr(s.expression, this.fn!.returnType ?? undefined)};`];
+    }
+    if (ts.isIfStatement(s)) {
+      let out = `if (${this.cond(s.expression)}) ${this.body(s.thenStatement)}`;
+      if (s.elseStatement) {
+        out += ts.isIfStatement(s.elseStatement) ? ` else ${this.stmt(s.elseStatement).join('\n')}` : ` else ${this.body(s.elseStatement)}`;
+      }
+      return [out];
+    }
+    if (ts.isExpressionStatement(s)) return this.exprStmt(s.expression);
+    if (ts.isForStatement(s)) {
+      return [this.scoped(() => {
+        let init = '';
+        if (s.initializer) {
+          if (ts.isVariableDeclarationList(s.initializer)) {
+            const decls = s.initializer.declarations.flatMap((d) => this.varDecl(d));
+            if (decls.length !== 1) this.fail(s.initializer, 'For loop with several declarations');
+            init = decls[0].replace(/;$/, '');
+          } else init = this.expr(s.initializer);
+        }
+        const cond = s.condition ? this.cond(s.condition) : '';
+        const inc = s.incrementor ? this.expr(s.incrementor) : '';
+        return `for (${init}; ${cond}; ${inc}) ${this.body(s.statement)}`;
+      })];
+    }
+    if (ts.isForOfStatement(s)) return [this.forOf(s)];
+    if (ts.isWhileStatement(s)) return [`while (${this.cond(s.expression)}) ${this.body(s.statement)}`];
+    if (ts.isDoStatement(s)) return [`do ${this.body(s.statement)} while (${this.cond(s.expression)});`];
+    if (ts.isBreakStatement(s)) {
+      if (s.label) this.fail(s, 'Labelled break');
+      const sw = this.enclosingBreakTarget(s);
+      return sw ? [`break ${sw};`] : ['break;'];
+    }
+    if (ts.isContinueStatement(s)) {
+      if (s.label) this.fail(s, 'Labelled continue');
+      return ['continue;'];
+    }
+    if (ts.isThrowStatement(s)) {
+      const e = s.expression;
+      if (ts.isNewExpression(e) && ts.isIdentifier(e.expression) && e.expression.text === 'Error') {
+        return [`throw ${this.rt('Js')}.error(${e.arguments?.length ? this.expr(e.arguments[0]) : '""'});`];
+      }
+      return this.fail(s, 'Throwing a non-Error');
+    }
+    if (ts.isSwitchStatement(s)) return [this.switchStmt(s)];
+    if (ts.isFunctionDeclaration(s)) this.fail(s, 'Nested function declaration');
+    return this.fail(s, `Statement ${ts.SyntaxKind[s.kind]}`);
+  }
+
+  private enclosingBreakTarget(s: T.BreakStatement): string | null {
+    let p: T.Node = s.parent;
+    while (p) {
+      if (ts.isIterationStatement(p, false)) return null;
+      if (ts.isSwitchStatement(p)) return this.fn!.switches.find((x) => x.node === p)!.label;
+      if (ts.isFunctionLike(p)) return null;
+      p = p.parent;
+    }
+    return null;
+  }
+
+  /** Switches become labelled if chains, as JavaScript compares cases with === and allows any discriminant. */
+  private switchStmt(s: T.SwitchStatement): string {
+    const label = this.temp('switch');
+    this.fn!.switches.push({ node: s, label });
+    const disc = this.temp('s');
+    const dt = this.typeOf(s.expression);
+    const out: string[] = [`${this.jtype(dt, s.expression)} ${disc} = ${this.expr(s.expression)};`];
+    const groups: { labels: T.Expression[], isDefault: boolean, stmts: readonly T.Statement[] }[] = [];
+    let pending: T.Expression[] = [];
+    let pendingDefault = false;
+    for (const c of s.caseBlock.clauses) {
+      if (ts.isDefaultClause(c)) pendingDefault = true;
+      else pending.push(c.expression);
+      if (c.statements.length) {
+        groups.push({ labels: pending, isDefault: pendingDefault, stmts: c.statements });
+        pending = [];
+        pendingDefault = false;
+      }
+    }
+    if (pending.length || pendingDefault) groups.push({ labels: pending, isDefault: pendingDefault, stmts: [] });
+    groups.forEach((g, i) => {
+      const last = g.stmts[g.stmts.length - 1];
+      const ends = !last || ts.isBreakStatement(last) || ts.isReturnStatement(last) || ts.isThrowStatement(last) || ts.isContinueStatement(last);
+      if (!ends && i < groups.length - 1) this.fail(s, 'Switch case that falls through');
+    });
+    const branches: string[] = [];
+    let def: string | null = null;
+    for (const g of groups) {
+      const stmts = g.stmts.length && ts.isBreakStatement(g.stmts[g.stmts.length - 1]) && !(g.stmts[g.stmts.length - 1] as T.BreakStatement).label
+        ? g.stmts.slice(0, -1) : g.stmts;
+      const body = `{\n${indent(this.block(stmts).join('\n'))}\n}`;
+      if (g.isDefault) {
+        if (g.labels.length) this.fail(s, 'Default clause sharing a body with cases');
+        def = body;
+      } else {
+        const conds = g.labels.map((l) => this.equality(disc, dt, l, false));
+        branches.push(`if (${conds.join(' || ')}) ${body}`);
+      }
+    }
+    let chain = branches.join(' else ');
+    if (def) chain = chain ? `${chain} else ${def}` : def;
+    out.push(chain);
+    this.fn!.switches.pop();
+    return `${label}: {\n${indent(out.join('\n'))}\n}`;
+  }
+
+  private forOf(s: T.ForOfStatement): string {
+    return this.scoped(() => {
+      const it = s.expression;
+      const itType = this.typeOf(it);
+      if (!ts.isVariableDeclarationList(s.initializer) || s.initializer.declarations.length !== 1) {
+        this.fail(s, 'For-of without a single declaration');
+      }
+      const d = (s.initializer as T.VariableDeclarationList).declarations[0];
+      // Map.entries() / Object.entries() style iteration over a JsMap.
+      if (ts.isCallExpression(it) && ts.isPropertyAccessExpression(it.expression)
+        && this.isMap(this.typeOf(it.expression.expression)) && ['entries', 'keys', 'values'].includes(it.expression.name.text)) {
+        const m = this.expr(it.expression.expression);
+        const [kt, vt] = this.typeArgs(this.nonNullable(this.typeOf(it.expression.expression)));
+        const kind = it.expression.name.text;
+        if (kind === 'entries') {
+          const e = this.temp('e');
+          const entry = `${this.use('java.util.Map')}.Entry<${this.jtype(kt, it, true)}, ${this.jtype(vt, it, true)}>`;
+          const binds = this.bindPattern(d.name, [`${e}.getKey()`, `${e}.getValue()`], [kt, vt]);
+          return `for (${entry} ${e} : ${m}.entrySet()) {\n${indent([...binds, ...this.loopBody(s.statement)].join('\n'))}\n}`;
+        }
+        const et = kind === 'keys' ? kt : vt;
+        const src = kind === 'keys' ? `${m}.keySet()` : `${m}.values()`;
+        return this.simpleForOf(d, et, src, s);
+      }
+      if (this.isArray(itType)) {
+        const et = this.typeArgs(this.nonNullable(itType))[0];
+        return this.simpleForOf(d, et, this.expr(it), s);
+      }
+      return this.fail(s, 'For-of over a non-array');
+    });
+  }
+
+  private simpleForOf(d: T.VariableDeclaration, et: T.Type, src: string, s: T.ForOfStatement) {
+    if (ts.isIdentifier(d.name)) {
+      const sym = this.checker.getSymbolAtLocation(d.name)!;
+      const name = this.declareLocal(sym, d.name.text);
+      return `for (${this.jtype(et, d, false)} ${name} : ${src}) ${this.body(s.statement)}`;
+    }
+    const tmp = this.temp('x');
+    const binds = this.destructure(d.name, tmp, et);
+    return `for (${this.jtype(et, d)} ${tmp} : ${src}) {\n${indent([...binds, ...this.loopBody(s.statement)].join('\n'))}\n}`;
+  }
+
+  private loopBody(s: T.Statement): string[] {
+    return ts.isBlock(s) ? this.block(s.statements) : this.scoped(() => this.stmt(s));
+  }
+
+  private bindPattern(name: T.BindingName, values: string[], types: readonly T.Type[]): string[] {
+    if (!ts.isArrayBindingPattern(name)) this.fail(name, 'Binding pattern');
+    return (name as T.ArrayBindingPattern).elements.flatMap((el, i) => {
+      if (ts.isOmittedExpression(el)) return [];
+      if (!ts.isIdentifier(el.name)) this.fail(el, 'Nested binding pattern');
+      const sym = this.checker.getSymbolAtLocation(el.name)!;
+      const jn = this.declareLocal(sym, (el.name as T.Identifier).text);
+      return [`${this.jtype(types[i], el)} ${jn} = ${values[i]};`];
+    });
+  }
+
+  /** Bindings for `const [a, b] = x` and `const { a, b } = x`, reading from the Java expression `src`. */
+  private destructure(name: T.BindingName, src: string, t: T.Type): string[] {
+    if (ts.isArrayBindingPattern(name)) {
+      if (this.isTuple(t)) {
+        const els = this.typeArgs(this.nonNullable(t));
+        return this.bindPattern(name, els.map((_, i) => `${src}.e${i}`), els);
+      }
+      if (this.isArray(t)) {
+        const et = this.typeArgs(this.nonNullable(t))[0];
+        return this.bindPattern(name, name.elements.map((_, i) => `${this.rt('JsArray')}.get(${src}, ${i})`), name.elements.map(() => et));
+      }
+      return this.fail(name, 'Array destructuring of a non-array');
+    }
+    if (ts.isObjectBindingPattern(name)) {
+      return name.elements.flatMap((el) => {
+        if (el.dotDotDotToken || !ts.isIdentifier(el.name)) this.fail(el, 'Object binding element');
+        const key = el.propertyName ? el.propertyName.getText() : (el.name as T.Identifier).text;
+        const sym = this.checker.getSymbolAtLocation(el.name)!;
+        const jn = this.declareLocal(sym, (el.name as T.Identifier).text);
+        const et = this.typeOf(el.name);
+        const value = `${src}.${javaIdent(key)}`;
+        const withDefault = el.initializer ? `${this.rt('Js')}.coalesce(${value}, ${this.expr(el.initializer, et)})` : value;
+        return [`${this.jtype(et, el)} ${jn} = ${withDefault};`];
+      });
+    }
+    return this.fail(name, 'Binding');
+  }
+
+  private varDecl(d: T.VariableDeclaration): string[] {
+    const t = this.typeOf(d.name);
+    if (!ts.isIdentifier(d.name)) {
+      if (!d.initializer) this.fail(d, 'Destructuring without an initializer');
+      const init = d.initializer!;
+      const it = this.typeOf(init);
+      const simple = ts.isIdentifier(init) || ts.isPropertyAccessExpression(init) && !ts.isOptionalChain(init);
+      if (simple && ts.isObjectBindingPattern(d.name)) return this.destructure(d.name, this.expr(init), it);
+      const tmp = this.temp('d');
+      return [`${this.jtype(it, d)} ${tmp} = ${this.expr(init, it)};`, ...this.destructure(d.name, tmp, it)];
+    }
+    const sym = this.checker.getSymbolAtLocation(d.name)!;
+    const name = this.declareLocal(sym, d.name.text);
+    const isConst = (d.parent.flags & ts.NodeFlags.Const) !== 0;
+    if (d.initializer && (ts.isArrowFunction(d.initializer) || ts.isFunctionExpression(d.initializer)) && !isConst) {
+      this.fail(d, 'Reassignable local function');
+    }
+    if (this.fn!.refs.has(sym)) {
+      const jt = this.jtype(t, d, true);
+      return [`${this.rt('Ref')}<${jt}> ${name} = new Ref<>(${d.initializer ? this.expr(d.initializer, t) : 'null'});`];
+    }
+    if (t.flags & ts.TypeFlags.Any) this.fail(d, 'Local with an implicit any type');
+    const jt = this.jtype(t, d);
+    if (!d.initializer) return [`${jt} ${name};`];
+    return [`${jt} ${name} = ${this.expr(d.initializer, t)};`];
+  }
+
+  private exprStmt(e: T.Expression): string[] {
+    if (ts.isBinaryExpression(e) && (e.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken
+      || e.operatorToken.kind === ts.SyntaxKind.BarBarToken)) {
+      const c = this.cond(e.left);
+      return [`if (${e.operatorToken.kind === ts.SyntaxKind.BarBarToken ? `!(${c})` : c}) {\n${indent(this.exprStmt(e.right).join('\n'))}\n}`];
+    }
+    if (ts.isOptionalChain(e) && !this.chainInner.has(e)) {
+      const { base, path } = this.chainParts(e);
+      if (this.isPure(base)) return [`if (${this.expr(base)} != null) {\n${indent(`${this.plainChain(e, path)};`)}\n}`];
+    }
+    const code = this.expr(e);
+    const ok = ts.isCallExpression(e) || ts.isNewExpression(e) || ts.isBinaryExpression(e) && e.operatorToken.kind >= ts.SyntaxKind.FirstAssignment
+      && e.operatorToken.kind <= ts.SyntaxKind.LastAssignment || ts.isPrefixUnaryExpression(e) || ts.isPostfixUnaryExpression(e);
+    if (!ok) this.fail(e, 'Expression statement');
+    return [`${code};`];
+  }
+
+  // ---- Expressions ----
+
+  /** A boolean Java expression for a condition, with JavaScript truthiness. */
+  cond(e: T.Expression): string {
+    const t = this.typeOf(e);
+    if (ts.isParenthesizedExpression(e)) return `(${this.cond(e.expression)})`;
+    if (ts.isPrefixUnaryExpression(e) && e.operator === ts.SyntaxKind.ExclamationToken) return this.not(e.operand);
+    if (ts.isBinaryExpression(e)) {
+      const k = e.operatorToken.kind;
+      if (k === ts.SyntaxKind.AmpersandAmpersandToken) return `${this.cond(e.left)} && ${this.cond(e.right)}`;
+      if (k === ts.SyntaxKind.BarBarToken) return `${this.cond(e.left)} || ${this.cond(e.right)}`;
+    }
+    if (this.isBool(t) && !this.mayBeNull(e)) return this.expr(e);
+    if (this.isObjectLike(t)) return `${this.paren(e)} != null`;
+    return `${this.rt('Js')}.truthy(${this.expr(e)})`;
+  }
+
+  /** `!e` as a Java condition. */
+  private not(e: T.Expression): string {
+    if (this.isObjectLike(this.typeOf(e)) && !ts.isParenthesizedExpression(e)) return `${this.paren(e)} == null`;
+    const c = this.cond(e);
+    return /^[\w$.]+(\(.*\))?$/s.test(c) && !c.includes(' ') ? `!${c}` : `!(${c})`;
+  }
+
+  private isObjectLike(t: T.Type) {
+    const ps = this.parts(t);
+    return ps.length > 0 && ps.every((p) => (p.flags & ts.TypeFlags.Object) !== 0);
+  }
+
+  /** Whether the Java value can be null, which `?.` allows even where TypeScript's type says otherwise. */
+  private mayBeNull(e: T.Expression): boolean {
+    if (ts.isParenthesizedExpression(e)) return this.mayBeNull(e.expression);
+    return this.isNullable(this.typeOf(e)) || (ts.isOptionalChain(e) && !this.chainInner.has(e));
+  }
+
+  private paren(e: T.Expression) {
+    const c = this.expr(e);
+    return ts.isIdentifier(e) || ts.isPropertyAccessExpression(e) || ts.isCallExpression(e) || ts.isElementAccessExpression(e)
+      || ts.isParenthesizedExpression(e) || e.kind === ts.SyntaxKind.ThisKeyword ? c : `(${c})`;
+  }
+
+  /** Whether the Java expression for a number or boolean is a primitive rather than a boxed value. */
+  private isPrimitive(e: T.Expression): boolean {
+    if (ts.isParenthesizedExpression(e)) return this.isPrimitive(e.expression);
+    if (ts.isNumericLiteral(e) || ts.isBinaryExpression(e) || ts.isPrefixUnaryExpression(e)) return true;
+    if (e.kind === ts.SyntaxKind.TrueKeyword || e.kind === ts.SyntaxKind.FalseKeyword) return true;
+    if (ts.isIdentifier(e)) {
+      const sym = this.checker.getSymbolAtLocation(e);
+      return !!sym && !this.fn?.boxed.has(sym) && !this.fn?.refs.has(sym) && !this.isNullable(this.typeOf(e));
+    }
+    if (ts.isPropertyAccessExpression(e) && !ts.isOptionalChain(e)) {
+      const sym = this.checker.getSymbolAtLocation(e.name);
+      const d = sym?.valueDeclaration;
+      return !!d && this.isEngineFile(d.getSourceFile()) && !this.isNullable(this.typeOf(e))
+        && !(ts.isPropertySignature(d) && d.questionToken) && !(ts.isPropertyDeclaration(d) && d.questionToken);
+    }
+    return false;
+  }
+
+  /** `a === b` for a Java expression `a` of type `at` and a TypeScript expression `b`. */
+  private equality(a: string, at: T.Type, bNode: T.Expression, negate: boolean, aNode?: T.Expression): string {
+    const bt = this.typeOf(bNode);
+    const isNullLit = (n: T.Expression) => n.kind === ts.SyntaxKind.NullKeyword || (ts.isIdentifier(n) && n.text === 'undefined');
+    if (isNullLit(bNode)) return `${a} ${negate ? '!=' : '=='} null`;
+    if (aNode && isNullLit(aNode)) return `${this.expr(bNode)} ${negate ? '!=' : '=='} null`;
+    const b = this.expr(bNode);
+    const not = negate ? '!' : '';
+    if ((this.isNum(at) && this.isNum(bt)) || (this.isBool(at) && this.isBool(bt))) {
+      const nullable = this.isNullable(at) || this.isNullable(bt);
+      const prim = (aNode ? this.isPrimitive(aNode) : !this.isNullable(at)) || this.isPrimitive(bNode);
+      if (!nullable && prim) return `${a} ${negate ? '!=' : '=='} ${b}`;
+      if (!nullable) return `${not}${this.rt('Js')}.eq(${a}, ${b})`;
+      return `${not}${this.rt('Js')}.same(${a}, ${b})`;
+    }
+    if (this.isStr(at) || this.isStr(bt)) {
+      if (ts.isStringLiteralLike(bNode)) return `${not}${b}.equals(${a})`;
+      if (aNode && ts.isStringLiteralLike(aNode)) return `${not}${a}.equals(${b})`;
+      return `${not}${this.use('java.util.Objects')}.equals(${a}, ${b})`;
+    }
+    if (this.isBigInt(at)) return `${not}${a}.equals(${b})`;
+    return `${a} ${negate ? '!=' : '=='} ${b}`;
+  }
+
+  /** Whether evaluating the expression twice is safe and cheap. */
+  private isPure(e: T.Expression): boolean {
+    if (ts.isIdentifier(e) || e.kind === ts.SyntaxKind.ThisKeyword || ts.isLiteralExpression(e)) return true;
+    if (ts.isPropertyAccessExpression(e)) return !this.isGetter(e) && this.isPure(e.expression);
+    if (ts.isElementAccessExpression(e)) return this.isPure(e.expression) && this.isPure(e.argumentExpression);
+    if (ts.isParenthesizedExpression(e) || ts.isNonNullExpression(e)) return this.isPure(e.expression);
+    return false;
+  }
+
+  private isGetter(e: T.PropertyAccessExpression) {
+    const sym = this.checker.getSymbolAtLocation(e.name);
+    return !!sym?.declarations?.some((d) => ts.isGetAccessorDeclaration(d));
+  }
+
+  private chainInner = new Set<T.Node>();
+
+  private subst = new Map<T.Node, string>();
+
+  private chainParts(e: T.Expression) {
+    let q: any = e;
+    const path: T.Node[] = [];
+    for (;;) {
+      path.push(q);
+      if (q.questionDotToken) break;
+      q = q.expression;
+    }
+    return { base: q.expression as T.Expression, path };
+  }
+
+  /** The chain with its `?.` read as `.`, for use once the base is known not to be null. */
+  private plainChain(e: T.Expression, path: T.Node[], expected?: T.Type) {
+    path.forEach((n) => this.chainInner.add(n));
+    try {
+      return this.expr(e, expected);
+    } finally {
+      path.forEach((n) => this.chainInner.delete(n));
+    }
+  }
+
+  /** `a?.b.c` becomes `(a == null ? null : a.b.c)`. */
+  private optionalChain(e: T.Expression, expected?: T.Type): string {
+    const { base, path } = this.chainParts(e);
+    const b = this.expr(base);
+    if (this.isPure(base)) return `(${b} == null ? null : ${this.plainChain(e, path, expected)})`;
+    const v = this.temp('o');
+    this.subst.set(base, v);
+    try {
+      return `${this.rt('Js')}.opt(${b}, ${v} -> ${this.plainChain(e, path, expected)})`;
+    } finally {
+      this.subst.delete(base);
+    }
+  }
+
+  expr(e: T.Expression, expected?: T.Type): string {
+    const s = this.subst.get(e);
+    if (s) return s;
+    if (ts.isOptionalChain(e) && !this.chainInner.has(e)) return this.optionalChain(e, expected);
+    if (ts.isParenthesizedExpression(e)) return `(${this.expr(e.expression, expected)})`;
+    if (ts.isNonNullExpression(e) || ts.isAsExpression(e) || ts.isSatisfiesExpression(e) || ts.isTypeAssertionExpression(e)) {
+      const inner = this.typeOf(e.expression);
+      // An undefined that is asserted to be a number reads as NaN in arithmetic, and d3 skips both.
+      if (this.isNum(inner) && this.mayBeNull(e.expression) && !this.isNullable(this.typeOf(e))) {
+        return `${this.rt('Js')}.num(${this.expr(e.expression)})`;
+      }
+      return this.expr(e.expression, expected);
+    }
+    if (ts.isNumericLiteral(e)) return javaNumber(Number(e.text));
+    if (ts.isBigIntLiteral(e)) return `${this.use('java.math.BigInteger')}.valueOf(${e.text.replace(/n$/, '')}L)`;
+    if (ts.isStringLiteralLike(e)) return javaString(e.text);
+    if (ts.isTemplateExpression(e)) return this.template(e);
+    if (e.kind === ts.SyntaxKind.TrueKeyword) return 'true';
+    if (e.kind === ts.SyntaxKind.FalseKeyword) return 'false';
+    if (e.kind === ts.SyntaxKind.NullKeyword) return 'null';
+    if (e.kind === ts.SyntaxKind.ThisKeyword) return this.fn?.isStatic ? this.fn.className : 'this';
+    if (e.kind === ts.SyntaxKind.SuperKeyword) return 'super';
+    if (ts.isIdentifier(e)) return this.identifier(e);
+    if (ts.isPropertyAccessExpression(e)) return this.propertyAccess(e);
+    if (ts.isElementAccessExpression(e)) return this.elementAccess(e);
+    if (ts.isCallExpression(e)) return this.call(e);
+    if (ts.isNewExpression(e)) return this.newExpr(e);
+    if (ts.isArrowFunction(e) || ts.isFunctionExpression(e)) return this.lambda(e, expected ?? this.checker.getContextualType(e));
+    if (ts.isArrayLiteralExpression(e)) return this.arrayLiteral(e, expected);
+    if (ts.isObjectLiteralExpression(e)) return this.objectLiteral(e, expected);
+    if (ts.isConditionalExpression(e)) {
+      return `${this.cond(e.condition)} ? ${this.expr(e.whenTrue, expected)} : ${this.expr(e.whenFalse, expected)}`;
+    }
+    if (ts.isPrefixUnaryExpression(e)) return this.prefix(e);
+    if (ts.isPostfixUnaryExpression(e)) {
+      const op = e.operator === ts.SyntaxKind.PlusPlusToken ? '++' : '--';
+      return `${this.lvalue(e.operand)}${op}`;
+    }
+    if (ts.isBinaryExpression(e)) return this.binary(e, expected);
+    return this.fail(e, `Expression ${ts.SyntaxKind[e.kind]}`);
+  }
+
+  private template(e: T.TemplateExpression): string {
+    const parts: string[] = [];
+    if (e.head.text) parts.push(javaString(e.head.text));
+    for (const span of e.templateSpans) {
+      parts.push(this.toStr(span.expression));
+      if (span.literal.text) parts.push(javaString(span.literal.text));
+    }
+    if (!parts.length) return '""';
+    if (!parts[0].startsWith('"') && !parts[0].startsWith(`${this.rt('Js')}.str(`)) parts.unshift('""');
+    return parts.join(' + ');
+  }
+
+  /** String(x) with JavaScript formatting. */
+  private toStr(e: T.Expression): string {
+    const t = this.typeOf(e);
+    if (this.isStr(t) && !this.isNullable(t)) return this.paren(e);
+    return `${this.rt('Js')}.str(${this.expr(e)})`;
+  }
+
+  private identifier(e: T.Identifier): string {
+    if (e.text === 'undefined') return 'null';
+    if (e.text === 'Infinity') return 'Double.POSITIVE_INFINITY';
+    if (e.text === 'NaN') return 'Double.NaN';
+    let sym = this.checker.getSymbolAtLocation(e);
+    if (!sym) return this.fail(e, 'Unresolved identifier');
+    if (sym.flags & ts.SymbolFlags.Alias) sym = this.checker.getAliasedSymbol(sym);
+    const local = this.names.get(sym);
+    if (local) return this.fn?.refs.has(sym) ? `${local}.v` : local;
+    const decl = sym.valueDeclaration ?? sym.declarations?.[0];
+    if (!decl) return this.fail(e, 'Identifier without a declaration');
+    const sf = decl.getSourceFile();
+    if (!this.isEngineFile(sf)) return this.fail(e, `Global ${e.text}`);
+    if (ts.isClassDeclaration(decl) || ts.isEnumDeclaration(decl)) return this.classRef(decl);
+    if (ts.isVariableDeclaration(decl) || ts.isFunctionDeclaration(decl)) {
+      const top = ts.isFunctionDeclaration(decl) ? decl.parent : decl.parent.parent.parent;
+      if (ts.isSourceFile(top)) {
+        this.require(decl);
+        const init = ts.isVariableDeclaration(decl) ? decl.initializer : undefined;
+        if (ts.isFunctionDeclaration(decl) || (init && (ts.isArrowFunction(init) || ts.isFunctionExpression(init)))) {
+          if (!ts.isCallExpression(e.parent) || e.parent.expression !== e) {
+            return `${this.moduleRef(sf)}::${javaIdent(e.text)}`;
+          }
+        }
+        return `${this.moduleRef(sf)}.${javaIdent(sym.getName())}`;
+      }
+    }
+    return this.fail(e, 'Identifier');
+  }
+
+  private propertyAccess(e: T.PropertyAccessExpression): string {
+    const objT = this.typeOf(e.expression);
+    const name = e.name.text;
+    if (ts.isIdentifier(e.expression) && e.expression.text === 'Math' && !this.checker.getSymbolAtLocation(e.expression)?.valueDeclaration?.getSourceFile().fileName.startsWith(this.engineSrc)) {
+      const consts: Record<string, string> = { PI: 'Math.PI', E: 'Math.E' };
+      if (consts[name]) return consts[name];
+    }
+    if (ts.isIdentifier(e.expression) && e.expression.text === 'Number') {
+      const consts: Record<string, string> = {
+        MAX_SAFE_INTEGER: '9007199254740991.0', MIN_SAFE_INTEGER: '-9007199254740991.0', MAX_VALUE: 'Double.MAX_VALUE',
+        POSITIVE_INFINITY: 'Double.POSITIVE_INFINITY', NEGATIVE_INFINITY: 'Double.NEGATIVE_INFINITY', EPSILON: 'Math.ulp(1.0)',
+      };
+      if (consts[name]) return consts[name];
+    }
+    if (name === 'length' && (this.isArray(objT) || this.isStr(objT) || this.isTuple(objT))) return `${this.rt('Js')}.length(${this.expr(e.expression)})`;
+    if (name === 'size' && this.isMap(objT)) return `${this.rt('Js')}.size(${this.expr(e.expression)})`;
+    const sym = this.checker.getSymbolAtLocation(e.name);
+    const decl = sym?.valueDeclaration ?? sym?.declarations?.[0];
+    if (!sym || !decl) return this.fail(e, 'Unresolved property');
+    if (!this.isEngineFile(decl.getSourceFile())) return this.fail(e, `Property ${name} of a library type`);
+    if (ts.isEnumMember(decl)) return `${this.classRef(decl.parent)}.${javaIdent(name)}`;
+    const obj = this.expr(e.expression);
+    if (ts.isGetAccessorDeclaration(decl)) return `${obj}.get${capitalize(name)}()`;
+    if (ts.isMethodDeclaration(decl) && !(ts.isCallExpression(e.parent) && e.parent.expression === e)) {
+      return `${obj}::${javaIdent(name)}`;
+    }
+    return `${obj}.${javaIdent(name)}`;
+  }
+
+  private elementAccess(e: T.ElementAccessExpression): string {
+    const objT = this.typeOf(e.expression);
+    const idx = e.argumentExpression;
+    if (this.isTuple(objT)) {
+      if (!ts.isNumericLiteral(idx)) this.fail(e, 'Tuple element with a computed index');
+      return `${this.expr(e.expression)}.e${Number((idx as T.NumericLiteral).text)}`;
+    }
+    if (this.isArray(objT)) return `${this.rt('JsArray')}.get(${this.expr(e.expression)}, ${this.expr(idx)})`;
+    if (this.isRecord(objT) || this.isMap(objT)) return `${this.expr(e.expression)}.get(${this.expr(idx)})`;
+    if (ts.isStringLiteralLike(idx)) return `${this.expr(e.expression)}.${javaIdent(idx.text)}`;
+    return this.fail(e, 'Element access');
+  }
+
+  private lvalue(e: T.Expression): string {
+    if (ts.isIdentifier(e) || ts.isPropertyAccessExpression(e)) {
+      if (ts.isPropertyAccessExpression(e) && this.isGetter(e)) this.fail(e, 'Assignment through an accessor');
+      return this.expr(e);
+    }
+    if (ts.isParenthesizedExpression(e)) return this.lvalue(e.expression);
+    return this.fail(e, 'Assignment target');
+  }
+
+  private prefix(e: T.PrefixUnaryExpression): string {
+    const t = this.typeOf(e.operand);
+    switch (e.operator) {
+      case ts.SyntaxKind.ExclamationToken:
+        return this.not(e.operand);
+      case ts.SyntaxKind.MinusToken:
+        return this.isBigInt(t) ? `${this.paren(e.operand)}.negate()` : `-${this.paren(e.operand)}`;
+      case ts.SyntaxKind.PlusToken:
+        if (this.isNum(t) && !this.isNullable(t)) return this.paren(e.operand);
+        return `${this.rt('Js')}.toNumber(${this.expr(e.operand)})`;
+      case ts.SyntaxKind.TildeToken:
+        return `(double) ~${this.int32(e.operand)}`;
+      case ts.SyntaxKind.PlusPlusToken:
+        return `++${this.lvalue(e.operand)}`;
+      case ts.SyntaxKind.MinusMinusToken:
+        return `--${this.lvalue(e.operand)}`;
+      default:
+        return this.fail(e, 'Prefix operator');
+    }
+  }
+
+  private static BITWISE: Partial<Record<T.SyntaxKind, string>> = {
+    [ts.SyntaxKind.AmpersandToken]: '&',
+    [ts.SyntaxKind.BarToken]: '|',
+    [ts.SyntaxKind.CaretToken]: '^',
+    [ts.SyntaxKind.LessThanLessThanToken]: '<<',
+    [ts.SyntaxKind.GreaterThanGreaterThanToken]: '>>',
+  };
+
+  private static COMPOUND_BITWISE: Partial<Record<T.SyntaxKind, T.SyntaxKind>> = {
+    [ts.SyntaxKind.AmpersandEqualsToken]: ts.SyntaxKind.AmpersandToken,
+    [ts.SyntaxKind.BarEqualsToken]: ts.SyntaxKind.BarToken,
+    [ts.SyntaxKind.CaretEqualsToken]: ts.SyntaxKind.CaretToken,
+    [ts.SyntaxKind.LessThanLessThanEqualsToken]: ts.SyntaxKind.LessThanLessThanToken,
+    [ts.SyntaxKind.GreaterThanGreaterThanEqualsToken]: ts.SyntaxKind.GreaterThanGreaterThanToken,
+  };
+
+  /** A Java int expression with ToInt32 semantics. */
+  private int32(e: T.Expression): string {
+    if (ts.isParenthesizedExpression(e)) return `(${this.int32(e.expression)})`;
+    if (ts.isNumericLiteral(e)) {
+      const v = Number(e.text);
+      const raw = e.getText();
+      if (Number.isInteger(v) && v >= 0 && v <= 0xffffffff) return /^0x/i.test(raw) ? raw : String(v | 0);
+    }
+    if (ts.isBinaryExpression(e) && Converter.BITWISE[e.operatorToken.kind]) {
+      return `${this.int32(e.left)} ${Converter.BITWISE[e.operatorToken.kind]} ${this.int32(e.right)}`;
+    }
+    if (ts.isPrefixUnaryExpression(e) && e.operator === ts.SyntaxKind.TildeToken) return `~${this.int32(e.operand)}`;
+    return `${this.rt('Js')}.toInt32(${this.expr(e)})`;
+  }
+
+  private bigintBinary(e: T.BinaryExpression, op: T.SyntaxKind, left: string): string {
+    const r = e.right;
+    const methods: Partial<Record<T.SyntaxKind, string>> = {
+      [ts.SyntaxKind.PlusToken]: 'add',
+      [ts.SyntaxKind.MinusToken]: 'subtract',
+      [ts.SyntaxKind.AsteriskToken]: 'multiply',
+      [ts.SyntaxKind.BarToken]: 'or',
+      [ts.SyntaxKind.AmpersandToken]: 'and',
+      [ts.SyntaxKind.CaretToken]: 'xor',
+    };
+    if (op === ts.SyntaxKind.LessThanLessThanToken || op === ts.SyntaxKind.GreaterThanGreaterThanToken) {
+      const n = ts.isBigIntLiteral(r) ? r.text.replace(/n$/, '') : `${this.paren(r)}.intValueExact()`;
+      return `${left}.${op === ts.SyntaxKind.LessThanLessThanToken ? 'shiftLeft' : 'shiftRight'}(${n})`;
+    }
+    const m = methods[op];
+    if (!m) return this.fail(e, 'BigInt operator');
+    return `${left}.${m}(${this.expr(r)})`;
+  }
+
+  private binary(e: T.BinaryExpression, expected?: T.Type): string {
+    const k = e.operatorToken.kind;
+    const lt = this.typeOf(e.left);
+    const rt = this.typeOf(e.right);
+    if (k === ts.SyntaxKind.EqualsToken) {
+      if (ts.isElementAccessExpression(e.left)) {
+        const ot = this.typeOf(e.left.expression);
+        if (this.isArray(ot)) return `${this.rt('JsArray')}.set(${this.expr(e.left.expression)}, ${this.expr(e.left.argumentExpression)}, ${this.expr(e.right, lt)})`;
+        if (this.isRecord(ot)) return `${this.expr(e.left.expression)}.put(${this.expr(e.left.argumentExpression)}, ${this.expr(e.right, lt)})`;
+      }
+      return `${this.lvalue(e.left)} = ${this.expr(e.right, lt)}`;
+    }
+    const compound = Converter.COMPOUND_BITWISE[k];
+    if (compound !== undefined) {
+      const target = this.lvalue(e.left);
+      if (this.isBigInt(lt)) return `${target} = ${this.bigintBinary(e, compound, target)}`;
+      return `${target} = (double) (${this.int32(e.left)} ${Converter.BITWISE[compound]} ${this.int32(e.right)})`;
+    }
+    if (k === ts.SyntaxKind.PlusEqualsToken && this.isStr(lt)) return `${this.lvalue(e.left)} += ${this.toStr(e.right)}`;
+    if (k >= ts.SyntaxKind.FirstCompoundAssignment && k <= ts.SyntaxKind.LastCompoundAssignment) {
+      if (k === ts.SyntaxKind.AsteriskAsteriskEqualsToken) {
+        const target = this.lvalue(e.left);
+        return `${target} = ${this.rt('Js')}.pow(${target}, ${this.expr(e.right)})`;
+      }
+      if (k === ts.SyntaxKind.QuestionQuestionEqualsToken || k === ts.SyntaxKind.BarBarEqualsToken || k === ts.SyntaxKind.AmpersandAmpersandEqualsToken
+        || k === ts.SyntaxKind.GreaterThanGreaterThanGreaterThanEqualsToken) {
+        this.fail(e, 'Logical assignment');
+      }
+      return `${this.lvalue(e.left)} ${e.operatorToken.getText()} ${this.expr(e.right)}`;
+    }
+    if (this.isBigInt(lt) && Converter.BITWISE[k] !== undefined || this.isBigInt(lt) && [ts.SyntaxKind.PlusToken, ts.SyntaxKind.MinusToken, ts.SyntaxKind.AsteriskToken].includes(k)) {
+      return this.bigintBinary(e, k, this.paren(e.left));
+    }
+    if (Converter.BITWISE[k]) return `(double) (${this.int32(e)})`;
+    if (k === ts.SyntaxKind.GreaterThanGreaterThanGreaterThanToken) {
+      return `(double) (${this.rt('Js')}.toUint32(${this.expr(e.left)}) >>> (${this.int32(e.right)} & 31))`;
+    }
+    switch (k) {
+      case ts.SyntaxKind.EqualsEqualsEqualsToken:
+      case ts.SyntaxKind.ExclamationEqualsEqualsToken:
+      case ts.SyntaxKind.EqualsEqualsToken:
+      case ts.SyntaxKind.ExclamationEqualsToken: {
+        const negate = k === ts.SyntaxKind.ExclamationEqualsEqualsToken || k === ts.SyntaxKind.ExclamationEqualsToken;
+        const loose = k === ts.SyntaxKind.EqualsEqualsToken || k === ts.SyntaxKind.ExclamationEqualsToken;
+        const isNullLit = (n: T.Expression) => n.kind === ts.SyntaxKind.NullKeyword || (ts.isIdentifier(n) && n.text === 'undefined');
+        if (loose && !isNullLit(e.left) && !isNullLit(e.right)) this.fail(e, 'Loose equality');
+        if (isNullLit(e.left)) return `${this.expr(e.right)} ${negate ? '!=' : '=='} null`;
+        return this.equality(this.expr(e.left), lt, e.right, negate, e.left);
+      }
+      case ts.SyntaxKind.AmpersandAmpersandToken:
+      case ts.SyntaxKind.BarBarToken: {
+        const and = k === ts.SyntaxKind.AmpersandAmpersandToken;
+        if (this.isBool(lt) && this.isBool(rt) && !this.isNullable(lt) && !this.isNullable(rt)) {
+          return `${this.expr(e.left)} ${and ? '&&' : '||'} ${this.expr(e.right)}`;
+        }
+        const resultT = this.typeOf(e);
+        if (this.isBool(resultT) && expected && this.isBool(expected)) return this.cond(e);
+        const r = this.isPure(e.right) || ts.isNumericLiteral(e.right) ? this.expr(e.right, expected) : `() -> ${this.expr(e.right, expected)}`;
+        if (and) {
+          if (!r.startsWith('() ->')) return `${this.rt('Js')}.and(${this.expr(e.left)}, () -> ${r})`;
+          return `${this.rt('Js')}.and(${this.expr(e.left)}, ${r})`;
+        }
+        return `${this.rt('Js')}.or(${this.expr(e.left)}, ${r})`;
+      }
+      case ts.SyntaxKind.QuestionQuestionToken: {
+        const r = this.isPure(e.right) || ts.isLiteralExpression(e.right) ? this.expr(e.right, expected) : `() -> ${this.expr(e.right, expected)}`;
+        return `${this.rt('Js')}.coalesce(${this.expr(e.left)}, ${r})`;
+      }
+      case ts.SyntaxKind.PlusToken:
+        if (this.isStr(this.typeOf(e))) {
+          const l = ts.isBinaryExpression(e.left) && e.left.operatorToken.kind === ts.SyntaxKind.PlusToken && this.isStr(lt)
+            ? this.expr(e.left) : this.toStr(e.left);
+          return `${l} + ${this.toStr(e.right)}`;
+        }
+        if (!this.isNum(lt) || !this.isNum(rt)) this.fail(e, 'Addition of non-numbers');
+        return `${this.expr(e.left)} + ${this.expr(e.right)}`;
+      case ts.SyntaxKind.MinusToken:
+      case ts.SyntaxKind.AsteriskToken:
+      case ts.SyntaxKind.SlashToken:
+      case ts.SyntaxKind.PercentToken:
+        if (!this.isNum(lt) || !this.isNum(rt)) this.fail(e, 'Arithmetic on non-numbers');
+        return `${this.expr(e.left)} ${e.operatorToken.getText()} ${this.expr(e.right)}`;
+      case ts.SyntaxKind.AsteriskAsteriskToken:
+        return `${this.rt('Js')}.pow(${this.expr(e.left)}, ${this.expr(e.right)})`;
+      case ts.SyntaxKind.LessThanToken:
+      case ts.SyntaxKind.GreaterThanToken:
+      case ts.SyntaxKind.LessThanEqualsToken:
+      case ts.SyntaxKind.GreaterThanEqualsToken:
+        if (!this.isNum(lt) || !this.isNum(rt)) this.fail(e, 'Comparison of non-numbers');
+        return `${this.expr(e.left)} ${e.operatorToken.getText()} ${this.expr(e.right)}`;
+      case ts.SyntaxKind.InstanceOfKeyword:
+        return `${this.expr(e.left)} instanceof ${this.expr(e.right)}`;
+      default:
+        return this.fail(e, `Binary operator ${e.operatorToken.getText()}`);
+    }
+  }
+
+  private arrayLiteral(e: T.ArrayLiteralExpression, expected?: T.Type): string {
+    const ctx = expected ?? this.checker.getContextualType(e) ?? this.typeOf(e);
+    const t = this.typeOf(e);
+    if (this.isTuple(ctx) || (!this.isArray(ctx) && this.isTuple(t))) {
+      const tt = this.isTuple(ctx) ? this.nonNullable(ctx) : t;
+      const els = this.typeArgs(tt);
+      if (e.elements.length !== els.length) this.fail(e, 'Tuple literal of the wrong length');
+      return `new ${this.rt(`Tuple${els.length}`)}<>(${e.elements.map((x, i) => this.expr(x, els[i])).join(', ')})`;
+    }
+    const at = this.isArray(ctx) ? this.nonNullable(ctx) : t;
+    const et = this.isArray(at) ? this.typeArgs(at)[0] : undefined;
+    if (e.elements.some(ts.isSpreadElement)) {
+      const parts: string[] = [];
+      let run: string[] = [];
+      const flush = () => {
+        if (run.length) parts.push(`${this.rt('JsArray')}.of(${run.join(', ')})`);
+        run = [];
+      };
+      for (const el of e.elements) {
+        if (ts.isSpreadElement(el)) {
+          flush();
+          parts.push(this.expr(el.expression));
+        } else run.push(this.expr(el, et));
+      }
+      flush();
+      return `${this.rt('JsArray')}.concat(${parts.join(', ')})`;
+    }
+    const elJava = et ? this.jtype(et, e, true) : null;
+    const items = e.elements.map((x) => this.expr(x, et));
+    if (!items.length) return elJava ? `${this.rt('JsArray')}.<${elJava}>of()` : `${this.rt('JsArray')}.of()`;
+    return elJava && elJava !== 'Object' ? `${this.rt('JsArray')}.<${elJava}>of(${items.join(', ')})` : `${this.rt('JsArray')}.of(${items.join(', ')})`;
+  }
+
+  private objectLiteral(e: T.ObjectLiteralExpression, expected?: T.Type): string {
+    const ctx = expected ?? this.checker.getContextualType(e);
+    if (!ctx) return this.fail(e, 'Object literal without a target type');
+    const target = this.nonNullable(ctx);
+    if (this.isRecord(target)) {
+      const map = this.use('java.util.Map');
+      const vt = target.aliasTypeArguments?.[1] ?? this.checker.getIndexInfosOfType(target)[0]?.type;
+      const puts = e.properties.map((p) => {
+        if (!ts.isPropertyAssignment(p)) this.fail(p, 'Record literal member');
+        const pa = p as T.PropertyAssignment;
+        const key = ts.isIdentifier(pa.name) || ts.isStringLiteral(pa.name) ? javaString(pa.name.text) : this.fail(pa, 'Computed key');
+        return `m.put(${key}, ${this.expr(pa.initializer, vt)});`;
+      });
+      const v = this.jtype(vt!, e, true);
+      return `((${this.rt('Fn0')}<${map}<String, ${v}>>) () -> {\n${indent([`${map}<String, ${v}> m = new ${this.use('java.util.LinkedHashMap')}<>();`, ...puts, 'return m;'].join('\n'))}\n}).apply()`;
+    }
+    const cls = this.jtype(target, e);
+    let out = `new ${cls}()`;
+    for (const p of e.properties) {
+      if (ts.isSpreadAssignment(p)) {
+        if (out !== `new ${cls}()`) this.fail(p, 'Spread after other properties');
+        const st = this.nonNullable(this.typeOf(p.expression));
+        if (this.jtype(st, p) !== cls) this.fail(p, 'Spread of a different type');
+        out = `${this.paren(p.expression)}.copy()`;
+        continue;
+      }
+      let name: string;
+      let value: string;
+      if (ts.isPropertyAssignment(p)) {
+        if (!ts.isIdentifier(p.name) && !ts.isStringLiteral(p.name)) this.fail(p, 'Computed property name');
+        name = (p.name as T.Identifier).text;
+        const propSym = target.getProperty(name);
+        const pt = propSym ? this.checker.getTypeOfSymbolAtLocation(propSym, p) : undefined;
+        value = this.expr(p.initializer, pt);
+      } else if (ts.isShorthandPropertyAssignment(p)) {
+        name = p.name.text;
+        value = this.expr(p.name);
+      } else return this.fail(p, 'Object literal member');
+      out += `.set${capitalize(javaIdent(name))}(${value})`;
+    }
+    return out;
+  }
+
+  private lambda(e: T.ArrowFunction | T.FunctionExpression, target: T.Type | undefined): string {
+    const sig = target ? this.fnSignature(target) ?? this.nonNullable(target).getCallSignatures()[0] : undefined;
+    const own = this.checker.getSignatureFromDeclaration(e)!;
+    const ret = own.getReturnType();
+    const outer = this.fn!;
+    return this.scoped(() => {
+      const params: string[] = [];
+      const pre: string[] = [];
+      e.parameters.forEach((p) => {
+        if (ts.isIdentifier(p.name)) {
+          const sym = this.checker.getSymbolAtLocation(p.name)!;
+          outer.boxed.add(sym);
+          params.push(this.declareLocal(sym, p.name.text));
+        } else {
+          const tmp = this.temp('p');
+          params.push(tmp);
+          pre.push(...this.destructure(p.name, tmp, this.typeOf(p)));
+        }
+      });
+      const arity = this.lambdaArity(e, sig);
+      while (params.length < arity) params.push(this.temp('u'));
+      const prevRet = outer.returnType;
+      outer.returnType = ret;
+      try {
+        const isVoid = (ret.flags & ts.TypeFlags.Void) !== 0 || (sig && (sig.getReturnType().flags & ts.TypeFlags.Void) !== 0);
+        const predicate = sig && this.isPredicateReturn(sig.getReturnType());
+        let body: string;
+        if (ts.isBlock(e.body)) {
+          body = `{\n${indent([...pre, ...this.block(e.body.statements)].join('\n'))}\n}`;
+        } else {
+          const ex = e.body as T.Expression;
+          const value = predicate && !(this.isBool(this.typeOf(ex)) && !this.mayBeNull(ex)) ? this.cond(ex) : this.expr(ex, sig?.getReturnType());
+          if (isVoid) body = pre.length ? `{\n${indent([...pre, ...this.exprStmt(ex)].join('\n'))}\n}` : this.exprStmt(ex)[0].replace(/;$/, '');
+          else body = pre.length ? `{\n${indent([...pre, `return ${value};`].join('\n'))}\n}` : value;
+        }
+        const ps = params.length === 1 ? params[0] : `(${params.join(', ')})`;
+        return `${ps} -> ${body}`;
+      } finally {
+        outer.returnType = prevRet;
+      }
+    });
+  }
+
+  /** Callbacks for builtins take only the parameters they declare; engine function types need every parameter. */
+  private lambdaArity(e: T.ArrowFunction | T.FunctionExpression, sig: T.Signature | undefined) {
+    if (!sig) return e.parameters.length;
+    const decl = sig.getDeclaration();
+    if (decl && this.isEngineFile(decl.getSourceFile())) return sig.getParameters().length;
+    return e.parameters.length;
+  }
+
+  private isPredicateReturn(t: T.Type) {
+    return (t.flags & (ts.TypeFlags.Unknown | ts.TypeFlags.Any)) !== 0;
+  }
+
+  private newExpr(e: T.NewExpression): string {
+    const args = e.arguments ?? [];
+    if (ts.isIdentifier(e.expression)) {
+      const n = e.expression.text;
+      if (n === 'Map' && !args.length) return `new ${this.rt('JsMap')}<>()`;
+      if (n === 'Error') return `${this.rt('Js')}.error(${args.length ? this.expr(args[0]) : '""'})`;
+    }
+    const t = this.typeOf(e);
+    const cls = this.jtype(t, e);
+    const sig = this.checker.getResolvedSignature(e);
+    return `new ${cls.replace(/<.*>$/, '<>')}(${this.args(args, sig)})`;
+  }
+
+  private args(args: readonly T.Expression[], sig: T.Signature | undefined): string {
+    const params = sig?.getParameters() ?? [];
+    return args.map((a, i) => {
+      if (ts.isSpreadElement(a)) this.fail(a, 'Spread argument');
+      const p = params[Math.min(i, params.length - 1)];
+      return this.expr(a, p ? this.argType(p, a) : undefined);
+    }).join(', ');
+  }
+
+  private call(e: T.CallExpression): string {
+    const callee = e.expression;
+    const sig = this.checker.getResolvedSignature(e);
+    const args = e.arguments;
+    if (callee.kind === ts.SyntaxKind.SuperKeyword) return `super(${this.args(args, sig)})`;
+    if (ts.isPropertyAccessExpression(callee)) {
+      const builtin = this.builtinMethod(e, callee);
+      if (builtin !== null) return builtin;
+      const sym = this.checker.getSymbolAtLocation(callee.name);
+      const decl = sym?.valueDeclaration ?? sym?.declarations?.[0];
+      if (!decl || !this.isEngineFile(decl.getSourceFile())) return this.fail(e, `Method ${callee.name.text} of a library type`);
+      const obj = this.expr(callee.expression);
+      if (ts.isMethodDeclaration(decl)) return `${obj}.${javaIdent(callee.name.text)}(${this.args(args, sig)})`;
+      return `${obj}.${javaIdent(callee.name.text)}.apply(${this.args(args, sig)})`;
+    }
+    if (ts.isIdentifier(callee)) {
+      const builtin = this.builtinFunction(e, callee);
+      if (builtin !== null) return builtin;
+      let sym = this.checker.getSymbolAtLocation(callee);
+      if (sym && sym.flags & ts.SymbolFlags.Alias) sym = this.checker.getAliasedSymbol(sym);
+      const decl = sym?.valueDeclaration ?? sym?.declarations?.[0];
+      if (sym && this.names.has(sym)) return `${this.identifier(callee)}.apply(${this.args(args, sig)})`;
+      if (decl && this.isEngineFile(decl.getSourceFile())) {
+        const isFn = ts.isFunctionDeclaration(decl) || (ts.isVariableDeclaration(decl) && decl.initializer
+          && (ts.isArrowFunction(decl.initializer) || ts.isFunctionExpression(decl.initializer)));
+        if (isFn) return `${this.identifier(callee)}(${this.args(args, sig)})`;
+        return `${this.identifier(callee)}.apply(${this.args(args, sig)})`;
+      }
+      return this.fail(e, `Function ${callee.text}`);
+    }
+    return `${this.paren(callee)}.apply(${this.args(args, sig)})`;
+  }
+
+  private libDecl(id: T.Identifier): T.Declaration | undefined {
+    let sym = this.checker.getSymbolAtLocation(id);
+    if (sym && sym.flags & ts.SymbolFlags.Alias) sym = this.checker.getAliasedSymbol(sym);
+    const d = sym?.valueDeclaration ?? sym?.declarations?.[0];
+    return d && !this.isEngineFile(d.getSourceFile()) ? d : undefined;
+  }
+
+  private builtinFunction(e: T.CallExpression, callee: T.Identifier): string | null {
+    const d = this.libDecl(callee);
+    if (!d) return null;
+    const file = d.getSourceFile().fileName;
+    const a = e.arguments;
+    const sig = this.checker.getResolvedSignature(e);
+    if (file.includes('d3-array')) {
+      const fns = ['sum', 'max', 'min', 'some', 'cross', 'range'];
+      if (!fns.includes(callee.text)) this.fail(e, `d3.${callee.text}`);
+      return `${this.rt('D3')}.${callee.text}(${this.args(a, sig)})`;
+    }
+    switch (callee.text) {
+      case 'BigInt': return `${this.use('java.math.BigInteger')}.valueOf((long) ${this.paren(a[0])})`;
+      case 'Number': return this.isNum(this.typeOf(a[0])) ? this.expr(a[0]) : `${this.rt('Js')}.toNumber(${this.expr(a[0])})`;
+      case 'String': return this.toStr(a[0]);
+      case 'isNaN': return `Double.isNaN(${this.expr(a[0])})`;
+      default: return this.fail(e, `Global function ${callee.text}`);
+    }
+  }
+
+  private builtinMethod(e: T.CallExpression, callee: T.PropertyAccessExpression): string | null {
+    const objNode = callee.expression;
+    const name = callee.name.text;
+    const a = e.arguments;
+    const sig = this.checker.getResolvedSignature(e);
+    const Js = () => this.rt('Js');
+    const JsArray = () => this.rt('JsArray');
+    if (ts.isIdentifier(objNode) && this.libDecl(objNode)) {
+      const g = objNode.text;
+      if (g === 'Math') {
+        const direct = ['floor', 'ceil', 'sqrt', 'abs', 'log', 'exp', 'log10', 'sin', 'cos'];
+        if (direct.includes(name)) return `Math.${name}(${this.args(a, sig)})`;
+        if (['trunc', 'max', 'min', 'round', 'pow'].includes(name)) return `${Js()}.${name}(${this.args(a, sig)})`;
+        return this.fail(e, `Math.${name}`);
+      }
+      if (g === 'Number' && name === 'isInteger') return `${Js()}.isInteger(${this.expr(a[0])})`;
+      if (g === 'Array' && name === 'isArray') return `(${this.expr(a[0])} instanceof ${this.use('java.util.List')})`;
+      if (g === 'Object' || g === 'Array' || g === 'Number' || g === 'JSON') return this.fail(e, `${g}.${name}`);
+    }
+    const ot = this.typeOf(objNode);
+    const obj = () => this.paren(objNode);
+    const valueUsed = !ts.isExpressionStatement(e.parent);
+    if (this.isArray(ot)) {
+      const cb = (i: number) => this.expr(a[i], sig ? this.argType(sig.getParameters()[Math.min(i, sig.getParameters().length - 1)], a[i]) : undefined);
+      switch (name) {
+        case 'push':
+          if (a.length === 1 && ts.isSpreadElement(a[0])) {
+            return valueUsed ? `${JsArray()}.pushAll(${obj()}, ${this.expr(a[0].expression)})` : `${obj()}.addAll(${this.expr(a[0].expression)})`;
+          }
+          if (a.length !== 1) this.fail(e, 'push with several values');
+          return valueUsed ? `${JsArray()}.push(${obj()}, ${cb(0)})` : `${obj()}.add(${cb(0)})`;
+        case 'map': case 'filter': case 'some': case 'every': case 'find': case 'findIndex': case 'forEach':
+          if (a.length !== 1) this.fail(e, `${name} with a thisArg`);
+          return `${JsArray()}.${name}(${this.expr(objNode)}, ${cb(0)})`;
+        case 'reduce':
+          return `${JsArray()}.reduce(${this.expr(objNode)}, ${a.map((_, i) => cb(i)).join(', ')})`;
+        case 'includes': case 'indexOf':
+          if (a.length !== 1) this.fail(e, `${name} with a start index`);
+          return `${JsArray()}.${name}(${this.expr(objNode)}, ${this.expr(a[0])})`;
+        case 'slice': case 'join':
+          return `${JsArray()}.${name}(${[this.expr(objNode), ...a.map((x) => this.expr(x))].join(', ')})`;
+        case 'concat':
+          return `${JsArray()}.concat(${[this.expr(objNode), ...a.map((x) => this.expr(x))].join(', ')})`;
+        default:
+          return this.fail(e, `Array.prototype.${name}`);
+      }
+    }
+    if (this.isStr(ot)) {
+      switch (name) {
+        case 'includes': return `${obj()}.contains(${this.expr(a[0])})`;
+        case 'startsWith': case 'endsWith':
+          if (a.length !== 1) this.fail(e, `${name} with a position`);
+          return `${obj()}.${name}(${this.expr(a[0])})`;
+        case 'toLowerCase': case 'toUpperCase': case 'trim':
+          return `${obj()}.${name === 'toLowerCase' ? 'toLowerCase(java.util.Locale.ROOT)' : name === 'toUpperCase' ? 'toUpperCase(java.util.Locale.ROOT)' : 'trim()'}`;
+        case 'toString': return obj();
+        default: return this.fail(e, `String.prototype.${name}`);
+      }
+    }
+    if (this.isNum(ot)) {
+      if (name === 'toString' && !a.length) return `${Js()}.str(${this.expr(objNode)})`;
+      return this.fail(e, `Number.prototype.${name}`);
+    }
+    if (this.isMap(ot)) {
+      switch (name) {
+        case 'get': return `${obj()}.get(${this.expr(a[0])})`;
+        case 'has': return `${obj()}.containsKey(${this.expr(a[0])})`;
+        case 'set':
+          if (valueUsed) this.fail(e, 'Map.set used as a value');
+          return `${obj()}.put(${this.args(a, sig)})`;
+        case 'delete': return `(${obj()}.remove(${this.expr(a[0])}) != null)`;
+        default: return this.fail(e, `Map.prototype.${name}`);
+      }
+    }
+    if (this.isBigInt(ot)) return this.fail(e, `BigInt.prototype.${name}`);
+    return null;
+  }
+}

@@ -28,6 +28,11 @@ jobs:
         with:
           node-version: 26
           cache: npm
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
       - run: npm ci
 
       - name: Update game data
@@ -35,6 +40,7 @@ jobs:
         run: |
           git submodule update --remote vendor/osrs-dps-calc
           npm run prepare-engine
+          npm run dps-java
           npm run fetch-recipes
           npm run fetch-restricted-items
           npm run fetch-recommended-equipment
@@ -48,6 +54,10 @@ jobs:
       # Data that breaks the tests is never committed or deployed; the site keeps its last good build.
       - run: npm test
       - run: npm run typecheck
+      - name: Compare the Java calc against the TypeScript calc
+        run: |
+          npm run dps-golden
+          cd runelite && ./gradlew test
 
       # Before the build, so the footer names the commit with the new data.
       - name: Commit updated game data
@@ -55,7 +65,7 @@ jobs:
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add vendor/osrs-dps-calc src/data
+          git add vendor/osrs-dps-calc src/data runelite/dps-calc/src/generated
           git diff --cached --quiet || (git commit -m 'Update game data' && git push)
 
       - run: npm run build
