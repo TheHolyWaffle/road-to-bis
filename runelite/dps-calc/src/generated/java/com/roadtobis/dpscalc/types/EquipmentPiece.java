@@ -31,6 +31,7 @@ public class EquipmentPiece extends EquipmentStats {
         return c;
     }
 
+    @Override
     public Object get(String k) {
         switch (k) {
             case "name":
@@ -58,6 +59,7 @@ public class EquipmentPiece extends EquipmentStats {
         }
     }
 
+    @Override
     public EquipmentPiece set(String k, Object v) {
         switch (k) {
             case "name":

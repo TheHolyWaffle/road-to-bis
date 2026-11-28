@@ -2,8 +2,9 @@
 package com.roadtobis.dpscalc.lib;
 
 import com.roadtobis.dpscalc.runtime.Js;
+import com.roadtobis.dpscalc.runtime.JsObject;
 
-public class TransformOpts {
+public class TransformOpts implements JsObject {
     public boolean transformInaccurate;
 
     public TransformOpts copy() {
@@ -12,6 +13,7 @@ public class TransformOpts {
         return c;
     }
 
+    @Override
     public Object get(String k) {
         switch (k) {
             case "transformInaccurate":
@@ -21,6 +23,7 @@ public class TransformOpts {
         }
     }
 
+    @Override
     public TransformOpts set(String k, Object v) {
         switch (k) {
             case "transformInaccurate":

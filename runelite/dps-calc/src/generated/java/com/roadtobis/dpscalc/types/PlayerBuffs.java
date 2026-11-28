@@ -2,9 +2,10 @@
 package com.roadtobis.dpscalc.types;
 
 import com.roadtobis.dpscalc.runtime.Js;
+import com.roadtobis.dpscalc.runtime.JsObject;
 import java.util.List;
 
-public class PlayerBuffs {
+public class PlayerBuffs implements JsObject {
     public List<Double> potions;
     public boolean onSlayerTask;
     public boolean inWilderness;
@@ -41,6 +42,7 @@ public class PlayerBuffs {
         return c;
     }
 
+    @Override
     public Object get(String k) {
         switch (k) {
             case "potions":
@@ -78,6 +80,7 @@ public class PlayerBuffs {
         }
     }
 
+    @Override
     @SuppressWarnings("unchecked")
     public PlayerBuffs set(String k, Object v) {
         switch (k) {

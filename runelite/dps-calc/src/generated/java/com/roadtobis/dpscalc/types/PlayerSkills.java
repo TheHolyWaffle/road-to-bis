@@ -2,8 +2,9 @@
 package com.roadtobis.dpscalc.types;
 
 import com.roadtobis.dpscalc.runtime.Js;
+import com.roadtobis.dpscalc.runtime.JsObject;
 
-public class PlayerSkills {
+public class PlayerSkills implements JsObject {
     public double atk;
     public double def;
     public double hp;
@@ -30,6 +31,7 @@ public class PlayerSkills {
         return c;
     }
 
+    @Override
     public Object get(String k) {
         switch (k) {
             case "atk":
@@ -57,6 +59,7 @@ public class PlayerSkills {
         }
     }
 
+    @Override
     public PlayerSkills set(String k, Object v) {
         switch (k) {
             case "atk":

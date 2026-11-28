@@ -2,8 +2,9 @@
 package com.roadtobis.dpscalc.types;
 
 import com.roadtobis.dpscalc.runtime.Js;
+import com.roadtobis.dpscalc.runtime.JsObject;
 
-public class PlayerEquipment {
+public class PlayerEquipment implements JsObject {
     public EquipmentPiece head;
     public EquipmentPiece cape;
     public EquipmentPiece neck;
@@ -32,6 +33,7 @@ public class PlayerEquipment {
         return c;
     }
 
+    @Override
     public Object get(String k) {
         switch (k) {
             case "head":
@@ -61,6 +63,7 @@ public class PlayerEquipment {
         }
     }
 
+    @Override
     public PlayerEquipment set(String k, Object v) {
         switch (k) {
             case "head":
