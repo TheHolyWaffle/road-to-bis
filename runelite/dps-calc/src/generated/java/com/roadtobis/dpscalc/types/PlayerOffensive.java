@@ -2,9 +2,9 @@
 package com.roadtobis.dpscalc.types;
 
 import com.roadtobis.dpscalc.runtime.Js;
-import com.roadtobis.dpscalc.runtime.JsObject;
+import com.roadtobis.dpscalc.runtime.JsData;
 
-public class PlayerOffensive implements JsObject {
+public class PlayerOffensive extends JsData {
     public double stab;
     public double slash;
     public double crush;
@@ -18,7 +18,20 @@ public class PlayerOffensive implements JsObject {
         c.crush = this.crush;
         c.magic = this.magic;
         c.ranged = this.ranged;
+        c.copyOwn(this);
         return c;
+    }
+
+    private static final String[] FIELDS = {"stab", "slash", "crush", "magic", "ranged"};
+
+    @Override
+    protected String[] fields() {
+        return FIELDS;
+    }
+
+    @Override
+    protected boolean optional(String k) {
+        return false;
     }
 
     @Override
@@ -44,18 +57,23 @@ public class PlayerOffensive implements JsObject {
         switch (k) {
             case "stab":
                 this.stab = (Double) v;
+                own(k);
                 return this;
             case "slash":
                 this.slash = (Double) v;
+                own(k);
                 return this;
             case "crush":
                 this.crush = (Double) v;
+                own(k);
                 return this;
             case "magic":
                 this.magic = (Double) v;
+                own(k);
                 return this;
             case "ranged":
                 this.ranged = (Double) v;
+                own(k);
                 return this;
             default:
                 throw Js.error("No property " + k);
@@ -64,26 +82,31 @@ public class PlayerOffensive implements JsObject {
 
     public PlayerOffensive setStab(double v) {
         this.stab = v;
+        own("stab");
         return this;
     }
 
     public PlayerOffensive setSlash(double v) {
         this.slash = v;
+        own("slash");
         return this;
     }
 
     public PlayerOffensive setCrush(double v) {
         this.crush = v;
+        own("crush");
         return this;
     }
 
     public PlayerOffensive setMagic(double v) {
         this.magic = v;
+        own("magic");
         return this;
     }
 
     public PlayerOffensive setRanged(double v) {
         this.ranged = v;
+        own("ranged");
         return this;
     }
 }

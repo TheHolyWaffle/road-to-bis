@@ -2,9 +2,9 @@
 package com.roadtobis.dpscalc.types;
 
 import com.roadtobis.dpscalc.runtime.Js;
-import com.roadtobis.dpscalc.runtime.JsObject;
+import com.roadtobis.dpscalc.runtime.JsData;
 
-public class MonsterWeakness implements JsObject {
+public class MonsterWeakness extends JsData {
     public String element;
     public double severity;
 
@@ -12,7 +12,20 @@ public class MonsterWeakness implements JsObject {
         MonsterWeakness c = new MonsterWeakness();
         c.element = this.element;
         c.severity = this.severity;
+        c.copyOwn(this);
         return c;
+    }
+
+    private static final String[] FIELDS = {"element", "severity"};
+
+    @Override
+    protected String[] fields() {
+        return FIELDS;
+    }
+
+    @Override
+    protected boolean optional(String k) {
+        return false;
     }
 
     @Override
@@ -32,9 +45,11 @@ public class MonsterWeakness implements JsObject {
         switch (k) {
             case "element":
                 this.element = (String) v;
+                own(k);
                 return this;
             case "severity":
                 this.severity = (Double) v;
+                own(k);
                 return this;
             default:
                 throw Js.error("No property " + k);
@@ -43,11 +58,13 @@ public class MonsterWeakness implements JsObject {
 
     public MonsterWeakness setElement(String v) {
         this.element = v;
+        own("element");
         return this;
     }
 
     public MonsterWeakness setSeverity(double v) {
         this.severity = v;
+        own("severity");
         return this;
     }
 }

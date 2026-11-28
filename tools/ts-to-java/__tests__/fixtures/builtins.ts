@@ -1,0 +1,132 @@
+import dot from './img/dot.png';
+
+interface Offence {
+  stab: number;
+  slash: number;
+  crush: number;
+  bonus?: number;
+}
+
+interface Icon {
+  name: string;
+  image: FixturePicture;
+}
+
+const ICON: Icon = { name: 'dot', image: dot };
+
+const highest = (s: Offence): keyof Offence => (Object.keys(s) as (keyof Offence)[])
+  .reduce((best, k) => ((s[k] ?? 0) > (s[best] ?? 0) ? k : best));
+
+export function caseObjectKeys(): string {
+  const declared: Offence = { stab: 1, slash: 2, crush: 3 };
+  const literal: Offence = { crush: 5, slash: 5, stab: 5 };
+  const spread: Offence = { ...literal, bonus: 1 };
+  const record: Record<string, number> = { b: 1, 10: 2, a: 3, 2: 4, '-1': 5, '01': 6 };
+  const byNumber: { [k: number]: string } = {};
+  byNumber[7] = 'x';
+  byNumber[-1] = 'y';
+  byNumber[1.5] = 'z';
+  byNumber[0] = 'w';
+  const values = Object.values(declared).map((v: number) => v * 2);
+  const entries = Object.entries(record).map(([k, v]) => `${k}=${v}`);
+  return `${Object.keys(declared).join(',')} ${Object.keys(literal).join(',')} ${Object.keys(spread).join(',')} `
+    + `${highest(literal)} ${highest(declared)} ${Object.keys(record).join(',')} ${Object.keys(byNumber).join(',')} `
+    + `${values.join(',')} ${entries.join(',')} ${ICON.name} ${typeof ICON.image}`;
+}
+
+const ALIASES = {
+  12: [1, 2],
+  3: [4],
+};
+
+export function caseNumberKeyedLiteral(): string {
+  const out: string[] = [];
+  for (const [k, v] of Object.entries(ALIASES)) out.push(`${parseInt(k) + 1}:${v.length}`);
+  return out.join(' ');
+}
+
+export function caseNumbers(): string {
+  const xs = [1.005, 2.5, -2.5, -0.0001, 1e21, 0.000001, 123.456, -0, 1.45, 8.345];
+  const fixed = xs.map((x) => `${x.toFixed(2)}/${x.toFixed(0)}`);
+  const finite = [1, Infinity, NaN, -Infinity].map((x) => Number.isFinite(x));
+  const ints = ['42', '  -7px', '0x1F', 'abc', '3.9', '-0', '\t12'].map((s) => parseInt(s));
+  return `${fixed.join(' ')} ${finite.join(',')} ${ints.join(',')} ${parseInt('ff', 16)} ${parseInt('12', 3)}`;
+}
+
+export function caseArrays(): string {
+  const filled = Array(3).fill('a');
+  const holes = new Array<number>(2);
+  const partial = [1, 2, 3, 4].fill(0, 1, -1);
+  const nested: number[][] = [[1, 2], [3], []];
+  const flat = nested.flat();
+  const sorted = [3, 1, 10, 2].sort((a, b) => a - b);
+  const byString = [3, 1, 10, 2].sort();
+  const indexed: string[] = [];
+  ['x', 'y'].forEach((v, i) => indexed.push(`${v}${i}`));
+  const m = new Map<string, number>();
+  m.set('one', 1);
+  m.set('two', 2);
+  const vals = [...m.values()];
+  const keys = [...m.keys()];
+  return `${filled.join('')} ${holes.length} ${holes[0] === undefined} ${partial.join(',')} ${flat.join(',')} `
+    + `${sorted.join(',')} ${byString.join(',')} ${indexed.join(',')} ${vals.join(',')} ${keys.join(',')}`;
+}
+
+export function caseSplit(): string {
+  const parts = [
+    'Fire Strike'.split(/ /),
+    'a,b,,c,'.split(','),
+    ''.split(','),
+    ''.split(''),
+    'abc'.split(''),
+    'a1b22c'.split(/\d+/),
+    'a1b2c'.split(/(\d)/),
+    'x.y'.split('.'),
+  ];
+  return parts.map((p) => `[${p.join('|')}]`).join(' ');
+}
+
+const capFor = (big: boolean): number => {
+  let cap;
+  if (big) {
+    cap = 110;
+  } else {
+    cap = 100;
+  }
+  return Math.min(cap, 105);
+};
+
+export function caseEvolvingLocals(): string {
+  const evens = [];
+  for (let i = 0; i < 6; i += 2) evens.push(i * 1.5);
+  const sum = evens.reduce((a, b) => a + b, 0);
+  return `${capFor(true)} ${capFor(false)} ${sum}`;
+}
+
+interface Hist {
+  label: string | number;
+  [k: string]: string | number;
+}
+
+const histogram = (n: number): (Hist & { label: string, value: number })[] => {
+  const ret: { label: string, value: number }[] = [];
+  for (let i = 0; i < n; i++) ret.push({ label: i.toString(), value: i / 2 });
+  return ret;
+};
+
+const checked = (n: number): number => {
+  if (n < 0) throw Error(`negative ${n}`);
+  if (Number.isNaN(n)) throw new Error('nan');
+  return n;
+};
+
+const warnings = (flag: string | undefined, bonus?: { str: number }): number => {
+  if (flag) console.warn('flag set', { flag, extra: 1 });
+  return bonus?.str || 0;
+};
+
+export function caseMisc(): string {
+  const h = histogram(3);
+  return `${h.map((x) => `${x.label}:${x.value}`).join(',')} ${checked(4)} ${warnings(process.env.TS_TO_JAVA_UNSET_FLAG)} `
+    + `${warnings(undefined, { str: 3 })}`;
+}

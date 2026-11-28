@@ -2,9 +2,9 @@
 package com.roadtobis.dpscalc.types;
 
 import com.roadtobis.dpscalc.runtime.Js;
-import com.roadtobis.dpscalc.runtime.JsObject;
+import com.roadtobis.dpscalc.runtime.JsData;
 
-public class PlayerCombatStyle implements JsObject {
+public class PlayerCombatStyle extends JsData {
     public String name;
     public String displayNameOverride;
     public String type;
@@ -16,7 +16,25 @@ public class PlayerCombatStyle implements JsObject {
         c.displayNameOverride = this.displayNameOverride;
         c.type = this.type;
         c.stance = this.stance;
+        c.copyOwn(this);
         return c;
+    }
+
+    private static final String[] FIELDS = {"name", "displayNameOverride", "type", "stance"};
+
+    @Override
+    protected String[] fields() {
+        return FIELDS;
+    }
+
+    @Override
+    protected boolean optional(String k) {
+        switch (k) {
+            case "displayNameOverride":
+                return true;
+            default:
+                return false;
+        }
     }
 
     @Override
@@ -40,15 +58,19 @@ public class PlayerCombatStyle implements JsObject {
         switch (k) {
             case "name":
                 this.name = (String) v;
+                own(k);
                 return this;
             case "displayNameOverride":
                 this.displayNameOverride = (String) v;
+                own(k);
                 return this;
             case "type":
                 this.type = (String) v;
+                own(k);
                 return this;
             case "stance":
                 this.stance = (String) v;
+                own(k);
                 return this;
             default:
                 throw Js.error("No property " + k);
@@ -57,21 +79,25 @@ public class PlayerCombatStyle implements JsObject {
 
     public PlayerCombatStyle setName(String v) {
         this.name = v;
+        own("name");
         return this;
     }
 
     public PlayerCombatStyle setDisplayNameOverride(String v) {
         this.displayNameOverride = v;
+        own("displayNameOverride");
         return this;
     }
 
     public PlayerCombatStyle setType(String v) {
         this.type = v;
+        own("type");
         return this;
     }
 
     public PlayerCombatStyle setStance(String v) {
         this.stance = v;
+        own("stance");
         return this;
     }
 }

@@ -2,10 +2,10 @@
 package com.roadtobis.dpscalc.lib.scaling;
 
 import com.roadtobis.dpscalc.runtime.Js;
-import com.roadtobis.dpscalc.runtime.JsObject;
+import com.roadtobis.dpscalc.runtime.JsData;
 import java.util.List;
 
-public class SkillMeta implements JsObject {
+public class SkillMeta extends JsData {
     public List<String> offensives;
     public double baseOffensive;
     public List<String> defensives;
@@ -19,7 +19,20 @@ public class SkillMeta implements JsObject {
         c.defensives = this.defensives;
         c.baseDefensive = this.baseDefensive;
         c.baseHp = this.baseHp;
+        c.copyOwn(this);
         return c;
+    }
+
+    private static final String[] FIELDS = {"offensives", "baseOffensive", "defensives", "baseDefensive", "baseHp"};
+
+    @Override
+    protected String[] fields() {
+        return FIELDS;
+    }
+
+    @Override
+    protected boolean optional(String k) {
+        return false;
     }
 
     @Override
@@ -46,18 +59,23 @@ public class SkillMeta implements JsObject {
         switch (k) {
             case "offensives":
                 this.offensives = (List<String>) v;
+                own(k);
                 return this;
             case "baseOffensive":
                 this.baseOffensive = (Double) v;
+                own(k);
                 return this;
             case "defensives":
                 this.defensives = (List<String>) v;
+                own(k);
                 return this;
             case "baseDefensive":
                 this.baseDefensive = (Double) v;
+                own(k);
                 return this;
             case "baseHp":
                 this.baseHp = (Double) v;
+                own(k);
                 return this;
             default:
                 throw Js.error("No property " + k);
@@ -66,26 +84,31 @@ public class SkillMeta implements JsObject {
 
     public SkillMeta setOffensives(List<String> v) {
         this.offensives = v;
+        own("offensives");
         return this;
     }
 
     public SkillMeta setBaseOffensive(double v) {
         this.baseOffensive = v;
+        own("baseOffensive");
         return this;
     }
 
     public SkillMeta setDefensives(List<String> v) {
         this.defensives = v;
+        own("defensives");
         return this;
     }
 
     public SkillMeta setBaseDefensive(double v) {
         this.baseDefensive = v;
+        own("baseDefensive");
         return this;
     }
 
     public SkillMeta setBaseHp(double v) {
         this.baseHp = v;
+        own("baseHp");
         return this;
     }
 }

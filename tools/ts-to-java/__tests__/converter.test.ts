@@ -28,11 +28,12 @@ const hasJava = (() => {
 const javaFiles = (dir: string): string[] => readdirSync(dir, { recursive: true, encoding: 'utf8' })
   .filter((f) => f.endsWith('.java')).map((f) => path.join(dir, f));
 
-const fixtureFiles = readdirSync(fixtures).filter((f) => f.endsWith('.ts')).map((f) => path.join(fixtures, f));
+const fixtureFiles = readdirSync(fixtures).filter((f) => f.endsWith('.ts') && !f.endsWith('.d.ts')).map((f) => path.join(fixtures, f));
+const declarationFiles = readdirSync(fixtures).filter((f) => f.endsWith('.d.ts')).map((f) => path.join(fixtures, f));
 
 const convertFixtures = () => {
   const program = ts.createProgram({
-    rootNames: fixtureFiles,
+    rootNames: [...declarationFiles, ...fixtureFiles],
     options: {
       strict: true, target: ts.ScriptTarget.ES2022, lib: ['lib.es2022.d.ts'], noEmit: true, types: [],
     },

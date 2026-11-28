@@ -2,9 +2,9 @@
 package com.roadtobis.dpscalc.types;
 
 import com.roadtobis.dpscalc.runtime.Js;
-import com.roadtobis.dpscalc.runtime.JsObject;
+import com.roadtobis.dpscalc.runtime.JsData;
 
-public class MonsterOffensive implements JsObject {
+public class MonsterOffensive extends JsData {
     public double atk;
     public double magic;
     public double magic_str;
@@ -20,7 +20,20 @@ public class MonsterOffensive implements JsObject {
         c.ranged = this.ranged;
         c.ranged_str = this.ranged_str;
         c.str = this.str;
+        c.copyOwn(this);
         return c;
+    }
+
+    private static final String[] FIELDS = {"atk", "magic", "magic_str", "ranged", "ranged_str", "str"};
+
+    @Override
+    protected String[] fields() {
+        return FIELDS;
+    }
+
+    @Override
+    protected boolean optional(String k) {
+        return false;
     }
 
     @Override
@@ -48,21 +61,27 @@ public class MonsterOffensive implements JsObject {
         switch (k) {
             case "atk":
                 this.atk = (Double) v;
+                own(k);
                 return this;
             case "magic":
                 this.magic = (Double) v;
+                own(k);
                 return this;
             case "magic_str":
                 this.magic_str = (Double) v;
+                own(k);
                 return this;
             case "ranged":
                 this.ranged = (Double) v;
+                own(k);
                 return this;
             case "ranged_str":
                 this.ranged_str = (Double) v;
+                own(k);
                 return this;
             case "str":
                 this.str = (Double) v;
+                own(k);
                 return this;
             default:
                 throw Js.error("No property " + k);
@@ -71,31 +90,37 @@ public class MonsterOffensive implements JsObject {
 
     public MonsterOffensive setAtk(double v) {
         this.atk = v;
+        own("atk");
         return this;
     }
 
     public MonsterOffensive setMagic(double v) {
         this.magic = v;
+        own("magic");
         return this;
     }
 
     public MonsterOffensive setMagic_str(double v) {
         this.magic_str = v;
+        own("magic_str");
         return this;
     }
 
     public MonsterOffensive setRanged(double v) {
         this.ranged = v;
+        own("ranged");
         return this;
     }
 
     public MonsterOffensive setRanged_str(double v) {
         this.ranged_str = v;
+        own("ranged_str");
         return this;
     }
 
     public MonsterOffensive setStr(double v) {
         this.str = v;
+        own("str");
         return this;
     }
 }

@@ -2,10 +2,10 @@
 package com.roadtobis.dpscalc.lib;
 
 import com.roadtobis.dpscalc.runtime.Js;
-import com.roadtobis.dpscalc.runtime.JsObject;
+import com.roadtobis.dpscalc.runtime.JsData;
 import java.util.List;
 
-public class AlwaysMaxHitMonsters implements JsObject {
+public class AlwaysMaxHitMonsters extends JsData {
     public List<Double> melee;
     public List<Double> ranged;
     public List<Double> magic;
@@ -15,7 +15,20 @@ public class AlwaysMaxHitMonsters implements JsObject {
         c.melee = this.melee;
         c.ranged = this.ranged;
         c.magic = this.magic;
+        c.copyOwn(this);
         return c;
+    }
+
+    private static final String[] FIELDS = {"melee", "ranged", "magic"};
+
+    @Override
+    protected String[] fields() {
+        return FIELDS;
+    }
+
+    @Override
+    protected boolean optional(String k) {
+        return false;
     }
 
     @Override
@@ -38,12 +51,15 @@ public class AlwaysMaxHitMonsters implements JsObject {
         switch (k) {
             case "melee":
                 this.melee = (List<Double>) v;
+                own(k);
                 return this;
             case "ranged":
                 this.ranged = (List<Double>) v;
+                own(k);
                 return this;
             case "magic":
                 this.magic = (List<Double>) v;
+                own(k);
                 return this;
             default:
                 throw Js.error("No property " + k);
@@ -52,16 +68,19 @@ public class AlwaysMaxHitMonsters implements JsObject {
 
     public AlwaysMaxHitMonsters setMelee(List<Double> v) {
         this.melee = v;
+        own("melee");
         return this;
     }
 
     public AlwaysMaxHitMonsters setRanged(List<Double> v) {
         this.ranged = v;
+        own("ranged");
         return this;
     }
 
     public AlwaysMaxHitMonsters setMagic(List<Double> v) {
         this.magic = v;
+        own("magic");
         return this;
     }
 }

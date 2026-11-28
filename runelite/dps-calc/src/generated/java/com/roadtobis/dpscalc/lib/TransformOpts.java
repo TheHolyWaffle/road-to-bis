@@ -2,15 +2,28 @@
 package com.roadtobis.dpscalc.lib;
 
 import com.roadtobis.dpscalc.runtime.Js;
-import com.roadtobis.dpscalc.runtime.JsObject;
+import com.roadtobis.dpscalc.runtime.JsData;
 
-public class TransformOpts implements JsObject {
+public class TransformOpts extends JsData {
     public boolean transformInaccurate;
 
     public TransformOpts copy() {
         TransformOpts c = new TransformOpts();
         c.transformInaccurate = this.transformInaccurate;
+        c.copyOwn(this);
         return c;
+    }
+
+    private static final String[] FIELDS = {"transformInaccurate"};
+
+    @Override
+    protected String[] fields() {
+        return FIELDS;
+    }
+
+    @Override
+    protected boolean optional(String k) {
+        return false;
     }
 
     @Override
@@ -28,6 +41,7 @@ public class TransformOpts implements JsObject {
         switch (k) {
             case "transformInaccurate":
                 this.transformInaccurate = (Boolean) v;
+                own(k);
                 return this;
             default:
                 throw Js.error("No property " + k);
@@ -36,6 +50,7 @@ public class TransformOpts implements JsObject {
 
     public TransformOpts setTransformInaccurate(boolean v) {
         this.transformInaccurate = v;
+        own("transformInaccurate");
         return this;
     }
 }

@@ -2,9 +2,9 @@
 package com.roadtobis.dpscalc.types;
 
 import com.roadtobis.dpscalc.runtime.Js;
-import com.roadtobis.dpscalc.runtime.JsObject;
+import com.roadtobis.dpscalc.runtime.JsData;
 
-public class PartialMonsterSkills implements JsObject {
+public class PartialMonsterSkills extends JsData {
     public Double atk;
     public Double def;
     public Double hp;
@@ -20,7 +20,30 @@ public class PartialMonsterSkills implements JsObject {
         c.magic = this.magic;
         c.ranged = this.ranged;
         c.str = this.str;
+        c.copyOwn(this);
         return c;
+    }
+
+    private static final String[] FIELDS = {"atk", "def", "hp", "magic", "ranged", "str"};
+
+    @Override
+    protected String[] fields() {
+        return FIELDS;
+    }
+
+    @Override
+    protected boolean optional(String k) {
+        switch (k) {
+            case "atk":
+            case "def":
+            case "hp":
+            case "magic":
+            case "ranged":
+            case "str":
+                return true;
+            default:
+                return false;
+        }
     }
 
     @Override
@@ -48,21 +71,27 @@ public class PartialMonsterSkills implements JsObject {
         switch (k) {
             case "atk":
                 this.atk = (Double) v;
+                own(k);
                 return this;
             case "def":
                 this.def = (Double) v;
+                own(k);
                 return this;
             case "hp":
                 this.hp = (Double) v;
+                own(k);
                 return this;
             case "magic":
                 this.magic = (Double) v;
+                own(k);
                 return this;
             case "ranged":
                 this.ranged = (Double) v;
+                own(k);
                 return this;
             case "str":
                 this.str = (Double) v;
+                own(k);
                 return this;
             default:
                 throw Js.error("No property " + k);
@@ -71,31 +100,37 @@ public class PartialMonsterSkills implements JsObject {
 
     public PartialMonsterSkills setAtk(Double v) {
         this.atk = v;
+        own("atk");
         return this;
     }
 
     public PartialMonsterSkills setDef(Double v) {
         this.def = v;
+        own("def");
         return this;
     }
 
     public PartialMonsterSkills setHp(Double v) {
         this.hp = v;
+        own("hp");
         return this;
     }
 
     public PartialMonsterSkills setMagic(Double v) {
         this.magic = v;
+        own("magic");
         return this;
     }
 
     public PartialMonsterSkills setRanged(Double v) {
         this.ranged = v;
+        own("ranged");
         return this;
     }
 
     public PartialMonsterSkills setStr(Double v) {
         this.str = v;
+        own("str");
         return this;
     }
 }

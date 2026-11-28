@@ -2,10 +2,10 @@
 package com.roadtobis.dpscalc.types;
 
 import com.roadtobis.dpscalc.runtime.Js;
-import com.roadtobis.dpscalc.runtime.JsObject;
+import com.roadtobis.dpscalc.runtime.JsData;
 import java.util.List;
 
-public class Monster implements JsObject {
+public class Monster extends JsData {
     public double id;
     public String name;
     public String image;
@@ -41,7 +41,27 @@ public class Monster implements JsObject {
         c.immunities = this.immunities;
         c.is_slayer_monster = this.is_slayer_monster;
         c.inputs = this.inputs;
+        c.copyOwn(this);
         return c;
+    }
+
+    private static final String[] FIELDS = {"id", "name", "image", "version", "size", "speed", "style", "maxHit", "skills", "offensive", "defensive", "attributes", "weakness", "immunities", "is_slayer_monster", "inputs"};
+
+    @Override
+    protected String[] fields() {
+        return FIELDS;
+    }
+
+    @Override
+    protected boolean optional(String k) {
+        switch (k) {
+            case "image":
+            case "version":
+            case "maxHit":
+                return true;
+            default:
+                return false;
+        }
     }
 
     @Override
@@ -90,51 +110,67 @@ public class Monster implements JsObject {
         switch (k) {
             case "id":
                 this.id = (Double) v;
+                own(k);
                 return this;
             case "name":
                 this.name = (String) v;
+                own(k);
                 return this;
             case "image":
                 this.image = (String) v;
+                own(k);
                 return this;
             case "version":
                 this.version = (String) v;
+                own(k);
                 return this;
             case "size":
                 this.size = (Double) v;
+                own(k);
                 return this;
             case "speed":
                 this.speed = (Double) v;
+                own(k);
                 return this;
             case "style":
                 this.style = (String) v;
+                own(k);
                 return this;
             case "maxHit":
                 this.maxHit = (Double) v;
+                own(k);
                 return this;
             case "skills":
                 this.skills = (MonsterSkills) v;
+                own(k);
                 return this;
             case "offensive":
                 this.offensive = (MonsterOffensive) v;
+                own(k);
                 return this;
             case "defensive":
                 this.defensive = (MonsterDefensive) v;
+                own(k);
                 return this;
             case "attributes":
                 this.attributes = (List<String>) v;
+                own(k);
                 return this;
             case "weakness":
                 this.weakness = (MonsterWeakness) v;
+                own(k);
                 return this;
             case "immunities":
                 this.immunities = (MonsterImmunities) v;
+                own(k);
                 return this;
             case "is_slayer_monster":
                 this.is_slayer_monster = (Boolean) v;
+                own(k);
                 return this;
             case "inputs":
                 this.inputs = (MonsterInputs) v;
+                own(k);
                 return this;
             default:
                 throw Js.error("No property " + k);
@@ -143,81 +179,97 @@ public class Monster implements JsObject {
 
     public Monster setId(double v) {
         this.id = v;
+        own("id");
         return this;
     }
 
     public Monster setName(String v) {
         this.name = v;
+        own("name");
         return this;
     }
 
     public Monster setImage(String v) {
         this.image = v;
+        own("image");
         return this;
     }
 
     public Monster setVersion(String v) {
         this.version = v;
+        own("version");
         return this;
     }
 
     public Monster setSize(double v) {
         this.size = v;
+        own("size");
         return this;
     }
 
     public Monster setSpeed(double v) {
         this.speed = v;
+        own("speed");
         return this;
     }
 
     public Monster setStyle(String v) {
         this.style = v;
+        own("style");
         return this;
     }
 
     public Monster setMaxHit(Double v) {
         this.maxHit = v;
+        own("maxHit");
         return this;
     }
 
     public Monster setSkills(MonsterSkills v) {
         this.skills = v;
+        own("skills");
         return this;
     }
 
     public Monster setOffensive(MonsterOffensive v) {
         this.offensive = v;
+        own("offensive");
         return this;
     }
 
     public Monster setDefensive(MonsterDefensive v) {
         this.defensive = v;
+        own("defensive");
         return this;
     }
 
     public Monster setAttributes(List<String> v) {
         this.attributes = v;
+        own("attributes");
         return this;
     }
 
     public Monster setWeakness(MonsterWeakness v) {
         this.weakness = v;
+        own("weakness");
         return this;
     }
 
     public Monster setImmunities(MonsterImmunities v) {
         this.immunities = v;
+        own("immunities");
         return this;
     }
 
     public Monster setIs_slayer_monster(boolean v) {
         this.is_slayer_monster = v;
+        own("is_slayer_monster");
         return this;
     }
 
     public Monster setInputs(MonsterInputs v) {
         this.inputs = v;
+        own("inputs");
         return this;
     }
 }

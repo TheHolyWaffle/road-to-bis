@@ -2,9 +2,9 @@
 package com.roadtobis.dpscalc.types;
 
 import com.roadtobis.dpscalc.runtime.Js;
-import com.roadtobis.dpscalc.runtime.JsObject;
+import com.roadtobis.dpscalc.runtime.JsData;
 
-public class MonsterInputsDefenceReductions implements JsObject {
+public class MonsterInputsDefenceReductions extends JsData {
     public boolean vulnerability;
     public boolean accursed;
     public double elderMaul;
@@ -28,7 +28,20 @@ public class MonsterInputsDefenceReductions implements JsObject {
         c.tonalztic = this.tonalztic;
         c.seercull = this.seercull;
         c.ayak = this.ayak;
+        c.copyOwn(this);
         return c;
+    }
+
+    private static final String[] FIELDS = {"vulnerability", "accursed", "elderMaul", "dwh", "arclight", "emberlight", "bgs", "tonalztic", "seercull", "ayak"};
+
+    @Override
+    protected String[] fields() {
+        return FIELDS;
+    }
+
+    @Override
+    protected boolean optional(String k) {
+        return false;
     }
 
     @Override
@@ -64,33 +77,43 @@ public class MonsterInputsDefenceReductions implements JsObject {
         switch (k) {
             case "vulnerability":
                 this.vulnerability = (Boolean) v;
+                own(k);
                 return this;
             case "accursed":
                 this.accursed = (Boolean) v;
+                own(k);
                 return this;
             case "elderMaul":
                 this.elderMaul = (Double) v;
+                own(k);
                 return this;
             case "dwh":
                 this.dwh = (Double) v;
+                own(k);
                 return this;
             case "arclight":
                 this.arclight = (Double) v;
+                own(k);
                 return this;
             case "emberlight":
                 this.emberlight = (Double) v;
+                own(k);
                 return this;
             case "bgs":
                 this.bgs = (Double) v;
+                own(k);
                 return this;
             case "tonalztic":
                 this.tonalztic = (Double) v;
+                own(k);
                 return this;
             case "seercull":
                 this.seercull = (Double) v;
+                own(k);
                 return this;
             case "ayak":
                 this.ayak = (Double) v;
+                own(k);
                 return this;
             default:
                 throw Js.error("No property " + k);
@@ -99,51 +122,61 @@ public class MonsterInputsDefenceReductions implements JsObject {
 
     public MonsterInputsDefenceReductions setVulnerability(boolean v) {
         this.vulnerability = v;
+        own("vulnerability");
         return this;
     }
 
     public MonsterInputsDefenceReductions setAccursed(boolean v) {
         this.accursed = v;
+        own("accursed");
         return this;
     }
 
     public MonsterInputsDefenceReductions setElderMaul(double v) {
         this.elderMaul = v;
+        own("elderMaul");
         return this;
     }
 
     public MonsterInputsDefenceReductions setDwh(double v) {
         this.dwh = v;
+        own("dwh");
         return this;
     }
 
     public MonsterInputsDefenceReductions setArclight(double v) {
         this.arclight = v;
+        own("arclight");
         return this;
     }
 
     public MonsterInputsDefenceReductions setEmberlight(double v) {
         this.emberlight = v;
+        own("emberlight");
         return this;
     }
 
     public MonsterInputsDefenceReductions setBgs(double v) {
         this.bgs = v;
+        own("bgs");
         return this;
     }
 
     public MonsterInputsDefenceReductions setTonalztic(double v) {
         this.tonalztic = v;
+        own("tonalztic");
         return this;
     }
 
     public MonsterInputsDefenceReductions setSeercull(double v) {
         this.seercull = v;
+        own("seercull");
         return this;
     }
 
     public MonsterInputsDefenceReductions setAyak(double v) {
         this.ayak = v;
+        own("ayak");
         return this;
     }
 }

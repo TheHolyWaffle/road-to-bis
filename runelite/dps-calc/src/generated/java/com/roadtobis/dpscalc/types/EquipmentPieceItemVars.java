@@ -2,9 +2,9 @@
 package com.roadtobis.dpscalc.types;
 
 import com.roadtobis.dpscalc.runtime.Js;
-import com.roadtobis.dpscalc.runtime.JsObject;
+import com.roadtobis.dpscalc.runtime.JsData;
 
-public class EquipmentPieceItemVars implements JsObject {
+public class EquipmentPieceItemVars extends JsData {
     public String blowpipeDartName;
     public Double blowpipeDartId;
 
@@ -12,7 +12,26 @@ public class EquipmentPieceItemVars implements JsObject {
         EquipmentPieceItemVars c = new EquipmentPieceItemVars();
         c.blowpipeDartName = this.blowpipeDartName;
         c.blowpipeDartId = this.blowpipeDartId;
+        c.copyOwn(this);
         return c;
+    }
+
+    private static final String[] FIELDS = {"blowpipeDartName", "blowpipeDartId"};
+
+    @Override
+    protected String[] fields() {
+        return FIELDS;
+    }
+
+    @Override
+    protected boolean optional(String k) {
+        switch (k) {
+            case "blowpipeDartName":
+            case "blowpipeDartId":
+                return true;
+            default:
+                return false;
+        }
     }
 
     @Override
@@ -32,9 +51,11 @@ public class EquipmentPieceItemVars implements JsObject {
         switch (k) {
             case "blowpipeDartName":
                 this.blowpipeDartName = (String) v;
+                own(k);
                 return this;
             case "blowpipeDartId":
                 this.blowpipeDartId = (Double) v;
+                own(k);
                 return this;
             default:
                 throw Js.error("No property " + k);
@@ -43,11 +64,13 @@ public class EquipmentPieceItemVars implements JsObject {
 
     public EquipmentPieceItemVars setBlowpipeDartName(String v) {
         this.blowpipeDartName = v;
+        own("blowpipeDartName");
         return this;
     }
 
     public EquipmentPieceItemVars setBlowpipeDartId(Double v) {
         this.blowpipeDartId = v;
+        own("blowpipeDartId");
         return this;
     }
 }

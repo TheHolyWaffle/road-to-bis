@@ -2,9 +2,9 @@
 package com.roadtobis.dpscalc.types;
 
 import com.roadtobis.dpscalc.runtime.Js;
-import com.roadtobis.dpscalc.runtime.JsObject;
+import com.roadtobis.dpscalc.runtime.JsData;
 
-public class PlayerSkills implements JsObject {
+public class PlayerSkills extends JsData {
     public double atk;
     public double def;
     public double hp;
@@ -28,7 +28,20 @@ public class PlayerSkills implements JsObject {
         c.mining = this.mining;
         c.herblore = this.herblore;
         c.farming = this.farming;
+        c.copyOwn(this);
         return c;
+    }
+
+    private static final String[] FIELDS = {"atk", "def", "hp", "magic", "prayer", "ranged", "str", "mining", "herblore", "farming"};
+
+    @Override
+    protected String[] fields() {
+        return FIELDS;
+    }
+
+    @Override
+    protected boolean optional(String k) {
+        return false;
     }
 
     @Override
@@ -64,33 +77,43 @@ public class PlayerSkills implements JsObject {
         switch (k) {
             case "atk":
                 this.atk = (Double) v;
+                own(k);
                 return this;
             case "def":
                 this.def = (Double) v;
+                own(k);
                 return this;
             case "hp":
                 this.hp = (Double) v;
+                own(k);
                 return this;
             case "magic":
                 this.magic = (Double) v;
+                own(k);
                 return this;
             case "prayer":
                 this.prayer = (Double) v;
+                own(k);
                 return this;
             case "ranged":
                 this.ranged = (Double) v;
+                own(k);
                 return this;
             case "str":
                 this.str = (Double) v;
+                own(k);
                 return this;
             case "mining":
                 this.mining = (Double) v;
+                own(k);
                 return this;
             case "herblore":
                 this.herblore = (Double) v;
+                own(k);
                 return this;
             case "farming":
                 this.farming = (Double) v;
+                own(k);
                 return this;
             default:
                 throw Js.error("No property " + k);
@@ -99,51 +122,61 @@ public class PlayerSkills implements JsObject {
 
     public PlayerSkills setAtk(double v) {
         this.atk = v;
+        own("atk");
         return this;
     }
 
     public PlayerSkills setDef(double v) {
         this.def = v;
+        own("def");
         return this;
     }
 
     public PlayerSkills setHp(double v) {
         this.hp = v;
+        own("hp");
         return this;
     }
 
     public PlayerSkills setMagic(double v) {
         this.magic = v;
+        own("magic");
         return this;
     }
 
     public PlayerSkills setPrayer(double v) {
         this.prayer = v;
+        own("prayer");
         return this;
     }
 
     public PlayerSkills setRanged(double v) {
         this.ranged = v;
+        own("ranged");
         return this;
     }
 
     public PlayerSkills setStr(double v) {
         this.str = v;
+        own("str");
         return this;
     }
 
     public PlayerSkills setMining(double v) {
         this.mining = v;
+        own("mining");
         return this;
     }
 
     public PlayerSkills setHerblore(double v) {
         this.herblore = v;
+        own("herblore");
         return this;
     }
 
     public PlayerSkills setFarming(double v) {
         this.farming = v;
+        own("farming");
         return this;
     }
 }

@@ -37,7 +37,9 @@ const convert = (cfg: ConvertConfig, collect: boolean) => {
   });
   if (!parsed) throw new Error('Could not read the engine tsconfig');
   const rootNames = cfg.entries.map((e) => path.join(engineRoot, e));
-  const program = ts.createProgram({ rootNames, options: { ...parsed.options, noEmit: true } });
+  // The engine's ambient declarations, such as the modules that images are imported from.
+  const ambient = parsed.fileNames.filter((f) => f.endsWith('.d.ts'));
+  const program = ts.createProgram({ rootNames: [...ambient, ...rootNames], options: { ...parsed.options, noEmit: true } });
   const converter = new Converter(program, engineSrc, BASE_PACKAGE, cfg.skip, collect);
   try {
     const files = converter.run(rootNames.map((f) => program.getSourceFile(f)!));

@@ -2,9 +2,9 @@
 package com.roadtobis.dpscalc.types;
 
 import com.roadtobis.dpscalc.runtime.Js;
-import com.roadtobis.dpscalc.runtime.JsObject;
+import com.roadtobis.dpscalc.runtime.JsData;
 
-public class PlayerBonuses implements JsObject {
+public class PlayerBonuses extends JsData {
     public double str;
     public double ranged_str;
     public double magic_str;
@@ -16,7 +16,20 @@ public class PlayerBonuses implements JsObject {
         c.ranged_str = this.ranged_str;
         c.magic_str = this.magic_str;
         c.prayer = this.prayer;
+        c.copyOwn(this);
         return c;
+    }
+
+    private static final String[] FIELDS = {"str", "ranged_str", "magic_str", "prayer"};
+
+    @Override
+    protected String[] fields() {
+        return FIELDS;
+    }
+
+    @Override
+    protected boolean optional(String k) {
+        return false;
     }
 
     @Override
@@ -40,15 +53,19 @@ public class PlayerBonuses implements JsObject {
         switch (k) {
             case "str":
                 this.str = (Double) v;
+                own(k);
                 return this;
             case "ranged_str":
                 this.ranged_str = (Double) v;
+                own(k);
                 return this;
             case "magic_str":
                 this.magic_str = (Double) v;
+                own(k);
                 return this;
             case "prayer":
                 this.prayer = (Double) v;
+                own(k);
                 return this;
             default:
                 throw Js.error("No property " + k);
@@ -57,21 +74,25 @@ public class PlayerBonuses implements JsObject {
 
     public PlayerBonuses setStr(double v) {
         this.str = v;
+        own("str");
         return this;
     }
 
     public PlayerBonuses setRanged_str(double v) {
         this.ranged_str = v;
+        own("ranged_str");
         return this;
     }
 
     public PlayerBonuses setMagic_str(double v) {
         this.magic_str = v;
+        own("magic_str");
         return this;
     }
 
     public PlayerBonuses setPrayer(double v) {
         this.prayer = v;
+        own("prayer");
         return this;
     }
 }
