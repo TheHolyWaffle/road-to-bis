@@ -2,7 +2,10 @@ package com.roadtobis.dpscalc.runtime;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 /** Array.prototype methods over Java lists. Every list returned is a new, mutable ArrayList. */
 public final class JsArray {
@@ -12,6 +15,89 @@ public final class JsArray {
     @SafeVarargs
     public static <T> List<T> of(T... xs) {
         return new ArrayList<>(Arrays.asList(xs));
+    }
+
+    /** {@code new Array(n)}: n holes, which read as undefined. */
+    public static <T> List<T> ofLength(double n) {
+        if (n < 0 || n != Math.floor(n) || n > 4294967295.0) {
+            throw Js.error("Invalid array length");
+        }
+        return new ArrayList<>(Collections.nCopies((int) n, (T) null));
+    }
+
+    /** The values a Map's keys() or values() iterates, read into a new list. */
+    public static <T> List<T> from(Collection<? extends T> c) {
+        return new ArrayList<>(c);
+    }
+
+    /** The entries a Map's entries() iterates, read into a new list. */
+    public static <K, V> List<Tuple2<K, V>> entries(Map<K, V> m) {
+        List<Tuple2<K, V>> r = new ArrayList<>(m.size());
+        for (Map.Entry<K, V> e : m.entrySet()) {
+            r.add(new Tuple2<>(e.getKey(), e.getValue()));
+        }
+        return r;
+    }
+
+    public static <T> List<T> fill(List<T> a, T v) {
+        return fill(a, v, 0, a.size());
+    }
+
+    public static <T> List<T> fill(List<T> a, T v, double start) {
+        return fill(a, v, start, a.size());
+    }
+
+    public static <T> List<T> fill(List<T> a, T v, double start, double end) {
+        int n = a.size();
+        for (int i = clampIndex(start, n), e = clampIndex(end, n); i < e; i++) {
+            a.set(i, v);
+        }
+        return a;
+    }
+
+    public static <R> List<R> flat(List<?> a) {
+        return flat(a, 1);
+    }
+
+    /** {@code a.flat(depth)}. */
+    @SuppressWarnings("unchecked")
+    public static <R> List<R> flat(List<?> a, double depth) {
+        List<R> r = new ArrayList<>();
+        for (Object x : a) {
+            if (x instanceof List && depth >= 1) {
+                r.addAll(JsArray.<R>flat((List<?>) x, depth - 1));
+            } else {
+                r.add((R) x);
+            }
+        }
+        return r;
+    }
+
+    /** {@code a.sort()}: by the elements' strings, in UTF-16 code unit order, with undefined last. */
+    public static <T> List<T> sort(List<T> a) {
+        return sortDefined(a, (x, y) -> Js.str(x).compareTo(Js.str(y)));
+    }
+
+    /** {@code a.sort(cmp)}: stable, with undefined last. */
+    public static <T> List<T> sort(List<T> a, Fn2<? super T, ? super T, Double> cmp) {
+        return sortDefined(a, (x, y) -> {
+            double r = cmp.apply(x, y);
+            return r < 0 ? -1 : r > 0 ? 1 : 0;
+        });
+    }
+
+    private static <T> List<T> sortDefined(List<T> a, java.util.Comparator<T> c) {
+        List<T> defined = new ArrayList<>();
+        for (T x : a) {
+            if (x != null) {
+                defined.add(x);
+            }
+        }
+        defined.sort(c);
+        for (int i = 0; i < a.size(); i++) {
+            a.set(i, i < defined.size() ? defined.get(i) : null);
+        }
+        return a;
     }
 
     /** Array spread: {@code [...a, ...b]}. */
@@ -89,6 +175,13 @@ public final class JsArray {
     public static <T> void forEach(List<T> a, VFn1<? super T> f) {
         for (T x : new ArrayList<>(a)) {
             f.apply(x);
+        }
+    }
+
+    public static <T> void forEach(List<T> a, VFn2<? super T, Double> f) {
+        List<T> copy = new ArrayList<>(a);
+        for (int i = 0; i < copy.size(); i++) {
+            f.apply(copy.get(i), (double) i);
         }
     }
 

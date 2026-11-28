@@ -30,7 +30,20 @@ public class Player extends EquipmentStats {
         c.bonuses = this.bonuses;
         c.offensive = this.offensive;
         c.defensive = this.defensive;
+        c.copyOwn(this);
         return c;
+    }
+
+    private static final String[] FIELDS = {"uuid", "name", "style", "skills", "boosts", "equipment", "attackSpeed", "prayers", "buffs", "spell", "bonuses", "offensive", "defensive"};
+
+    @Override
+    protected String[] fields() {
+        return FIELDS;
+    }
+
+    @Override
+    protected boolean optional(String k) {
+        return false;
     }
 
     @Override
@@ -67,33 +80,43 @@ public class Player extends EquipmentStats {
         switch (k) {
             case "uuid":
                 this.uuid = (String) v;
+                own(k);
                 return this;
             case "name":
                 this.name = (String) v;
+                own(k);
                 return this;
             case "style":
                 this.style = (PlayerCombatStyle) v;
+                own(k);
                 return this;
             case "skills":
                 this.skills = (PlayerSkills) v;
+                own(k);
                 return this;
             case "boosts":
                 this.boosts = (PlayerSkills) v;
+                own(k);
                 return this;
             case "equipment":
                 this.equipment = (PlayerEquipment) v;
+                own(k);
                 return this;
             case "attackSpeed":
                 this.attackSpeed = (Double) v;
+                own(k);
                 return this;
             case "prayers":
                 this.prayers = (List<Double>) v;
+                own(k);
                 return this;
             case "buffs":
                 this.buffs = (PlayerBuffs) v;
+                own(k);
                 return this;
             case "spell":
                 this.spell = (Spell) v;
+                own(k);
                 return this;
             default:
                 super.set(k, v);
@@ -103,66 +126,79 @@ public class Player extends EquipmentStats {
 
     public Player setUuid(String v) {
         this.uuid = v;
+        own("uuid");
         return this;
     }
 
     public Player setName(String v) {
         this.name = v;
+        own("name");
         return this;
     }
 
     public Player setStyle(PlayerCombatStyle v) {
         this.style = v;
+        own("style");
         return this;
     }
 
     public Player setSkills(PlayerSkills v) {
         this.skills = v;
+        own("skills");
         return this;
     }
 
     public Player setBoosts(PlayerSkills v) {
         this.boosts = v;
+        own("boosts");
         return this;
     }
 
     public Player setEquipment(PlayerEquipment v) {
         this.equipment = v;
+        own("equipment");
         return this;
     }
 
     public Player setAttackSpeed(double v) {
         this.attackSpeed = v;
+        own("attackSpeed");
         return this;
     }
 
     public Player setPrayers(List<Double> v) {
         this.prayers = v;
+        own("prayers");
         return this;
     }
 
     public Player setBuffs(PlayerBuffs v) {
         this.buffs = v;
+        own("buffs");
         return this;
     }
 
     public Player setSpell(Spell v) {
         this.spell = v;
+        own("spell");
         return this;
     }
 
     public Player setBonuses(PlayerBonuses v) {
         this.bonuses = v;
+        own("bonuses");
         return this;
     }
 
     public Player setOffensive(PlayerOffensive v) {
         this.offensive = v;
+        own("offensive");
         return this;
     }
 
     public Player setDefensive(PlayerDefensive v) {
         this.defensive = v;
+        own("defensive");
         return this;
     }
 }

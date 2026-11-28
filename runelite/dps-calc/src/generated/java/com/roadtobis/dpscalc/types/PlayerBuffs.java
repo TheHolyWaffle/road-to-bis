@@ -2,10 +2,10 @@
 package com.roadtobis.dpscalc.types;
 
 import com.roadtobis.dpscalc.runtime.Js;
-import com.roadtobis.dpscalc.runtime.JsObject;
+import com.roadtobis.dpscalc.runtime.JsData;
 import java.util.List;
 
-public class PlayerBuffs implements JsObject {
+public class PlayerBuffs extends JsData {
     public List<Double> potions;
     public boolean onSlayerTask;
     public boolean inWilderness;
@@ -39,7 +39,20 @@ public class PlayerBuffs implements JsObject {
         c.fragmentOfWater = this.fragmentOfWater;
         c.fragmentOfEarth = this.fragmentOfEarth;
         c.fragmentOfFire = this.fragmentOfFire;
+        c.copyOwn(this);
         return c;
+    }
+
+    private static final String[] FIELDS = {"potions", "onSlayerTask", "inWilderness", "forinthrySurge", "soulreaperStacks", "baAttackerLevel", "chinchompaDistance", "kandarinDiary", "chargeSpell", "markOfDarknessSpell", "usingSunfireRunes", "fragmentOfWind", "fragmentOfWater", "fragmentOfEarth", "fragmentOfFire"};
+
+    @Override
+    protected String[] fields() {
+        return FIELDS;
+    }
+
+    @Override
+    protected boolean optional(String k) {
+        return false;
     }
 
     @Override
@@ -86,48 +99,63 @@ public class PlayerBuffs implements JsObject {
         switch (k) {
             case "potions":
                 this.potions = (List<Double>) v;
+                own(k);
                 return this;
             case "onSlayerTask":
                 this.onSlayerTask = (Boolean) v;
+                own(k);
                 return this;
             case "inWilderness":
                 this.inWilderness = (Boolean) v;
+                own(k);
                 return this;
             case "forinthrySurge":
                 this.forinthrySurge = (Boolean) v;
+                own(k);
                 return this;
             case "soulreaperStacks":
                 this.soulreaperStacks = (Double) v;
+                own(k);
                 return this;
             case "baAttackerLevel":
                 this.baAttackerLevel = (Double) v;
+                own(k);
                 return this;
             case "chinchompaDistance":
                 this.chinchompaDistance = (Double) v;
+                own(k);
                 return this;
             case "kandarinDiary":
                 this.kandarinDiary = (Boolean) v;
+                own(k);
                 return this;
             case "chargeSpell":
                 this.chargeSpell = (Boolean) v;
+                own(k);
                 return this;
             case "markOfDarknessSpell":
                 this.markOfDarknessSpell = (Boolean) v;
+                own(k);
                 return this;
             case "usingSunfireRunes":
                 this.usingSunfireRunes = (Boolean) v;
+                own(k);
                 return this;
             case "fragmentOfWind":
                 this.fragmentOfWind = (Boolean) v;
+                own(k);
                 return this;
             case "fragmentOfWater":
                 this.fragmentOfWater = (Boolean) v;
+                own(k);
                 return this;
             case "fragmentOfEarth":
                 this.fragmentOfEarth = (Boolean) v;
+                own(k);
                 return this;
             case "fragmentOfFire":
                 this.fragmentOfFire = (Boolean) v;
+                own(k);
                 return this;
             default:
                 throw Js.error("No property " + k);
@@ -136,76 +164,91 @@ public class PlayerBuffs implements JsObject {
 
     public PlayerBuffs setPotions(List<Double> v) {
         this.potions = v;
+        own("potions");
         return this;
     }
 
     public PlayerBuffs setOnSlayerTask(boolean v) {
         this.onSlayerTask = v;
+        own("onSlayerTask");
         return this;
     }
 
     public PlayerBuffs setInWilderness(boolean v) {
         this.inWilderness = v;
+        own("inWilderness");
         return this;
     }
 
     public PlayerBuffs setForinthrySurge(boolean v) {
         this.forinthrySurge = v;
+        own("forinthrySurge");
         return this;
     }
 
     public PlayerBuffs setSoulreaperStacks(double v) {
         this.soulreaperStacks = v;
+        own("soulreaperStacks");
         return this;
     }
 
     public PlayerBuffs setBaAttackerLevel(double v) {
         this.baAttackerLevel = v;
+        own("baAttackerLevel");
         return this;
     }
 
     public PlayerBuffs setChinchompaDistance(double v) {
         this.chinchompaDistance = v;
+        own("chinchompaDistance");
         return this;
     }
 
     public PlayerBuffs setKandarinDiary(boolean v) {
         this.kandarinDiary = v;
+        own("kandarinDiary");
         return this;
     }
 
     public PlayerBuffs setChargeSpell(boolean v) {
         this.chargeSpell = v;
+        own("chargeSpell");
         return this;
     }
 
     public PlayerBuffs setMarkOfDarknessSpell(boolean v) {
         this.markOfDarknessSpell = v;
+        own("markOfDarknessSpell");
         return this;
     }
 
     public PlayerBuffs setUsingSunfireRunes(boolean v) {
         this.usingSunfireRunes = v;
+        own("usingSunfireRunes");
         return this;
     }
 
     public PlayerBuffs setFragmentOfWind(boolean v) {
         this.fragmentOfWind = v;
+        own("fragmentOfWind");
         return this;
     }
 
     public PlayerBuffs setFragmentOfWater(boolean v) {
         this.fragmentOfWater = v;
+        own("fragmentOfWater");
         return this;
     }
 
     public PlayerBuffs setFragmentOfEarth(boolean v) {
         this.fragmentOfEarth = v;
+        own("fragmentOfEarth");
         return this;
     }
 
     public PlayerBuffs setFragmentOfFire(boolean v) {
         this.fragmentOfFire = v;
+        own("fragmentOfFire");
         return this;
     }
 }

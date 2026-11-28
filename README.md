@@ -159,8 +159,8 @@ picked up from its source automatically.
 
 `runelite/dps-calc` is a Java 11 library for a future RuneLite plugin: the engine's TypeScript converted into Java by
 `tools/ts-to-java`, so upstream changes reach it by rerunning the converter rather than by porting by hand. It covers
-`HitDist.ts`, `Math.ts`, `dists/claws.ts`, the player and monster types, `constants.ts` and some monster scaling so far;
-`config.ts` lists what is converted.
+`HitDist.ts`, `Math.ts`, the claws and bolt distributions, the player and monster types, prayers, `constants.ts`,
+`CalcDetails.ts` and monster scaling so far; `config.ts` lists what is converted.
 
 ```sh
 npm run dps-java              # regenerate runelite/dps-calc/src/generated from the engine
@@ -180,7 +180,12 @@ as a failed conversion, not as wrong numbers. Interfaces and object types become
 where they are written (`Monster.defensive` becomes `MonsterDefensive`); `Pick<X, K>` and `Required<X>` reuse `X`'s
 class, while `Partial<X>` gets a class of nullable fields when `X` has required numbers or booleans, so that a missing
 field reads as `undefined` and a spread doesn't copy it. Unions of unrelated types are `Object`, cast where TypeScript
-narrows them with `typeof`, `in` or `Array.isArray`, and `[A] | [A, B]` is a tuple class with a `length`. `npm test` also converts the TypeScript fixtures in
+narrows them with `typeof`, `in` or `Array.isArray`, and `[A] | [A, B]` is a tuple class with a `length`. Data
+classes remember the order their keys were set in, so `Object.keys` lists them as JavaScript would, integer-like keys
+first. A local typed by later writes (`let x;` or `const xs = [];`) takes the type TypeScript settles on. `process.env`
+is `Js.ENV`, empty unless the application fills it, and `console` calls go to `Js.console`, which drops them by default.
+An import of a non-code file, like a prayer's image, is its import path, and the type such files are declared with is
+`String`. `npm test` also converts the TypeScript fixtures in
 `tools/ts-to-java/__tests__/fixtures`, runs them as Java (when a JDK is installed) and checks each result against the
 TypeScript's.
 
@@ -194,5 +199,10 @@ spread skips an optional field that is `null` or explicitly `undefined` rather t
 spreads keeps only the fields of its type, or of its first spread's type where that is a subtype, an array index out of
 range reads as `null` instead of throwing, a number or boolean field that TypeScript says is always there is never
 `=== undefined`, and a `Float64Array` index out of range reads as `NaN` instead of `undefined` (the same in
-arithmetic, but not under `=== undefined` or `??`).
+arithmetic, but not under `=== undefined` or `??`). `Object.keys` on a data class lists fields that were assigned
+directly or filled by Gson after the keys set through literals, spreads and setters, in declaration order rather than in
+the order they were assigned. The holes of `new Array(n)` are `undefined` elements, which `forEach`, `map` and `flat`
+visit rather than skip. A Map's `keys()`, `values()` and `entries()` outside a `for...of` are read into a list when they
+are called rather than iterated lazily. A `sort` comparator that isn't consistent can make Java's sort throw, where
+JavaScript gives some order.
 

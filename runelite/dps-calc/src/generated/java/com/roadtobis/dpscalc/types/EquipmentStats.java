@@ -2,9 +2,9 @@
 package com.roadtobis.dpscalc.types;
 
 import com.roadtobis.dpscalc.runtime.Js;
-import com.roadtobis.dpscalc.runtime.JsObject;
+import com.roadtobis.dpscalc.runtime.JsData;
 
-public class EquipmentStats implements JsObject {
+public class EquipmentStats extends JsData {
     public PlayerBonuses bonuses;
     public PlayerOffensive offensive;
     public PlayerDefensive defensive;
@@ -14,7 +14,20 @@ public class EquipmentStats implements JsObject {
         c.bonuses = this.bonuses;
         c.offensive = this.offensive;
         c.defensive = this.defensive;
+        c.copyOwn(this);
         return c;
+    }
+
+    private static final String[] FIELDS = {"bonuses", "offensive", "defensive"};
+
+    @Override
+    protected String[] fields() {
+        return FIELDS;
+    }
+
+    @Override
+    protected boolean optional(String k) {
+        return false;
     }
 
     @Override
@@ -36,12 +49,15 @@ public class EquipmentStats implements JsObject {
         switch (k) {
             case "bonuses":
                 this.bonuses = (PlayerBonuses) v;
+                own(k);
                 return this;
             case "offensive":
                 this.offensive = (PlayerOffensive) v;
+                own(k);
                 return this;
             case "defensive":
                 this.defensive = (PlayerDefensive) v;
+                own(k);
                 return this;
             default:
                 throw Js.error("No property " + k);
@@ -50,16 +66,19 @@ public class EquipmentStats implements JsObject {
 
     public EquipmentStats setBonuses(PlayerBonuses v) {
         this.bonuses = v;
+        own("bonuses");
         return this;
     }
 
     public EquipmentStats setOffensive(PlayerOffensive v) {
         this.offensive = v;
+        own("offensive");
         return this;
     }
 
     public EquipmentStats setDefensive(PlayerDefensive v) {
         this.defensive = v;
+        own("defensive");
         return this;
     }
 }

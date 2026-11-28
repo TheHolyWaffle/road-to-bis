@@ -2,9 +2,9 @@
 package com.roadtobis.dpscalc.types;
 
 import com.roadtobis.dpscalc.runtime.Js;
-import com.roadtobis.dpscalc.runtime.JsObject;
+import com.roadtobis.dpscalc.runtime.JsData;
 
-public class MonsterInputs implements JsObject {
+public class MonsterInputs extends JsData {
     public boolean isFromCoxCm;
     public double toaInvocationLevel;
     public double toaPathLevel;
@@ -34,7 +34,28 @@ public class MonsterInputs implements JsObject {
         c.demonbaneVulnerability = this.demonbaneVulnerability;
         c.tormentedDemonPhase = this.tormentedDemonPhase;
         c.phase = this.phase;
+        c.copyOwn(this);
         return c;
+    }
+
+    private static final String[] FIELDS = {"isFromCoxCm", "toaInvocationLevel", "toaPathLevel", "partyMaxCombatLevel", "partyAvgMiningLevel", "partySumMiningLevel", "partyMaxHpLevel", "partySize", "monsterCurrentHp", "defenceReductions", "demonbaneVulnerability", "tormentedDemonPhase", "phase"};
+
+    @Override
+    protected String[] fields() {
+        return FIELDS;
+    }
+
+    @Override
+    protected boolean optional(String k) {
+        switch (k) {
+            case "partyAvgMiningLevel":
+            case "demonbaneVulnerability":
+            case "tormentedDemonPhase":
+            case "phase":
+                return true;
+            default:
+                return false;
+        }
     }
 
     @Override
@@ -76,42 +97,55 @@ public class MonsterInputs implements JsObject {
         switch (k) {
             case "isFromCoxCm":
                 this.isFromCoxCm = (Boolean) v;
+                own(k);
                 return this;
             case "toaInvocationLevel":
                 this.toaInvocationLevel = (Double) v;
+                own(k);
                 return this;
             case "toaPathLevel":
                 this.toaPathLevel = (Double) v;
+                own(k);
                 return this;
             case "partyMaxCombatLevel":
                 this.partyMaxCombatLevel = (Double) v;
+                own(k);
                 return this;
             case "partyAvgMiningLevel":
                 this.partyAvgMiningLevel = (Double) v;
+                own(k);
                 return this;
             case "partySumMiningLevel":
                 this.partySumMiningLevel = (Double) v;
+                own(k);
                 return this;
             case "partyMaxHpLevel":
                 this.partyMaxHpLevel = (Double) v;
+                own(k);
                 return this;
             case "partySize":
                 this.partySize = (Double) v;
+                own(k);
                 return this;
             case "monsterCurrentHp":
                 this.monsterCurrentHp = (Double) v;
+                own(k);
                 return this;
             case "defenceReductions":
                 this.defenceReductions = (MonsterInputsDefenceReductions) v;
+                own(k);
                 return this;
             case "demonbaneVulnerability":
                 this.demonbaneVulnerability = (Double) v;
+                own(k);
                 return this;
             case "tormentedDemonPhase":
                 this.tormentedDemonPhase = (String) v;
+                own(k);
                 return this;
             case "phase":
                 this.phase = (String) v;
+                own(k);
                 return this;
             default:
                 throw Js.error("No property " + k);
@@ -120,66 +154,79 @@ public class MonsterInputs implements JsObject {
 
     public MonsterInputs setIsFromCoxCm(boolean v) {
         this.isFromCoxCm = v;
+        own("isFromCoxCm");
         return this;
     }
 
     public MonsterInputs setToaInvocationLevel(double v) {
         this.toaInvocationLevel = v;
+        own("toaInvocationLevel");
         return this;
     }
 
     public MonsterInputs setToaPathLevel(double v) {
         this.toaPathLevel = v;
+        own("toaPathLevel");
         return this;
     }
 
     public MonsterInputs setPartyMaxCombatLevel(double v) {
         this.partyMaxCombatLevel = v;
+        own("partyMaxCombatLevel");
         return this;
     }
 
     public MonsterInputs setPartyAvgMiningLevel(Double v) {
         this.partyAvgMiningLevel = v;
+        own("partyAvgMiningLevel");
         return this;
     }
 
     public MonsterInputs setPartySumMiningLevel(double v) {
         this.partySumMiningLevel = v;
+        own("partySumMiningLevel");
         return this;
     }
 
     public MonsterInputs setPartyMaxHpLevel(double v) {
         this.partyMaxHpLevel = v;
+        own("partyMaxHpLevel");
         return this;
     }
 
     public MonsterInputs setPartySize(double v) {
         this.partySize = v;
+        own("partySize");
         return this;
     }
 
     public MonsterInputs setMonsterCurrentHp(double v) {
         this.monsterCurrentHp = v;
+        own("monsterCurrentHp");
         return this;
     }
 
     public MonsterInputs setDefenceReductions(MonsterInputsDefenceReductions v) {
         this.defenceReductions = v;
+        own("defenceReductions");
         return this;
     }
 
     public MonsterInputs setDemonbaneVulnerability(Double v) {
         this.demonbaneVulnerability = v;
+        own("demonbaneVulnerability");
         return this;
     }
 
     public MonsterInputs setTormentedDemonPhase(String v) {
         this.tormentedDemonPhase = v;
+        own("tormentedDemonPhase");
         return this;
     }
 
     public MonsterInputs setPhase(String v) {
         this.phase = v;
+        own("phase");
         return this;
     }
 }

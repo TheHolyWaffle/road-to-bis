@@ -2,9 +2,9 @@
 package com.roadtobis.dpscalc.types;
 
 import com.roadtobis.dpscalc.runtime.Js;
-import com.roadtobis.dpscalc.runtime.JsObject;
+import com.roadtobis.dpscalc.runtime.JsData;
 
-public class Spell implements JsObject {
+public class Spell extends JsData {
     public String name;
     public String image;
     public double max_hit;
@@ -18,7 +18,20 @@ public class Spell implements JsObject {
         c.max_hit = this.max_hit;
         c.spellbook = this.spellbook;
         c.element = this.element;
+        c.copyOwn(this);
         return c;
+    }
+
+    private static final String[] FIELDS = {"name", "image", "max_hit", "spellbook", "element"};
+
+    @Override
+    protected String[] fields() {
+        return FIELDS;
+    }
+
+    @Override
+    protected boolean optional(String k) {
+        return false;
     }
 
     @Override
@@ -44,18 +57,23 @@ public class Spell implements JsObject {
         switch (k) {
             case "name":
                 this.name = (String) v;
+                own(k);
                 return this;
             case "image":
                 this.image = (String) v;
+                own(k);
                 return this;
             case "max_hit":
                 this.max_hit = (Double) v;
+                own(k);
                 return this;
             case "spellbook":
                 this.spellbook = (String) v;
+                own(k);
                 return this;
             case "element":
                 this.element = (String) v;
+                own(k);
                 return this;
             default:
                 throw Js.error("No property " + k);
@@ -64,26 +82,31 @@ public class Spell implements JsObject {
 
     public Spell setName(String v) {
         this.name = v;
+        own("name");
         return this;
     }
 
     public Spell setImage(String v) {
         this.image = v;
+        own("image");
         return this;
     }
 
     public Spell setMax_hit(double v) {
         this.max_hit = v;
+        own("max_hit");
         return this;
     }
 
     public Spell setSpellbook(String v) {
         this.spellbook = v;
+        own("spellbook");
         return this;
     }
 
     public Spell setElement(String v) {
         this.element = v;
+        own("element");
         return this;
     }
 }

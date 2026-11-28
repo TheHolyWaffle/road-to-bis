@@ -2,9 +2,9 @@
 package com.roadtobis.dpscalc.types;
 
 import com.roadtobis.dpscalc.runtime.Js;
-import com.roadtobis.dpscalc.runtime.JsObject;
+import com.roadtobis.dpscalc.runtime.JsData;
 
-public class PlayerEquipment implements JsObject {
+public class PlayerEquipment extends JsData {
     public EquipmentPiece head;
     public EquipmentPiece cape;
     public EquipmentPiece neck;
@@ -30,7 +30,20 @@ public class PlayerEquipment implements JsObject {
         c.hands = this.hands;
         c.feet = this.feet;
         c.ring = this.ring;
+        c.copyOwn(this);
         return c;
+    }
+
+    private static final String[] FIELDS = {"head", "cape", "neck", "ammo", "weapon", "body", "shield", "legs", "hands", "feet", "ring"};
+
+    @Override
+    protected String[] fields() {
+        return FIELDS;
+    }
+
+    @Override
+    protected boolean optional(String k) {
+        return false;
     }
 
     @Override
@@ -68,36 +81,47 @@ public class PlayerEquipment implements JsObject {
         switch (k) {
             case "head":
                 this.head = (EquipmentPiece) v;
+                own(k);
                 return this;
             case "cape":
                 this.cape = (EquipmentPiece) v;
+                own(k);
                 return this;
             case "neck":
                 this.neck = (EquipmentPiece) v;
+                own(k);
                 return this;
             case "ammo":
                 this.ammo = (EquipmentPiece) v;
+                own(k);
                 return this;
             case "weapon":
                 this.weapon = (EquipmentPiece) v;
+                own(k);
                 return this;
             case "body":
                 this.body = (EquipmentPiece) v;
+                own(k);
                 return this;
             case "shield":
                 this.shield = (EquipmentPiece) v;
+                own(k);
                 return this;
             case "legs":
                 this.legs = (EquipmentPiece) v;
+                own(k);
                 return this;
             case "hands":
                 this.hands = (EquipmentPiece) v;
+                own(k);
                 return this;
             case "feet":
                 this.feet = (EquipmentPiece) v;
+                own(k);
                 return this;
             case "ring":
                 this.ring = (EquipmentPiece) v;
+                own(k);
                 return this;
             default:
                 throw Js.error("No property " + k);
@@ -106,56 +130,67 @@ public class PlayerEquipment implements JsObject {
 
     public PlayerEquipment setHead(EquipmentPiece v) {
         this.head = v;
+        own("head");
         return this;
     }
 
     public PlayerEquipment setCape(EquipmentPiece v) {
         this.cape = v;
+        own("cape");
         return this;
     }
 
     public PlayerEquipment setNeck(EquipmentPiece v) {
         this.neck = v;
+        own("neck");
         return this;
     }
 
     public PlayerEquipment setAmmo(EquipmentPiece v) {
         this.ammo = v;
+        own("ammo");
         return this;
     }
 
     public PlayerEquipment setWeapon(EquipmentPiece v) {
         this.weapon = v;
+        own("weapon");
         return this;
     }
 
     public PlayerEquipment setBody(EquipmentPiece v) {
         this.body = v;
+        own("body");
         return this;
     }
 
     public PlayerEquipment setShield(EquipmentPiece v) {
         this.shield = v;
+        own("shield");
         return this;
     }
 
     public PlayerEquipment setLegs(EquipmentPiece v) {
         this.legs = v;
+        own("legs");
         return this;
     }
 
     public PlayerEquipment setHands(EquipmentPiece v) {
         this.hands = v;
+        own("hands");
         return this;
     }
 
     public PlayerEquipment setFeet(EquipmentPiece v) {
         this.feet = v;
+        own("feet");
         return this;
     }
 
     public PlayerEquipment setRing(EquipmentPiece v) {
         this.ring = v;
+        own("ring");
         return this;
     }
 }

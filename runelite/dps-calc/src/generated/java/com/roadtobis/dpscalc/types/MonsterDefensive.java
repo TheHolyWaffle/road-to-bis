@@ -2,9 +2,9 @@
 package com.roadtobis.dpscalc.types;
 
 import com.roadtobis.dpscalc.runtime.Js;
-import com.roadtobis.dpscalc.runtime.JsObject;
+import com.roadtobis.dpscalc.runtime.JsData;
 
-public class MonsterDefensive implements JsObject {
+public class MonsterDefensive extends JsData {
     public double flat_armour;
     public Double magic_resistance;
     public double stab;
@@ -26,7 +26,25 @@ public class MonsterDefensive implements JsObject {
         c.light = this.light;
         c.standard = this.standard;
         c.heavy = this.heavy;
+        c.copyOwn(this);
         return c;
+    }
+
+    private static final String[] FIELDS = {"flat_armour", "magic_resistance", "stab", "slash", "crush", "magic", "light", "standard", "heavy"};
+
+    @Override
+    protected String[] fields() {
+        return FIELDS;
+    }
+
+    @Override
+    protected boolean optional(String k) {
+        switch (k) {
+            case "magic_resistance":
+                return true;
+            default:
+                return false;
+        }
     }
 
     @Override
@@ -60,30 +78,39 @@ public class MonsterDefensive implements JsObject {
         switch (k) {
             case "flat_armour":
                 this.flat_armour = (Double) v;
+                own(k);
                 return this;
             case "magic_resistance":
                 this.magic_resistance = (Double) v;
+                own(k);
                 return this;
             case "stab":
                 this.stab = (Double) v;
+                own(k);
                 return this;
             case "slash":
                 this.slash = (Double) v;
+                own(k);
                 return this;
             case "crush":
                 this.crush = (Double) v;
+                own(k);
                 return this;
             case "magic":
                 this.magic = (Double) v;
+                own(k);
                 return this;
             case "light":
                 this.light = (Double) v;
+                own(k);
                 return this;
             case "standard":
                 this.standard = (Double) v;
+                own(k);
                 return this;
             case "heavy":
                 this.heavy = (Double) v;
+                own(k);
                 return this;
             default:
                 throw Js.error("No property " + k);
@@ -92,46 +119,55 @@ public class MonsterDefensive implements JsObject {
 
     public MonsterDefensive setFlat_armour(double v) {
         this.flat_armour = v;
+        own("flat_armour");
         return this;
     }
 
     public MonsterDefensive setMagic_resistance(Double v) {
         this.magic_resistance = v;
+        own("magic_resistance");
         return this;
     }
 
     public MonsterDefensive setStab(double v) {
         this.stab = v;
+        own("stab");
         return this;
     }
 
     public MonsterDefensive setSlash(double v) {
         this.slash = v;
+        own("slash");
         return this;
     }
 
     public MonsterDefensive setCrush(double v) {
         this.crush = v;
+        own("crush");
         return this;
     }
 
     public MonsterDefensive setMagic(double v) {
         this.magic = v;
+        own("magic");
         return this;
     }
 
     public MonsterDefensive setLight(double v) {
         this.light = v;
+        own("light");
         return this;
     }
 
     public MonsterDefensive setStandard(double v) {
         this.standard = v;
+        own("standard");
         return this;
     }
 
     public MonsterDefensive setHeavy(double v) {
         this.heavy = v;
+        own("heavy");
         return this;
     }
 }

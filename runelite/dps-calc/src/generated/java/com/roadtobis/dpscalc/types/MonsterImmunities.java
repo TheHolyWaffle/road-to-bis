@@ -2,15 +2,28 @@
 package com.roadtobis.dpscalc.types;
 
 import com.roadtobis.dpscalc.runtime.Js;
-import com.roadtobis.dpscalc.runtime.JsObject;
+import com.roadtobis.dpscalc.runtime.JsData;
 
-public class MonsterImmunities implements JsObject {
+public class MonsterImmunities extends JsData {
     public String burn;
 
     public MonsterImmunities copy() {
         MonsterImmunities c = new MonsterImmunities();
         c.burn = this.burn;
+        c.copyOwn(this);
         return c;
+    }
+
+    private static final String[] FIELDS = {"burn"};
+
+    @Override
+    protected String[] fields() {
+        return FIELDS;
+    }
+
+    @Override
+    protected boolean optional(String k) {
+        return false;
     }
 
     @Override
@@ -28,6 +41,7 @@ public class MonsterImmunities implements JsObject {
         switch (k) {
             case "burn":
                 this.burn = (String) v;
+                own(k);
                 return this;
             default:
                 throw Js.error("No property " + k);
@@ -36,6 +50,7 @@ public class MonsterImmunities implements JsObject {
 
     public MonsterImmunities setBurn(String v) {
         this.burn = v;
+        own("burn");
         return this;
     }
 }

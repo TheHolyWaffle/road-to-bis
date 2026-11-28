@@ -28,7 +28,25 @@ public class EquipmentPiece extends EquipmentStats {
         c.bonuses = this.bonuses;
         c.offensive = this.offensive;
         c.defensive = this.defensive;
+        c.copyOwn(this);
         return c;
+    }
+
+    private static final String[] FIELDS = {"name", "id", "weight", "version", "slot", "image", "speed", "category", "isTwoHanded", "itemVars", "bonuses", "offensive", "defensive"};
+
+    @Override
+    protected String[] fields() {
+        return FIELDS;
+    }
+
+    @Override
+    protected boolean optional(String k) {
+        switch (k) {
+            case "itemVars":
+                return true;
+            default:
+                return false;
+        }
     }
 
     @Override
@@ -64,33 +82,43 @@ public class EquipmentPiece extends EquipmentStats {
         switch (k) {
             case "name":
                 this.name = (String) v;
+                own(k);
                 return this;
             case "id":
                 this.id = (Double) v;
+                own(k);
                 return this;
             case "weight":
                 this.weight = (Double) v;
+                own(k);
                 return this;
             case "version":
                 this.version = (String) v;
+                own(k);
                 return this;
             case "slot":
                 this.slot = (String) v;
+                own(k);
                 return this;
             case "image":
                 this.image = (String) v;
+                own(k);
                 return this;
             case "speed":
                 this.speed = (Double) v;
+                own(k);
                 return this;
             case "category":
                 this.category = (String) v;
+                own(k);
                 return this;
             case "isTwoHanded":
                 this.isTwoHanded = (Boolean) v;
+                own(k);
                 return this;
             case "itemVars":
                 this.itemVars = (EquipmentPieceItemVars) v;
+                own(k);
                 return this;
             default:
                 super.set(k, v);
@@ -100,66 +128,79 @@ public class EquipmentPiece extends EquipmentStats {
 
     public EquipmentPiece setName(String v) {
         this.name = v;
+        own("name");
         return this;
     }
 
     public EquipmentPiece setId(double v) {
         this.id = v;
+        own("id");
         return this;
     }
 
     public EquipmentPiece setWeight(double v) {
         this.weight = v;
+        own("weight");
         return this;
     }
 
     public EquipmentPiece setVersion(String v) {
         this.version = v;
+        own("version");
         return this;
     }
 
     public EquipmentPiece setSlot(String v) {
         this.slot = v;
+        own("slot");
         return this;
     }
 
     public EquipmentPiece setImage(String v) {
         this.image = v;
+        own("image");
         return this;
     }
 
     public EquipmentPiece setSpeed(double v) {
         this.speed = v;
+        own("speed");
         return this;
     }
 
     public EquipmentPiece setCategory(String v) {
         this.category = v;
+        own("category");
         return this;
     }
 
     public EquipmentPiece setIsTwoHanded(boolean v) {
         this.isTwoHanded = v;
+        own("isTwoHanded");
         return this;
     }
 
     public EquipmentPiece setItemVars(EquipmentPieceItemVars v) {
         this.itemVars = v;
+        own("itemVars");
         return this;
     }
 
     public EquipmentPiece setBonuses(PlayerBonuses v) {
         this.bonuses = v;
+        own("bonuses");
         return this;
     }
 
     public EquipmentPiece setOffensive(PlayerOffensive v) {
         this.offensive = v;
+        own("offensive");
         return this;
     }
 
     public EquipmentPiece setDefensive(PlayerDefensive v) {
         this.defensive = v;
+        own("defensive");
         return this;
     }
 }

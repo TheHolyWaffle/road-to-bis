@@ -60,12 +60,17 @@ interface Shape {
   type: T.Type;
   origin: T.Node;
   structure: string;
+  /** The structure without the index signature. */
+  fields: string;
+  hasIndex: boolean;
+  emitted: boolean;
 }
 
 interface Field {
   key: string;
   name: string;
   type: string;
+  optional: boolean;
 }
 
 /** An element or map entry that is written through a method call. */
@@ -122,6 +127,8 @@ export class Converter {
   private readonly shapeOfType = new Map<T.Type, Shape>();
 
   private readonly shapesByStructure = new Map<string, Shape>();
+
+  private readonly shapesByFields = new Map<string, Shape>();
 
   private readonly shapeQueue: Shape[] = [];
 
@@ -278,6 +285,12 @@ export class Converter {
       return outer ? outer + own : null;
     }
     if (ts.isArrowFunction(p) || ts.isFunctionExpression(p)) return this.siteName(p);
+    if (ts.isParameter(p) && ts.isIdentifier(p.name)) {
+      const fn = p.parent;
+      const fnName = (fn as T.SignatureDeclaration).name;
+      const outer = ts.isArrowFunction(fn) || ts.isFunctionExpression(fn) || !fnName ? this.siteName(fn) : this.siteName(fnName);
+      return outer ? outer + capitalize(p.name.text) : null;
+    }
     return null;
   }
 
@@ -295,11 +308,14 @@ export class Converter {
   }
 
   private shapeFields(t: T.Type, at: T.Node): Field[] {
-    return t.getProperties().map((p) => ({
-      key: p.getName(),
-      name: javaIdent(p.getName()),
-      type: this.jtype(this.checker.getTypeOfSymbolAtLocation(p, at), at, (p.flags & ts.SymbolFlags.Optional) !== 0),
-    }));
+    return t.getProperties().map((p) => this.propField(p, at));
+  }
+
+  private propField(p: T.Symbol, at: T.Node): Field {
+    const optional = (p.flags & ts.SymbolFlags.Optional) !== 0;
+    return {
+      key: p.getName(), name: javaIdent(p.getName()), type: this.jtype(this.checker.getTypeOfSymbolAtLocation(p, at), at, optional), optional,
+    };
   }
 
   private indexValue(t: T.Type, at: T.Node): string | null {
@@ -317,19 +333,31 @@ export class Converter {
     let shape = this.shapeOfType.get(t);
     if (!shape) {
       const pkg = this.packageOf(origin.getSourceFile());
-      const structure = this.withFile(this.newFile(pkg, name), () => {
-        const fields = this.shapeFields(t, origin).map((f) => `${f.key}:${f.type}`).sort();
-        return [...fields, `[]:${this.indexValue(t, origin)}`].join(';');
-      });
+      const { fields, index } = this.withFile(this.newFile(pkg, name), () => ({
+        fields: this.shapeFields(t, origin).map((f) => `${f.key}:${f.type}`).sort().join(';'),
+        index: this.indexValue(t, origin),
+      }));
+      const structure = `${fields};[]:${index}`;
       const named = this.shapes.get(`${pkg}.${name}`);
       if (named && named.structure !== structure) this.fail(origin, `Two different types named ${name}`);
-      const existing = named ?? this.shapesByStructure.get(structure);
+      let existing = named ?? this.shapesByStructure.get(structure);
+      // A class with an index signature also holds objects with just the same fields, which TypeScript lets pass to it.
+      const sameFields = existing ? undefined : this.shapesByFields.get(fields);
+      if (sameFields && sameFields.hasIndex && !index) existing = sameFields;
+      else if (sameFields && !sameFields.hasIndex && index && !sameFields.emitted) {
+        Object.assign(sameFields, {
+          type: t, origin, structure, hasIndex: true,
+        });
+        this.shapesByStructure.set(structure, sameFields);
+        existing = sameFields;
+      }
       shape = existing ?? {
-        pkg, name, type: t, origin, structure,
+        pkg, name, type: t, origin, structure, fields, hasIndex: !!index, emitted: false,
       };
       if (!existing) {
         this.shapes.set(`${pkg}.${name}`, shape);
         this.shapesByStructure.set(structure, shape);
+        if (!this.shapesByFields.has(fields)) this.shapesByFields.set(fields, shape);
         this.shapeQueue.push(shape);
       }
       this.shapeOfType.set(t, shape);
@@ -339,10 +367,11 @@ export class Converter {
   }
 
   private emitShape(s: Shape): JavaFile {
+    s.emitted = true;
     const f = this.newFile(s.pkg, s.name);
     this.withFile(f, () => {
       const fields = this.shapeFields(s.type, s.origin);
-      f.body = this.dataClassBody(s.name, '', fields, [], fields.map((fl) => fl.name), this.indexValue(s.type, s.origin));
+      f.body = this.dataClassBody(s.name, '', fields, [], fields, this.indexValue(s.type, s.origin));
     });
     return f;
   }
@@ -498,6 +527,14 @@ export class Converter {
     if (decl && ts.isMappedTypeNode(decl) && this.isEngineFile(decl.getSourceFile()) && !decl.nameType && decl.typeParameter.constraint && decl.type) {
       return { key: this.typeOf(decl.typeParameter.constraint), value: this.typeOf(decl.type) };
     }
+    // An object literal keyed only by numbers, like `{ 12006: [...], 4151: [...] }`, is a number-keyed record.
+    const props = n.getProperties();
+    if (decl && ts.isObjectLiteralExpression(decl) && props.length && props.every((p) => String(Number(p.getName())) === p.getName())) {
+      const values = props.map((p) => this.checker.getBaseTypeOfLiteralType(this.checker.getTypeOfSymbolAtLocation(p, decl)));
+      const jts = new Set(values.map((v) => this.withFile(this.newFile('', ''), () => this.jtype(v, decl, true))));
+      if (jts.size > 1) this.fail(decl, 'Number-keyed object literal with values of different types');
+      return { key: this.checker.getNumberType(), value: values[0] };
+    }
     return null;
   }
 
@@ -603,6 +640,7 @@ export class Converter {
     if (n.flags & ts.TypeFlags.TypeParameter) return n.getSymbol()!.getName();
     if (n.flags & ts.TypeFlags.Index) return 'String';
     if (this.isFloat64Array(n)) return this.rt('Float64Array');
+    if (this.isAssetType(n)) return 'String';
     if (this.checker.isArrayType(n)) return `${this.use('java.util.List')}<${this.jtype(this.typeArgs(n)[0], at, true)}>`;
     if (this.isMap(n)) {
       const [k, v] = this.typeArgs(n);
@@ -703,55 +741,61 @@ export class Converter {
       ext = ` extends ${this.jtype(this.typeOf(types[0]), types[0])}`;
     }
     const fields: Field[] = [];
+    let index: string | null = null;
     for (const m of decl.members) {
-      if (ts.isIndexSignatureDeclaration(m)) this.fail(m, 'Index signature in an object type');
+      if (ts.isIndexSignatureDeclaration(m)) {
+        if (index || ext || m.parameters.length !== 1 || !this.isStr(this.typeOf(m.parameters[0]))) this.fail(m, 'Index signature in an object type');
+        index = this.jtype(this.typeOf(m.type), m, true);
+        continue;
+      }
       if (!ts.isPropertySignature(m) && !ts.isMethodSignature(m)) this.fail(m, 'Object type member');
       const sym = this.checker.getSymbolAtLocation(m.name)!;
       const t = ts.isMethodSignature(m) ? this.typeOf(m) : this.checker.getTypeOfSymbolAtLocation(sym, m);
-      fields.push({ key: sym.getName(), name: javaIdent(sym.getName()), type: this.jtype(t, m, !!m.questionToken) });
+      fields.push({
+        key: sym.getName(), name: javaIdent(sym.getName()), type: this.jtype(t, m, !!m.questionToken), optional: !!m.questionToken,
+      });
     }
     // Inherited fields get setters too, so that a chain of them returns this class.
     const own = new Set(fields.map((fl) => fl.key));
-    const inherited = this.typeOf(ts.isInterfaceDeclaration(decl) ? decl.name : decl).getProperties()
-      .filter((p) => !own.has(p.getName()))
-      .map((p) => ({
-        key: p.getName(),
-        name: javaIdent(p.getName()),
-        type: this.jtype(this.checker.getTypeOfSymbolAtLocation(p, decl), decl, (p.flags & ts.SymbolFlags.Optional) !== 0),
-      }));
-    return this.dataClassBody(name, ext, fields, inherited, this.allFields(decl), null);
+    const all = this.typeOf(ts.isInterfaceDeclaration(decl) ? decl.name : decl).getProperties().map((p) => this.propField(p, decl));
+    return this.dataClassBody(name, ext, fields, all.filter((fl) => !own.has(fl.key)), all, index);
   }
 
   /** `index` is the Java value type of a string index signature, whose other keys are kept in a map. */
-  private dataClassBody(name: string, ext: string, fields: Field[], inherited: Field[], all: string[], index: string | null) {
+  private dataClassBody(name: string, ext: string, fields: Field[], inherited: Field[], all: Field[], index: string | null) {
     const out: string[] = fields.map((fl) => `public ${fl.type} ${fl.name};`);
     if (index) out.push(`public final ${this.use('java.util.Map')}<String, ${index}> $rest = new ${this.use('java.util.LinkedHashMap')}<>();`);
-    const copyBody = [`${name} c = new ${name}();`, ...all.map((fl) => `c.${fl} = this.${fl};`), ...(index ? ['c.$rest.putAll(this.$rest);'] : []), 'return c;'];
+    const copyBody = [`${name} c = new ${name}();`, ...all.map((fl) => `c.${fl.name} = this.${fl.name};`), ...(index ? ['c.$rest.putAll(this.$rest);'] : []),
+      'c.copyOwn(this);', 'return c;'];
     out.push('', `public ${name} copy() {\n${indent(copyBody.join('\n'))}\n}`);
+    const keyList = all.map((fl) => javaString(fl.key)).join(', ');
+    out.push('', `private static final String[] FIELDS = {${keyList}};`);
+    out.push('', `@Override\nprotected String[] fields() {\n    return FIELDS;\n}`);
+    const optionalKeys = all.filter((fl) => fl.optional);
+    const optionalBody = optionalKeys.length
+      ? `switch (k) {\n${indent([...optionalKeys.map((fl) => `case ${javaString(fl.key)}:`), '    return true;', 'default:', '    return false;'].join('\n'))}\n}`
+      : 'return false;';
+    out.push('', `@Override\nprotected boolean optional(String k) {\n${indent(optionalBody)}\n}`);
+    if (index) out.push('', `@Override\nprotected ${this.use('java.util.Map')}<String, ?> rest() {\n    return this.$rest;\n}`);
     // o[k] and o[k] = v for a computed key k.
     const boxedOf = (jt: string) => ({ double: 'Double', boolean: 'Boolean' }[jt] ?? jt);
     const getCases = fields.map((fl) => `case ${javaString(fl.key)}:\n    return this.${fl.name};`);
     getCases.push(`default:\n    return ${ext ? 'super.get(k)' : index ? 'this.$rest.get(k)' : 'null'};`);
     out.push('', `@Override\npublic Object get(String k) {\n${indent(`switch (k) {\n${indent(getCases.join('\n'))}\n}`)}\n}`);
-    const setCases = fields.map((fl) => `case ${javaString(fl.key)}:\n    this.${fl.name} = (${boxedOf(fl.type)}) v;\n    return this;`);
+    const setCases = fields.map((fl) => `case ${javaString(fl.key)}:\n    this.${fl.name} = (${boxedOf(fl.type)}) v;\n    own(k);\n    return this;`);
     let setDefault: string;
     if (ext) setDefault = 'super.set(k, v);\n    return this;';
-    else if (index) setDefault = `this.$rest.put(k, (${index}) v);\n    return this;`;
+    else if (index) setDefault = `this.$rest.put(k, (${index}) v);\n    own(k);\n    return this;`;
     else setDefault = `throw ${this.rt('Js')}.error("No property " + k);`;
     setCases.push(`default:\n    ${setDefault}`);
     const generic = (jt: string | null) => !!jt && (jt.includes('<') || /^[A-Z]$/.test(jt));
     const unchecked = fields.some((fl) => generic(fl.type)) || generic(index) ? '@SuppressWarnings("unchecked")\n' : '';
     out.push('', `@Override\n${unchecked}public ${name} set(String k, Object v) {\n${indent(`switch (k) {\n${indent(setCases.join('\n'))}\n}`)}\n}`);
     for (const fl of [...fields, ...inherited]) {
-      out.push('', `public ${name} set${capitalize(fl.name)}(${fl.type} v) {\n${indent(`this.${fl.name} = v;\nreturn this;`)}\n}`);
+      out.push('', `public ${name} set${capitalize(fl.name)}(${fl.type} v) {\n${indent(`this.${fl.name} = v;\nown(${javaString(fl.key)});\nreturn this;`)}\n}`);
     }
-    const heritage = ext || ` implements ${this.rt('JsObject')}`;
+    const heritage = ext || ` extends ${this.rt('JsData')}`;
     return `public class ${name}${heritage} {\n${indent(out.join('\n'))}\n}\n`;
-  }
-
-  private allFields(decl: T.InterfaceDeclaration | T.TypeLiteralNode): string[] {
-    const t = this.typeOf(ts.isInterfaceDeclaration(decl) ? decl.name : decl);
-    return t.getProperties().map((p) => javaIdent(p.getName()));
   }
 
   private memberSkipped(cls: string, member: T.ClassElement) {
@@ -1062,11 +1106,8 @@ export class Converter {
       return ['continue;'];
     }
     if (ts.isThrowStatement(s)) {
-      const e = s.expression;
-      if (ts.isNewExpression(e) && ts.isIdentifier(e.expression) && e.expression.text === 'Error') {
-        return [`throw ${this.rt('Js')}.error(${e.arguments?.length ? this.expr(e.arguments[0]) : '""'});`];
-      }
-      return this.fail(s, 'Throwing a non-Error');
+      if (!this.isLibType(this.typeOf(s.expression), 'Error')) this.fail(s, 'Throwing a non-Error');
+      return [`throw ${this.expr(s.expression)};`];
     }
     if (ts.isSwitchStatement(s)) return [this.switchStmt(s)];
     if (ts.isFunctionDeclaration(s)) this.fail(s, 'Nested function declaration');
@@ -1246,8 +1287,39 @@ export class Converter {
     return this.fail(name, 'Binding');
   }
 
+  /** Whether TypeScript gives the local an evolving type, from `let x;` or `const xs = [];`, set by later writes. */
+  private isEvolving(d: T.VariableDeclaration, t: T.Type) {
+    if (d.type) return false;
+    if (!d.initializer) return (t.flags & ts.TypeFlags.Any) !== 0;
+    return ts.isArrayLiteralExpression(d.initializer) && !d.initializer.elements.length && this.isArray(t)
+      && (this.typeArgs(this.nonNullable(t))[0].flags & (ts.TypeFlags.Any | ts.TypeFlags.Never)) !== 0;
+  }
+
+  /** The type an evolving local settles on: the one TypeScript gives every read of it, and every value written to it. */
+  private evolvedType(d: T.VariableDeclaration, sym: T.Symbol): T.Type {
+    let scope: T.Node = d;
+    while (scope.parent && !ts.isFunctionLike(scope) && !ts.isSourceFile(scope)) scope = scope.parent;
+    const found: T.Type[] = [];
+    const settled = (t: T.Type) => !(t.flags & (ts.TypeFlags.Any | ts.TypeFlags.Never))
+      && !(this.isArray(t) && this.typeArgs(this.nonNullable(t))[0].flags & (ts.TypeFlags.Any | ts.TypeFlags.Never));
+    const visit = (n: T.Node) => {
+      if (ts.isIdentifier(n) && n !== d.name && this.checker.getSymbolAtLocation(n) === sym) {
+        const p = n.parent;
+        const isWrite = ts.isBinaryExpression(p) && p.left === n && p.operatorToken.kind === ts.SyntaxKind.EqualsToken;
+        const t = isWrite ? this.checker.getBaseTypeOfLiteralType(this.typeOf(p.right)) : this.typeOf(n);
+        if (settled(t)) found.push(t);
+      }
+      ts.forEachChild(n, visit);
+    };
+    visit(scope);
+    if (!found.length) this.fail(d, 'Local with an implicit any type');
+    const jts = new Set(found.map((t) => this.jtype(t, d, true)));
+    if (jts.size > 1) this.fail(d, `Local whose type evolves through ${[...jts].join(', ')}`);
+    return found.find((t) => this.isNullable(t)) ?? found[0];
+  }
+
   private varDecl(d: T.VariableDeclaration): string[] {
-    const t = this.typeOf(d.name);
+    let t = this.typeOf(d.name);
     if (!ts.isIdentifier(d.name)) {
       if (!d.initializer) this.fail(d, 'Destructuring without an initializer');
       const init = d.initializer!;
@@ -1258,6 +1330,7 @@ export class Converter {
       return [`${this.jtype(it, d)} ${tmp} = ${this.expr(init, it)};`, ...this.destructure(d.name, tmp, it)];
     }
     const sym = this.checker.getSymbolAtLocation(d.name)!;
+    if (this.isEvolving(d, t)) t = this.evolvedType(d, sym);
     const name = this.declareLocal(sym, d.name.text);
     const isConst = (d.parent.flags & ts.NodeFlags.Const) !== 0;
     if (d.initializer && (ts.isArrowFunction(d.initializer) || ts.isFunctionExpression(d.initializer)) && !isConst) {
@@ -1573,6 +1646,8 @@ export class Converter {
     if (e.text === 'NaN') return 'Double.NaN';
     let sym = this.valueSymbol(e);
     if (!sym) return this.fail(e, 'Unresolved identifier');
+    const asset = this.assetPath(sym);
+    if (asset !== null) return javaString(asset);
     if (sym.flags & ts.SymbolFlags.Alias) sym = this.checker.getAliasedSymbol(sym);
     const local = this.names.get(sym);
     if (local) return this.fn?.refs.has(sym) ? `${local}.v` : local;
@@ -1597,9 +1672,47 @@ export class Converter {
     return this.fail(e, 'Identifier');
   }
 
+  /** `process.env`, which reads the runtime's map, empty unless the application fills it. */
+  private isProcessEnv(n: T.Expression) {
+    return ts.isPropertyAccessExpression(n) && n.name.text === 'env' && ts.isIdentifier(n.expression)
+      && n.expression.text === 'process' && !!this.libDecl(n.expression);
+  }
+
+  /** For an import of a non-code file, such as an image, declared by a wildcard module: the path it imports. */
+  private assetPath(sym: T.Symbol): string | null {
+    if (!(sym.flags & ts.SymbolFlags.Alias)) return null;
+    let imp: T.Node | undefined = sym.declarations?.[0];
+    while (imp && !ts.isImportDeclaration(imp)) imp = imp.parent;
+    if (!imp || !ts.isStringLiteral((imp as T.ImportDeclaration).moduleSpecifier)) return null;
+    const target = this.checker.getAliasedSymbol(sym).declarations?.[0];
+    let mod: T.Node | undefined = target;
+    while (mod && !ts.isModuleDeclaration(mod)) mod = mod.parent;
+    if (!mod || !ts.isStringLiteral((mod as T.ModuleDeclaration).name) || !(mod as T.ModuleDeclaration).name.text.includes('*')) return null;
+    return ((imp as T.ImportDeclaration).moduleSpecifier as T.StringLiteral).text;
+  }
+
+  private assetTypeSet: Set<T.Type> | null = null;
+
+  /** The types of the files that wildcard modules declare, such as an image's metadata, which become their path. */
+  private isAssetType(t: T.Type) {
+    if (!this.assetTypeSet) {
+      this.assetTypeSet = new Set();
+      for (const m of this.checker.getAmbientModules()) {
+        if (!m.getName().includes('*')) continue;
+        for (const x of this.checker.getExportsOfModule(m)) {
+          const d = x.valueDeclaration ?? x.declarations?.[0];
+          if (d) this.assetTypeSet.add(this.checker.getTypeOfSymbolAtLocation(x, d));
+        }
+      }
+    }
+    return this.assetTypeSet.has(t);
+  }
+
   private propertyAccess(e: T.PropertyAccessExpression): string {
     const objT = this.typeOf(e.expression);
     const name = e.name.text;
+    if (this.isProcessEnv(e)) return `${this.rt('Js')}.ENV`;
+    if (this.isProcessEnv(e.expression)) return `${this.rt('Js')}.ENV.get(${javaString(name)})`;
     if (ts.isIdentifier(e.expression) && e.expression.text === 'Math' && !this.checker.getSymbolAtLocation(e.expression)?.valueDeclaration?.getSourceFile().fileName.startsWith(this.engineSrc)) {
       const consts: Record<string, string> = { PI: 'Math.PI', E: 'Math.E' };
       if (consts[name]) return consts[name];
@@ -1634,6 +1747,7 @@ export class Converter {
   private elementAccess(e: T.ElementAccessExpression): string {
     const objT = this.typeOf(e.expression);
     const idx = e.argumentExpression;
+    if (this.isProcessEnv(e.expression)) return `${this.rt('Js')}.ENV.get(${this.expr(idx)})`;
     if (this.isTuple(objT)) {
       if (!ts.isNumericLiteral(idx)) this.fail(e, 'Tuple element with a computed index');
       return `${this.expr(e.expression)}.e${Number((idx as T.NumericLiteral).text)}`;
@@ -2016,6 +2130,7 @@ export class Converter {
   private objectLiteral(e: T.ObjectLiteralExpression, expected?: T.Type): string {
     const ctx = expected ?? this.checker.getContextualType(e);
     if (!ctx) return this.fail(e, 'Object literal without a target type');
+    if (ctx.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) return this.untypedObject(e);
     const target = this.nonNullable(ctx);
     const mt = this.mapTypes(target);
     if (mt) {
@@ -2073,6 +2188,19 @@ export class Converter {
     return out;
   }
 
+  /** An object literal passed where any value goes, such as to console.log: a map of its properties. */
+  private untypedObject(e: T.ObjectLiteralExpression): string {
+    const map = this.use('java.util.Map');
+    const puts = e.properties.map((p) => {
+      if (ts.isShorthandPropertyAssignment(p)) return `m.put(${javaString(p.name.text)}, ${this.expr(p.name)});`;
+      if (ts.isPropertyAssignment(p) && (ts.isIdentifier(p.name) || ts.isStringLiteral(p.name))) {
+        return `m.put(${javaString(p.name.text)}, ${this.expr(p.initializer)});`;
+      }
+      return this.fail(p, 'Untyped object literal member');
+    });
+    return `((${this.rt('Fn0')}<${map}<String, Object>>) () -> {\n${indent([`${map}<String, Object> m = new ${this.use('java.util.LinkedHashMap')}<>();`, ...puts, 'return m;'].join('\n'))}\n}).apply()`;
+  }
+
   /**
    * `{ ...src }` into the object `out` of type `target`. Fields the source's type declares as required are copied; the
    * rest are copied only where the source has them, which covers optional fields and fields of a subtype.
@@ -2113,10 +2241,22 @@ export class Converter {
     return this.scoped(() => {
       const params: string[] = [];
       const pre: string[] = [];
-      e.parameters.forEach((p) => {
+      e.parameters.forEach((p, i) => {
         if (ts.isIdentifier(p.name)) {
           const sym = this.checker.getSymbolAtLocation(p.name)!;
           outer.boxed.add(sym);
+          const given = sig?.getParameters()[i];
+          const givenType = given ? this.paramType(given, p) : undefined;
+          // A parameter declared with a type, which the caller passes as any, is cast to it.
+          if (p.type && (!givenType || givenType.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown))) {
+            const jt = this.jtype(this.typeOf(p.name), p, true);
+            if (jt !== 'Object') {
+              const tmp = this.temp('p');
+              params.push(tmp);
+              pre.push(`${jt} ${this.declareLocal(sym, p.name.text)} = (${jt}) ${tmp};`);
+              return;
+            }
+          }
           params.push(this.declareLocal(sym, p.name.text));
         } else {
           const tmp = this.temp('p');
@@ -2169,11 +2309,48 @@ export class Converter {
       const n = e.expression.text;
       if (n === 'Map' && !args.length) return `new ${this.rt('JsMap')}<>()`;
       if (n === 'Error') return `${this.rt('Js')}.error(${args.length ? this.expr(args[0]) : '""'})`;
+      if (n === 'Array' && this.libDecl(e.expression)) return this.newArray(e, args);
     }
     const t = this.typeOf(e);
     const cls = this.jtype(t, e);
     const sig = this.checker.getResolvedSignature(e);
     return `new ${cls.replace(/<.*>$/, '<>')}(${this.args(args, sig)})`;
+  }
+
+  /** `Array(n)` or `new Array(n)`: n holes, which read as undefined. */
+  private newArray(e: T.CallExpression | T.NewExpression, args: readonly T.Expression[]): string {
+    if (!args.length) return `${this.rt('JsArray')}.${this.elementTypeArg(e)}of()`;
+    if (args.length !== 1 || !this.isNum(this.typeOf(args[0]))) this.fail(e, 'Array constructor with elements');
+    return `${this.rt('JsArray')}.${this.elementTypeArg(e)}ofLength(${this.expr(args[0])})`;
+  }
+
+  /** `<T>` for a generic runtime call returning a list of the element type of `e`'s type, where Java can't infer it. */
+  private elementTypeArg(e: T.Expression): string {
+    const t = this.typeOf(e);
+    if (!this.isArray(t)) return '';
+    const et = this.typeArgs(this.nonNullable(t))[0];
+    if (et.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown | ts.TypeFlags.Never)) return '';
+    const jt = this.jtype(et, e, true);
+    return jt === 'Object' ? '' : `<${jt}>`;
+  }
+
+  /** A string separator, or a regular expression literal, for String.prototype.split. */
+  private separator(e: T.Expression): string {
+    if (!ts.isRegularExpressionLiteral(e)) {
+      if (!this.isStr(this.typeOf(e)) || this.isNullable(this.typeOf(e))) this.fail(e, 'split separator');
+      return this.expr(e);
+    }
+    const m = /^\/(.*)\/([a-z]*)$/s.exec(e.text)!;
+    const [, source, flags] = m;
+    if (flags) this.fail(e, 'Regular expression flags');
+    // Escapes and classes that mean the same in Java's regular expressions.
+    const token = /\\[^a-zA-Z0-9]|\\[dDwWtnr]|\[(?:[^\]\\&[]|\\[^a-zA-Z0-9]|\\[dDwW])*\]|[^\\[\]&{}$]|\{\d+(?:,\d*)?\}/gy;
+    const tokens = source.match(token) ?? [];
+    if (tokens.join('') !== source || /\(\?/.test(source)) this.fail(e, 'Regular expression');
+    if (tokens.every((t) => /^\\[^a-zA-Z0-9]$|^[^.*+?^$|()[\]{}\\]$/.test(t))) {
+      return javaString(tokens.map((t) => (t.length === 2 ? t[1] : t)).join(''));
+    }
+    return `${this.use('java.util.regex.Pattern')}.compile(${javaString(source)})`;
   }
 
   private args(args: readonly T.Expression[], sig: T.Signature | undefined): string {
@@ -2241,6 +2418,9 @@ export class Converter {
       case 'Number': return this.isNum(this.typeOf(a[0])) ? this.expr(a[0]) : `${this.rt('Js')}.toNumber(${this.expr(a[0])})`;
       case 'String': return this.toStr(a[0]);
       case 'isNaN': return `Double.isNaN(${this.expr(a[0])})`;
+      case 'Error': return `${this.rt('Js')}.error(${a.length ? this.expr(a[0]) : '""'})`;
+      case 'parseInt': return `${this.rt('Js')}.parseInt(${[this.toStr(a[0]), ...a.slice(1).map((x) => this.expr(x))].join(', ')})`;
+      case 'Array': return this.newArray(e, a);
       default: return this.fail(e, `Global function ${callee.text}`);
     }
   }
@@ -2261,6 +2441,23 @@ export class Converter {
         return this.fail(e, `Math.${name}`);
       }
       if (g === 'Number' && name === 'isInteger') return `${Js()}.isInteger(${this.expr(a[0])})`;
+      if (g === 'Number' && name === 'isFinite') return `${Js()}.isFinite(${this.expr(a[0])})`;
+      if (g === 'Number' && name === 'isNaN') return `${Js()}.isNaN(${this.expr(a[0])})`;
+      if (g === 'Object' && (name === 'keys' || name === 'values' || name === 'entries') && a.length === 1) {
+        const rt = this.typeOf(e);
+        let targ = '';
+        if (name !== 'keys' && this.isArray(rt)) {
+          const et = this.typeArgs(this.nonNullable(rt))[0];
+          const vt = name === 'entries' ? this.tupleElements(et)?.[1] : et;
+          const jt = vt ? this.jtype(vt, e, true) : 'Object';
+          if (jt !== 'Object') targ = `<${jt}>`;
+        }
+        return `${Js()}.${targ}${name}(${this.expr(a[0])})`;
+      }
+      if (g === 'console' && ['log', 'warn', 'error', 'info', 'debug'].includes(name)) {
+        if (a.some(ts.isSpreadElement)) this.fail(e, 'Spread argument');
+        return `${Js()}.console(${[javaString(name), ...a.map((x) => this.expr(x))].join(', ')})`;
+      }
       if (g === 'Array' && name === 'isArray') return `(${this.expr(a[0])} instanceof ${this.use('java.util.List')})`;
       if (g === 'Object' || g === 'Array' || g === 'Number' || g === 'JSON') return this.fail(e, `${g}.${name}`);
     }
@@ -2288,6 +2485,13 @@ export class Converter {
           return `${JsArray()}.${name}(${[this.expr(objNode), ...a.map((x) => this.expr(x))].join(', ')})`;
         case 'concat':
           return `${JsArray()}.concat(${[this.expr(objNode), ...a.map((x) => this.expr(x))].join(', ')})`;
+        case 'sort':
+          return `${JsArray()}.sort(${[this.expr(objNode), ...a.map((_, i) => cb(i))].join(', ')})`;
+        case 'fill':
+          return `${JsArray()}.fill(${[this.expr(objNode), ...a.map((x, i) => (i === 0 ? cb(0) : this.expr(x)))].join(', ')})`;
+        case 'flat':
+          if (a.length > 1) this.fail(e, 'flat with several arguments');
+          return `${JsArray()}.${this.elementTypeArg(e)}flat(${[this.expr(objNode), ...a.map((x) => this.expr(x))].join(', ')})`;
         default:
           return this.fail(e, `Array.prototype.${name}`);
       }
@@ -2301,11 +2505,16 @@ export class Converter {
         case 'toLowerCase': case 'toUpperCase': case 'trim':
           return `${obj()}.${name === 'toLowerCase' ? 'toLowerCase(java.util.Locale.ROOT)' : name === 'toUpperCase' ? 'toUpperCase(java.util.Locale.ROOT)' : 'trim()'}`;
         case 'toString': return obj();
+        case 'split': {
+          if (a.length !== 1) this.fail(e, 'split with a limit');
+          return `${Js()}.split(${obj()}, ${this.separator(a[0])})`;
+        }
         default: return this.fail(e, `String.prototype.${name}`);
       }
     }
     if (this.isNum(ot)) {
       if (name === 'toString' && !a.length) return `${Js()}.str(${this.expr(objNode)})`;
+      if (name === 'toFixed') return `${Js()}.toFixed(${this.expr(objNode)}, ${a.length ? this.expr(a[0]) : '0.0'})`;
       return this.fail(e, `Number.prototype.${name}`);
     }
     if (this.isMap(ot)) {
@@ -2316,6 +2525,10 @@ export class Converter {
           if (valueUsed) this.fail(e, 'Map.set used as a value');
           return `${obj()}.put(${this.args(a, sig)})`;
         case 'delete': return `(${obj()}.remove(${this.expr(a[0])}) != null)`;
+        // Iterators become lists, read when the call is made.
+        case 'keys': return `${JsArray()}.from(${obj()}.keySet())`;
+        case 'values': return `${JsArray()}.from(${obj()}.values())`;
+        case 'entries': return `${JsArray()}.entries(${obj()})`;
         default: return this.fail(e, `Map.prototype.${name}`);
       }
     }

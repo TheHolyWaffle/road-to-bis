@@ -5,6 +5,7 @@ import com.roadtobis.dpscalc.runtime.D3;
 import com.roadtobis.dpscalc.runtime.Fn1;
 import com.roadtobis.dpscalc.runtime.Js;
 import com.roadtobis.dpscalc.runtime.JsArray;
+import com.roadtobis.dpscalc.runtime.JsMap;
 import java.util.List;
 
 public class AttackDistribution {
@@ -70,6 +71,30 @@ public class AttackDistribution {
 
     public double getExpectedDamage() {
         return Js.or(D3.sum(JsArray.map(this.dists, d -> d.expectedHit())), 0.0);
+    }
+
+    public List<AttackDistributionAsHistogram> asHistogram(boolean hideMisses) {
+        HitDistribution dist = this.getSingleHitsplat();
+        JsMap<Double, Double> hitMap = new JsMap<>();
+        JsArray.forEach(dist.hits, h -> {
+            if (!hideMisses || h.anyAccurate()) {
+                hitMap.put(h.getSum(), (Js.or(hitMap.get(h.getSum()), 0.0)) + h.probability);
+            }
+        });
+        List<AttackDistributionAsHistogram> ret = JsArray.<AttackDistributionAsHistogram>of();
+        for (double i = 0.0; i <= dist.getMax(); i++) {
+            Double prob = hitMap.get(i);
+            if (prob == null) {
+                ret.add(new AttackDistributionAsHistogram().setName(Js.str(i)).setValue(0.0));
+            } else {
+                ret.add(new AttackDistributionAsHistogram().setName(Js.str(i)).setValue(prob));
+            }
+        }
+        return ret;
+    }
+
+    public List<AttackDistributionAsHistogram> asHistogram() {
+        return asHistogram(false);
     }
 
     public AttackDistribution firstHitMax() {

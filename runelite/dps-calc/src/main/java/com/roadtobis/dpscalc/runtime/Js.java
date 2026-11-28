@@ -2,8 +2,14 @@ package com.roadtobis.dpscalc.runtime;
 
 import java.math.BigDecimal;
 import java.math.MathContext;
+import java.math.RoundingMode;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /** JavaScript semantics for values and the global Math and Number functions, as used by the generated code. */
 public final class Js {
@@ -37,6 +43,14 @@ public final class Js {
 
     public static double or(double a, double b) {
         return truthy(a) ? a : b;
+    }
+
+    public static double or(Double a, double b) {
+        return truthy(a) ? a : b;
+    }
+
+    public static Double or(double a, Double b) {
+        return truthy(a) ? (Double) a : b;
     }
 
     public static <T> T or(T a, Fn0<? extends T> b) {
@@ -92,6 +106,24 @@ public final class Js {
 
     public static long toUint32(double x) {
         return toInt32(x) & 0xFFFFFFFFL;
+    }
+
+    /** {@code Number.isFinite(x)}, which is false for anything but a finite number. */
+    public static boolean isFinite(Object x) {
+        return x instanceof Double && isFinite((double) (Double) x);
+    }
+
+    public static boolean isFinite(double x) {
+        return !Double.isNaN(x) && !Double.isInfinite(x);
+    }
+
+    /** {@code Number.isNaN(x)}, which is false for anything but NaN. */
+    public static boolean isNaN(Object x) {
+        return x instanceof Double && Double.isNaN((Double) x);
+    }
+
+    public static boolean isNaN(double x) {
+        return Double.isNaN(x);
     }
 
     public static boolean isInteger(double x) {
@@ -260,5 +292,215 @@ public final class Js {
 
     public static RuntimeException error(String message) {
         return new IllegalStateException(message);
+    }
+
+    /** {@code Number.prototype.toFixed(digits)}, rounding the exact value of x half away from zero. */
+    public static String toFixed(double x, double digits) {
+        int f = (int) trunc(digits);
+        if (Double.isNaN(digits) || f < 0 || f > 100) {
+            throw error("toFixed() digits argument must be between 0 and 100");
+        }
+        if (Double.isNaN(x)) {
+            return "NaN";
+        }
+        if (Math.abs(x) >= 1e21 || Double.isInfinite(x)) {
+            return str(x);
+        }
+        String digitsOf = new BigDecimal(Math.abs(x)).setScale(f, RoundingMode.HALF_UP).toPlainString();
+        return x < 0 ? "-" + digitsOf : digitsOf;
+    }
+
+    private static boolean isSpace(char c) {
+        return c == '\t' || c == '\n' || c == 0x0B || c == '\f' || c == '\r' || c == 0xFEFF || c == 0x2028 || c == 0x2029
+            || Character.getType(c) == Character.SPACE_SEPARATOR;
+    }
+
+    public static double parseInt(String s) {
+        return parseInt(s, 0);
+    }
+
+    /** The global {@code parseInt(s, radix)}. */
+    public static double parseInt(String s, double radix) {
+        int i = 0;
+        while (i < s.length() && isSpace(s.charAt(i))) {
+            i++;
+        }
+        boolean negative = false;
+        if (i < s.length() && (s.charAt(i) == '-' || s.charAt(i) == '+')) {
+            negative = s.charAt(i) == '-';
+            i++;
+        }
+        int r = toInt32(radix);
+        boolean stripPrefix = true;
+        if (r != 0) {
+            if (r < 2 || r > 36) {
+                return Double.NaN;
+            }
+            stripPrefix = r == 16;
+        } else {
+            r = 10;
+        }
+        if (stripPrefix && s.startsWith("0x", i) || stripPrefix && s.startsWith("0X", i)) {
+            i += 2;
+            r = 16;
+        }
+        int start = i;
+        while (i < s.length() && Character.digit(s.charAt(i), r) >= 0 && s.charAt(i) < 128) {
+            i++;
+        }
+        if (i == start) {
+            return Double.NaN;
+        }
+        double v = new java.math.BigInteger(s.substring(start, i), r).doubleValue();
+        return negative ? -v : v;
+    }
+
+    /** Integer-like keys first, ascending, then the rest in their order, as JavaScript orders an object's keys. */
+    public static List<String> orderKeys(List<String> keys) {
+        List<String> ints = new ArrayList<>();
+        List<String> rest = new ArrayList<>();
+        for (String k : keys) {
+            (isArrayIndex(k) ? ints : rest).add(k);
+        }
+        if (ints.isEmpty()) {
+            return keys;
+        }
+        ints.sort((a, b) -> Long.compare(Long.parseLong(a), Long.parseLong(b)));
+        ints.addAll(rest);
+        return ints;
+    }
+
+    private static boolean isArrayIndex(String k) {
+        if (k.isEmpty() || k.length() > 10 || (k.length() > 1 && k.charAt(0) == '0')) {
+            return false;
+        }
+        for (int i = 0; i < k.length(); i++) {
+            if (k.charAt(i) < '0' || k.charAt(i) > '9') {
+                return false;
+            }
+        }
+        return Long.parseLong(k) < 4294967295L;
+    }
+
+    /** {@code Object.keys(o)}. */
+    public static List<String> keys(Object o) {
+        if (o instanceof JsObject) {
+            return ((JsObject) o).keys();
+        }
+        if (o instanceof Map) {
+            List<String> r = new ArrayList<>();
+            for (Object k : ((Map<?, ?>) o).keySet()) {
+                r.add(str(k));
+            }
+            return orderKeys(r);
+        }
+        if (o instanceof List) {
+            List<String> r = new ArrayList<>();
+            for (int i = 0; i < ((List<?>) o).size(); i++) {
+                r.add(Integer.toString(i));
+            }
+            return r;
+        }
+        if (o == null) {
+            throw error("Cannot convert undefined or null to object");
+        }
+        throw error("Object.keys of an unsupported value");
+    }
+
+    private static Object valueAt(Object o, String k) {
+        if (o instanceof JsObject) {
+            return ((JsObject) o).get(k);
+        }
+        if (o instanceof List) {
+            return ((List<?>) o).get(Integer.parseInt(k));
+        }
+        Map<?, ?> m = (Map<?, ?>) o;
+        if (m.containsKey(k)) {
+            return m.get(k);
+        }
+        for (Map.Entry<?, ?> e : m.entrySet()) {
+            if (e.getKey() instanceof Double && str(e.getKey()).equals(k)) {
+                return e.getValue();
+            }
+        }
+        return null;
+    }
+
+    /** {@code Object.values(o)}. */
+    @SuppressWarnings("unchecked")
+    public static <V> List<V> values(Object o) {
+        List<V> r = new ArrayList<>();
+        for (String k : keys(o)) {
+            r.add((V) valueAt(o, k));
+        }
+        return r;
+    }
+
+    /** {@code Object.entries(o)}. */
+    @SuppressWarnings("unchecked")
+    public static <V> List<Tuple2<String, V>> entries(Object o) {
+        List<Tuple2<String, V>> r = new ArrayList<>();
+        for (String k : keys(o)) {
+            r.add(new Tuple2<>(k, (V) valueAt(o, k)));
+        }
+        return r;
+    }
+
+    /** {@code String.prototype.split(sep)}, which unlike Java's keeps trailing empty strings. */
+    public static List<String> split(String s, String sep) {
+        List<String> r = new ArrayList<>();
+        if (sep.isEmpty()) {
+            for (int i = 0; i < s.length(); i++) {
+                r.add(s.substring(i, i + 1));
+            }
+            return r;
+        }
+        int p = 0;
+        for (int q = s.indexOf(sep); q >= 0; q = s.indexOf(sep, p)) {
+            r.add(s.substring(p, q));
+            p = q + sep.length();
+        }
+        r.add(s.substring(p));
+        return r;
+    }
+
+    /** {@code String.prototype.split(regex)}, with capture groups spliced in as JavaScript does. */
+    public static List<String> split(String s, Pattern sep) {
+        List<String> r = new ArrayList<>();
+        Matcher m = sep.matcher(s).useTransparentBounds(true).useAnchoringBounds(false);
+        if (s.isEmpty()) {
+            if (!m.lookingAt()) {
+                r.add(s);
+            }
+            return r;
+        }
+        int p = 0;
+        int q = p;
+        while (q < s.length()) {
+            m.region(q, s.length());
+            if (!m.lookingAt() || m.end() == p) {
+                q++;
+                continue;
+            }
+            r.add(s.substring(p, q));
+            for (int g = 1; g <= m.groupCount(); g++) {
+                r.add(m.group(g));
+            }
+            p = m.end();
+            q = p;
+        }
+        r.add(s.substring(p));
+        return r;
+    }
+
+    /** {@code process.env}: empty unless the embedding application fills it. */
+    public static final Map<String, String> ENV = new LinkedHashMap<>();
+
+    /** Where {@code console} output goes: the method name and the arguments; dropped by default. */
+    public static volatile VFn2<String, List<Object>> console = (level, args) -> {
+    };
+
+    public static void console(String level, Object... args) {
+        console.apply(level, java.util.Arrays.asList(args));
     }
 }
