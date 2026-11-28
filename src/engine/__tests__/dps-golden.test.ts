@@ -3,15 +3,15 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { describe, it } from 'vitest';
 import {
-  allMonsters, buildMonster, buildPlayer, monsterKey, playerContext,
+  allMonsters, buildMonster, buildPlayer, monsterByKey, monsterKey, playerContext,
 } from '../build-player';
 import {
-  availableEquipment, EngineMath, EquipmentCategory, getCombatStylesForCategory, HitDist, PlayerVsNPCCalc, Potion, spells,
+  availableEquipment, EngineMath, equipmentAliases, EquipmentCategory, getCombatStylesForCategory, HitDist, PlayerVsNPCCalc, Potion, spells,
   type EquipmentPiece, type PlayerEquipment,
 } from '../dps-calc';
 import recommendedEquipment from '../../data/recommended-equipment.json';
 import { emptyEquipment } from '../empty-player';
-import { maxedSettings } from './fixtures';
+import { maxedSettings } from './maxed-settings';
 import type { CombatSettings, Family } from '../types';
 
 const outDir = new URL('../../../scratch/dps-golden/', import.meta.url);
@@ -264,12 +264,30 @@ const playerVsNpcCases = () => {
     } catch (e) {
       expected = { error: (e as Error).message };
     }
-    return { player, monster, expected };
+    // What the Java test builds the same player and monster from, through the converted calc's own data.
+    const input = {
+      items: Object.fromEntries(SLOTS.map((s) => [s, equipment[s]?.id ?? null])),
+      monster: {
+        // Some monsters share a key; the index says which one buildMonster found.
+        index: allMonsters.indexOf(monsterByKey.get(monsterKey(monster))!),
+        id: monster.id,
+        name: monster.name,
+        version: monster.version,
+        inputs: monster.inputs,
+      },
+      style: { name: style.name, type: style.type, stance: style.stance },
+      spell: spell?.name ?? null,
+    };
+    return {
+      input, player, monster, expected,
+    };
   });
 };
 
 describe.skipIf(!process.env.DPS_GOLDEN)('golden cases for the Java calc', () => {
   it('writes them', () => {
+    // The app's items.ts empties the calc's alias table; the cases are for the calc as it ships.
+    if (!Object.keys(equipmentAliases).length) throw new Error('equipmentAliases was emptied; keep items.ts out of this test');
     mkdirSync(outDir, { recursive: true });
     // JSON has no NaN or Infinity, so they are written as strings.
     const nonFinite = (_: string, v: unknown) => (typeof v === 'number' && !Number.isFinite(v) ? String(v) : v);

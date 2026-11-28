@@ -206,6 +206,9 @@ public final class Js {
         if (x == 0) {
             return "0";
         }
+        if (x == Math.rint(x) && Math.abs(x) < 9007199254740992.0) {
+            return Long.toString((long) x);
+        }
         BigDecimal shortest = null;
         for (int p = 1; p <= 17; p++) {
             BigDecimal d = new BigDecimal(x).round(new MathContext(p));
@@ -426,9 +429,33 @@ public final class Js {
         return null;
     }
 
+    /** A map's entries with their keys as strings, in {@link #orderKeys} order. */
+    @SuppressWarnings("unchecked")
+    private static <V> List<Tuple2<String, V>> mapEntries(Map<?, ?> m) {
+        List<Tuple2<String, V>> ints = new ArrayList<>();
+        List<Tuple2<String, V>> rest = new ArrayList<>();
+        for (Map.Entry<?, ?> e : m.entrySet()) {
+            String k = str(e.getKey());
+            (isArrayIndex(k) ? ints : rest).add(new Tuple2<>(k, (V) e.getValue()));
+        }
+        if (ints.isEmpty()) {
+            return rest;
+        }
+        ints.sort((a, b) -> Long.compare(Long.parseLong(a.e0), Long.parseLong(b.e0)));
+        ints.addAll(rest);
+        return ints;
+    }
+
     /** {@code Object.values(o)}. */
     @SuppressWarnings("unchecked")
     public static <V> List<V> values(Object o) {
+        if (o instanceof Map && !(o instanceof JsObject)) {
+            List<V> r = new ArrayList<>();
+            for (Tuple2<String, V> e : Js.<V>mapEntries((Map<?, ?>) o)) {
+                r.add(e.e1);
+            }
+            return r;
+        }
         List<V> r = new ArrayList<>();
         for (String k : keys(o)) {
             r.add((V) valueAt(o, k));
@@ -439,6 +466,9 @@ public final class Js {
     /** {@code Object.entries(o)}. */
     @SuppressWarnings("unchecked")
     public static <V> List<Tuple2<String, V>> entries(Object o) {
+        if (o instanceof Map && !(o instanceof JsObject)) {
+            return mapEntries((Map<?, ?>) o);
+        }
         List<Tuple2<String, V>> r = new ArrayList<>();
         for (String k : keys(o)) {
             r.add(new Tuple2<>(k, (V) valueAt(o, k)));

@@ -101,7 +101,7 @@ describe.skipIf(!hasJava)('converted fixtures', async () => {
       mkdirSync(path.dirname(to), { recursive: true });
       copyFileSync(from, to);
     }
-    const out = run('java', ['-cp', classes, `${PKG}.Main`]);
+    const out = run('java', ['-Xmx256m', '-cp', classes, `${PKG}.Main`]);
     for (const line of out.trimEnd().split('\n')) {
       const tab = line.indexOf('\t');
       actual.set(line.slice(0, tab), line.slice(tab + 1));
