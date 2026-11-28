@@ -78,6 +78,11 @@ public final class Js {
         return x == null ? Double.NaN : x;
     }
 
+    /** A number used as an object key, where -0 and 0 are the same key ("0"). */
+    public static Double key(double x) {
+        return x == 0 ? 0.0 : x;
+    }
+
     public static int toInt32(double x) {
         if (Double.isNaN(x) || Double.isInfinite(x)) {
             return 0;
