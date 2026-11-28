@@ -1,0 +1,86 @@
+README.md
+  h_7743ecf5462a7a 162-165,169-170,190-200,207-208,216-218
+runelite/dps-calc/build.gradle.kts
+  h_7743ecf5462a7a 17
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/FeatureStatus.java
+  h_7743ecf5462a7a 1-12
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/PotionMapValue.java
+  h_7743ecf5462a7a 1-102
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/UtilsModule.java
+  h_7743ecf5462a7a 4-6,8-12,14-15,21-42,46-169
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/cdn/json/MonstersJson.java
+  h_7743ecf5462a7a 1-273
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/cdn/json/MonstersJsonModule.java
+  h_7743ecf5462a7a 1-14
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/AmmoApplicability.java
+  h_7743ecf5462a7a 1-11
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/BaseCalc.java
+  h_7743ecf5462a7a 1-590
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/BaseCalcModule.java
+  h_7743ecf5462a7a 1-9
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/CalcOpts.java
+  h_7743ecf5462a7a 1-121
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/CalcOptsOverrides.java
+  h_7743ecf5462a7a 1-91
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/EquipmentModule.java
+  h_7743ecf5462a7a 1-349
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/InternalOpts.java
+  h_7743ecf5462a7a 1-98
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/MonstersModule.java
+  h_7743ecf5462a7a 1-41
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/NPCVsPlayerCalc.java
+  h_7743ecf5462a7a 1-213
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/PartialInternalOpts.java
+  h_7743ecf5462a7a 1-136
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/PlayerVsNPCCalc.java
+  h_7743ecf5462a7a 1-1921
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/PlayerVsNPCCalcModule.java
+  h_7743ecf5462a7a 1-14
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/state/UserIssue.java
+  h_7743ecf5462a7a 1-70
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/types/PartialPlayerSkills.java
+  h_7743ecf5462a7a 1-196
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/types/PlayerCombatStyleModule.java
+  h_7743ecf5462a7a 1-42
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/types/SpellMaxModule.java
+  h_7743ecf5462a7a 1-89
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/types/SpellModule.java
+  h_7743ecf5462a7a 1-27
+runelite/dps-calc/src/generated/resources/com/roadtobis/dpscalc/cdn/json/equipment.json
+  h_7743ecf5462a7a 1-158101
+runelite/dps-calc/src/generated/resources/com/roadtobis/dpscalc/cdn/json/monsters.json
+  h_7743ecf5462a7a 1-137710
+runelite/dps-calc/src/generated/resources/com/roadtobis/dpscalc/cdn/json/spells.json
+  h_7743ecf5462a7a 1-429
+runelite/dps-calc/src/main/java/com/roadtobis/dpscalc/runtime/JsData.java
+  h_7743ecf5462a7a 10
+runelite/dps-calc/src/main/java/com/roadtobis/dpscalc/runtime/JsJson.java
+  h_7743ecf5462a7a 1-420
+runelite/dps-calc/src/test/java/com/roadtobis/dpscalc/DataSmokeTest.java
+  h_7743ecf5462a7a 1-104
+tools/ts-to-java/__tests__/converter.test.ts
+  h_7743ecf5462a7a 5,39,49-50,88-89,99-103
+tools/ts-to-java/__tests__/fixtures/data/foes.json
+  h_7743ecf5462a7a 1-19
+tools/ts-to-java/__tests__/fixtures/data/settings.json
+  h_7743ecf5462a7a 1-7
+tools/ts-to-java/__tests__/fixtures/json-data.ts
+  h_7743ecf5462a7a 1-62
+tools/ts-to-java/config.ts
+  h_7743ecf5462a7a 2,4-7,22-29
+tools/ts-to-java/convert.ts
+  h_7743ecf5462a7a 2-3,7,13,21-22,48,57-58,64,74,76,78-79,82,84-89,95,98,104
+tools/ts-to-java/converter.ts
+  h_7743ecf5462a7a 67,114-116,149-152,154,156,158,180-182,234-250,261,271-272,277-278,292-293,295-301,309,371-372,375,385,390,392,406-420,522-547,560,649,668,715-716,724,757-776,834,1406,1445-1446,1660-1662,1755-1756,1800-1828,2405-2408,2511,2567-2582,2590,2676-2678
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f1ae027a008b529f2be75f15f0f286a6bdfaa606",
+  "prompts": {},
+  "humans": {
+    "h_7743ecf5462a7a": {
+      "author": "bert.degeyter <787914+TheHolyWaffle@users.noreply.github.com>"
+    }
+  }
+}
