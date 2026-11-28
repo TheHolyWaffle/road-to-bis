@@ -1,0 +1,100 @@
+.github/workflows/deploy.yml
+  h_7743ecf5462a7a 31-35,43,57-60,68
+.github/workflows/pr-checks.yml
+  h_7743ecf5462a7a 36-60
+.gitignore
+  h_7743ecf5462a7a 5-6
+README.md
+  h_7743ecf5462a7a 157-185
+package.json
+  h_7743ecf5462a7a 18-20
+runelite/dps-calc/build.gradle.kts
+  h_7743ecf5462a7a 1-32
+runelite/dps-calc/src/generated/engine-commit
+  h_7743ecf5462a7a 1
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/AttackDistribution.java
+  h_7743ecf5462a7a 1-111
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/HitDistModule.java
+  h_7743ecf5462a7a 1-107
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/HitDistribution.java
+  h_7743ecf5462a7a 1-181
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/Hitsplat.java
+  h_7743ecf5462a7a 1-32
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/MathModule.java
+  h_7743ecf5462a7a 1-44
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/TransformOpts.java
+  h_7743ecf5462a7a 1-17
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/WeightedHit.java
+  h_7743ecf5462a7a 1-79
+runelite/dps-calc/src/main/java/com/roadtobis/dpscalc/runtime/D3.java
+  h_7743ecf5462a7a 1-86
+runelite/dps-calc/src/main/java/com/roadtobis/dpscalc/runtime/Fn0.java
+  h_7743ecf5462a7a 1-6
+runelite/dps-calc/src/main/java/com/roadtobis/dpscalc/runtime/Fn1.java
+  h_7743ecf5462a7a 1-6
+runelite/dps-calc/src/main/java/com/roadtobis/dpscalc/runtime/Fn2.java
+  h_7743ecf5462a7a 1-6
+runelite/dps-calc/src/main/java/com/roadtobis/dpscalc/runtime/Fn3.java
+  h_7743ecf5462a7a 1-6
+runelite/dps-calc/src/main/java/com/roadtobis/dpscalc/runtime/Fn4.java
+  h_7743ecf5462a7a 1-6
+runelite/dps-calc/src/main/java/com/roadtobis/dpscalc/runtime/Js.java
+  h_7743ecf5462a7a 1-223
+runelite/dps-calc/src/main/java/com/roadtobis/dpscalc/runtime/JsArray.java
+  h_7743ecf5462a7a 1-200
+runelite/dps-calc/src/main/java/com/roadtobis/dpscalc/runtime/JsMap.java
+  h_7743ecf5462a7a 1-34
+runelite/dps-calc/src/main/java/com/roadtobis/dpscalc/runtime/Ref.java
+  h_7743ecf5462a7a 1-10
+runelite/dps-calc/src/main/java/com/roadtobis/dpscalc/runtime/Tuple2.java
+  h_7743ecf5462a7a 1-11
+runelite/dps-calc/src/main/java/com/roadtobis/dpscalc/runtime/Tuple3.java
+  h_7743ecf5462a7a 1-13
+runelite/dps-calc/src/main/java/com/roadtobis/dpscalc/runtime/Tuple4.java
+  h_7743ecf5462a7a 1-15
+runelite/dps-calc/src/main/java/com/roadtobis/dpscalc/runtime/VFn0.java
+  h_7743ecf5462a7a 1-6
+runelite/dps-calc/src/main/java/com/roadtobis/dpscalc/runtime/VFn1.java
+  h_7743ecf5462a7a 1-6
+runelite/dps-calc/src/main/java/com/roadtobis/dpscalc/runtime/VFn2.java
+  h_7743ecf5462a7a 1-6
+runelite/dps-calc/src/main/java/com/roadtobis/dpscalc/runtime/VFn3.java
+  h_7743ecf5462a7a 1-6
+runelite/dps-calc/src/test/java/com/roadtobis/dpscalc/Golden.java
+  h_7743ecf5462a7a 1-62
+runelite/dps-calc/src/test/java/com/roadtobis/dpscalc/HitDistGoldenTest.java
+  h_7743ecf5462a7a 1-142
+runelite/dps-calc/src/test/java/com/roadtobis/dpscalc/MathGoldenTest.java
+  h_7743ecf5462a7a 1-39
+runelite/gradle/wrapper/gradle-wrapper.properties
+  h_7743ecf5462a7a 1-9
+runelite/gradlew
+  h_7743ecf5462a7a 1-248
+runelite/gradlew.bat
+  h_7743ecf5462a7a 1-112
+runelite/settings.gradle.kts
+  h_7743ecf5462a7a 1-3
+src/engine/__tests__/dps-golden.test.ts
+  h_7743ecf5462a7a 1-281
+src/engine/dps-calc.ts
+  h_7743ecf5462a7a 25-26
+tools/ts-to-java/config.ts
+  h_7743ecf5462a7a 1-21
+tools/ts-to-java/convert.ts
+  h_7743ecf5462a7a 1-95
+tools/ts-to-java/converter.ts
+  h_7743ecf5462a7a 1-1727
+tools/ts-to-java/ts.ts
+  h_7743ecf5462a7a 1-8
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6689ee91dad5b2c6e63651097f8451b6710717a9",
+  "prompts": {},
+  "humans": {
+    "h_7743ecf5462a7a": {
+      "author": "bert.degeyter <787914+TheHolyWaffle@users.noreply.github.com>"
+    }
+  }
+}
