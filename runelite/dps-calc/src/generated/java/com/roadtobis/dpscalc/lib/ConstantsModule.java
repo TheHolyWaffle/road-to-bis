@@ -2,6 +2,7 @@
 package com.roadtobis.dpscalc.lib;
 
 import com.roadtobis.dpscalc.runtime.Fn0;
+import com.roadtobis.dpscalc.runtime.Js;
 import com.roadtobis.dpscalc.runtime.JsArray;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -217,11 +218,25 @@ public final class ConstantsModule {
 
     public static final List<Double> OCELLUS_P3_IDS = JsArray.<Double>of(16677.0);
 
-    public static final List<String> OCELLUS_P3_PHASES = JsArray.<String>of("Phase 3", "Phase 4 Standard", "Phase 4 Explosions - With Speed-Up", "Phase 4 Explosions - No Speed-Up");
+    public static final List<String> OCELLUS_P3_PHASES = JsArray.<String>of("Phase 3", "Phase 3 Untethered", "Phase 4 Standard", "Phase 4 Explosions - With Speed-Up", "Phase 4 Explosions - No Speed-Up");
 
     public static final List<Double> TFA_DEF_FLOOR_NPCS = JsArray.concat(JsArray.of(16659.0, 16660.0), ConstantsModule.BORK_IDS, JsArray.of(16652.0, 16667.0, 16684.0, 16673.0, 16674.0), ConstantsModule.OCELLUS_P3_IDS);
 
     public static final double DREADNOTH_JELLY_ID = 16666.0;
 
     public static final List<Double> TANGLEFOOT_IDS = JsArray.<Double>of(5848.0, 5853.0, 5854.0, 6291.0, 6353.0);
+
+    public static final double XARTH_CORPSE_ID = 16687.0;
+
+    public static final Map<Double, Double> FREEZE_THRESHOLD_NPCS = ((Fn0<Map<Double, Double>>) () -> {
+        Map<Double, Double> m = new LinkedHashMap<>();
+        m.put(10820.0, 140.0);
+        m.put(8366.0, 140.0);
+        m.put(10828.0, 140.0);
+        m.put(12814.0, 140.0);
+        m.put(12815.0, 140.0);
+        m.put(12816.0, 140.0);
+        m.put(Js.key(ConstantsModule.XARTH_CORPSE_ID), 75.0);
+        return m;
+    }).apply();
 }

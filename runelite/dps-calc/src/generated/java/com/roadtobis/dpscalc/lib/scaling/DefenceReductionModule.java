@@ -61,6 +61,9 @@ public final class DefenceReductionModule {
         if (JsArray.includes(ConstantsModule.YAMA_IDS, m.id)) {
             return 145.0;
         }
+        if (JsArray.includes(ConstantsModule.OCELLUS_P3_IDS, m.id)) {
+            return 150.0;
+        }
         if (JsArray.includes(ConstantsModule.TFA_DEF_FLOOR_NPCS, m.id)) {
             return Js.trunc(m.skills.def * 6.0 / 10.0);
         }

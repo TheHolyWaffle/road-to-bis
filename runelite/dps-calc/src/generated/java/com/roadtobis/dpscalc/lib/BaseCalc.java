@@ -20,6 +20,7 @@ import com.roadtobis.dpscalc.types.MonsterInputs;
 import com.roadtobis.dpscalc.types.Player;
 import com.roadtobis.dpscalc.types.PlayerCombatStyleModule;
 import com.roadtobis.dpscalc.types.PlayerEquipment;
+import com.roadtobis.dpscalc.types.SpellModule;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -502,6 +503,10 @@ public class BaseCalc {
 
     protected boolean getsObligatorPassive() {
         return this.wearing("Obligator") && "Charged".equals((this.player.equipment.weapon == null ? null : this.player.equipment.weapon.version)) && !"Smash".equals(this.player.style.name) && this.isUsingMeleeStyle();
+    }
+
+    protected boolean isUsingFreeze() {
+        return "magic".equals(this.player.style.type) && (SpellModule.isFreezeSpell(this.player.spell) || (this.monster.id == ConstantsModule.XARTH_CORPSE_ID && "water".equals(this.getSpellement())));
     }
 
     protected void addIssue(String type, String message) {

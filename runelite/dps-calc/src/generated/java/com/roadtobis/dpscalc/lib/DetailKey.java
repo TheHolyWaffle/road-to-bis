@@ -42,6 +42,7 @@ public final class DetailKey {
     public static final String PLAYER_ACCURACY_INQ = "Player accuracy inquisitor's";
     public static final String PLAYER_ACCURACY_BRIMSTONE = "Player accuracy brimstone ring";
     public static final String PLAYER_ACCURACY_SPEC = "Player accuracy spec";
+    public static final String PLAYER_ACCURACY_FREEZE_THRESHOLD = "Player accuracy freeze threshold";
     public static final String PLAYER_ACCURACY_ROLL_FINAL = "Player accuracy roll";
     public static final String DAMAGE_LEVEL = "Damage level";
     public static final String DAMAGE_LEVEL_PRAYER = "Damage level prayer";

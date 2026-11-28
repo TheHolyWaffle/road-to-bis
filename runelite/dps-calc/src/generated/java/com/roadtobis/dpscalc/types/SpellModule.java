@@ -21,6 +21,10 @@ public final class SpellModule {
         return spell != null && JsArray.includes(JsArray.<String>of("Bind", "Snare", "Entangle"), spell.name);
     }
 
+    public static boolean isFreezeSpell(Spell spell) {
+        return spell != null && (SpellModule.isBindSpell(spell) || JsArray.includes(JsArray.<String>of("Ice Rush", "Ice Burst", "Ice Blitz", "Ice Barrage", "Ghostly Grasp", "Skeletal Grasp", "Undead Grasp"), spell.name));
+    }
+
     public static boolean canUseSunfireRunes(Spell spell) {
         return "fire".equals((spell == null ? null : spell.element));
     }

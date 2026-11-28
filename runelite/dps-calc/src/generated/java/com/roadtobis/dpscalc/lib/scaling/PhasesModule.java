@@ -32,6 +32,12 @@ public final class PhasesModule {
             double flatArmour = magicResist + 8.0;
             return m.copy().setDefensive(m.defensive.copy().setFlat_armour(flatArmour).setMagic_resistance(magicResist));
         }
+        if (JsArray.includes(ConstantsModule.OCELLUS_P3_IDS, m.id)) {
+            if ("Phase 3".equals(m.inputs.phase)) {
+                return m;
+            }
+            return m.copy().setSkills(m.skills.copy().setDef(m.inputs.phase.startsWith("Phase 4") ? 166.0 : m.skills.def)).setDefensive(m.defensive.copy().setLight(100.0).setStandard(100.0).setHeavy(100.0).setMagic(100.0));
+        }
         return m;
     }
 }

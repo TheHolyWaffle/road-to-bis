@@ -997,6 +997,13 @@ public class PlayerVsNPCCalc extends BaseCalc {
         if (this.wearing("Confliction gauntlets") && "magic".equals(this.player.style.type) && !(Js.truthy((this.player.equipment.weapon == null ? null : this.player.equipment.weapon.isTwoHanded)))) {
             hitChance = this.track(DetailKey.PLAYER_ACCURACY_CONFLICTION_GAUNTLETS, BaseCalc.getConflictionGauntletsAccuracyRoll(atk, def));
         }
+        Double threshold = ConstantsModule.FREEZE_THRESHOLD_NPCS.get(Js.key(this.monster.id));
+        if (threshold != null && this.isUsingFreeze()) {
+            double level = this.player.skills.magic + 9.0;
+            double minRoll = level * 64.0;
+            double maxRoll = level * (Js.num(threshold) + 64.0);
+            hitChance = this.track(DetailKey.PLAYER_ACCURACY_FREEZE_THRESHOLD, Js.max(0.0, Js.min(1.0, (atk - minRoll + 1.0) / (maxRoll - minRoll))));
+        }
         return this.track(DetailKey.PLAYER_ACCURACY_FINAL, hitChance);
     }
 
