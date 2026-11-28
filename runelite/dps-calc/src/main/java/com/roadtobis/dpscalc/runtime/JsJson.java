@@ -54,6 +54,12 @@ public final class JsJson {
         return (T) v;
     }
 
+    /** JSON text read into {@code as}'s classes, as an imported file is. */
+    @SuppressWarnings("unchecked")
+    public static <T> T parse(String text, As<T> as) {
+        return (T) parse(text, as.type, "JSON text");
+    }
+
     private static Object read(String resource, Type type) {
         try (InputStream in = JsJson.class.getClassLoader().getResourceAsStream(resource)) {
             if (in == null) {

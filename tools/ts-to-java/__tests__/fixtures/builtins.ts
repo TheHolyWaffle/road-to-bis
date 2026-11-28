@@ -130,3 +130,24 @@ export function caseMisc(): string {
   return `${h.map((x) => `${x.label}:${x.value}`).join(',')} ${checked(4)} ${warnings(process.env.TS_TO_JAVA_UNSET_FLAG)} `
     + `${warnings(undefined, { str: 3 })}`;
 }
+
+export function caseNumberKeyedEntries(): string {
+  const byId: Record<number, string> = {};
+  for (const id of [30, 4, 1000, 7]) byId[id] = `i${id}`;
+  const entries = Object.entries(byId).map(([k, v]) => `${k}=${v}`);
+  return `${entries.join(',')} ${Object.values(byId).join(',')} ${byId[1000]}`;
+}
+
+export function caseIntegerStrings(): string {
+  return [2 ** 53 - 1, 2 ** 53, 2 ** 60, -(2 ** 52), 1e20, 1e21, -5, 0.5].map((x) => `${x}`).join(' ');
+}
+
+/** Far bigger than the fixtures' JVM heap: only the pages written to take memory, as with an engine's zeroed pages. */
+export function caseSparseFloat64Array(): string {
+  const a = new Float64Array(400_000_000);
+  const view = a.subarray(399_999_000);
+  view[999] = 2.5;
+  a[5] += 1;
+  view[0] = -0;
+  return `${a[399_999_999]} ${a[5]} ${a[6]} ${1 / view[0]} ${view.length}`;
+}

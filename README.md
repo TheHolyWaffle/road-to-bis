@@ -203,9 +203,17 @@ TypeScript's.
 
 The golden cases are random hit distributions, the engine's math helpers, and 800 player-versus-monster loadouts (half
 random gear, half the wiki's recommended gear for the monster's strategy page). The Java must match the TypeScript to
-within 1e-12; in practice it is bit-exact, apart from V8's `**`, which isn't always correctly rounded. The
-player-versus-monster cases wait on a Java test that builds the same players from item ids; until then `DataSmokeTest`
-builds one loadout from the data and checks the Java calc gives the TypeScript's dps for it.
+within 1e-12; in practice it is bit-exact, apart from V8's `**`, which isn't always correctly rounded. For each loadout
+the Java test builds the gear from item ids through the converted `availableEquipment`, the monster from
+`getMonsters()` (by index, as a few monsters share an id, name and version) and the style and spell from the converted
+data, checks the converted `calculateEquipmentBonusesFromGear` gives the TypeScript's bonuses, and compares max hit,
+rolls, hit chance, dps, hits and time to kill and the time-to-kill distribution. Only the skills, boosts, prayers, buffs
+and the monster's inputs are read from the TypeScript side's JSON. The cases are for the calc as it ships, so the
+generator keeps out the web app's `items.ts`, which empties the calc's equipment alias table once it has read it.
+
+A `Float64Array` allocates its storage a page at a time when first written, as an engine's zeroed memory is only
+committed when touched: the time-to-kill distribution allocates a ticks × HP grid, 2.8 GB for a 50,000 HP monster, of
+which it writes a small part.
 
 Known differences from JavaScript: `null` and `undefined` are both `null` (so `typeof null` is `"undefined"`, and a
 spread skips an optional field that is `null` or explicitly `undefined` rather than copying it), an object literal with

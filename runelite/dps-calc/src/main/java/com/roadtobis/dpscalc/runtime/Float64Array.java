@@ -1,8 +1,16 @@
 package com.roadtobis.dpscalc.runtime;
 
-/** A JavaScript Float64Array. A subarray is a view that shares its parent's storage. */
+/**
+ * A JavaScript Float64Array. A subarray is a view that shares its parent's storage. Storage is allocated a page at a
+ * time on first write, as an engine's zeroed memory is only committed when touched, so a large mostly-unwritten array
+ * (the TTK distribution's ticks × HP grid) costs what is written rather than its full length.
+ */
 public final class Float64Array {
-    private final double[] buf;
+    private static final int PAGE_BITS = 12;
+    private static final int PAGE_SIZE = 1 << PAGE_BITS;
+    private static final int PAGE_MASK = PAGE_SIZE - 1;
+
+    private final double[][] pages;
     private final int offset;
     private final int length;
 
@@ -11,13 +19,13 @@ public final class Float64Array {
         if (n < 0 || n > Integer.MAX_VALUE - 8) {
             throw Js.error("Invalid typed array length: " + Js.str(length));
         }
-        this.buf = new double[(int) n];
+        this.pages = new double[(int) ((n + PAGE_SIZE - 1) / PAGE_SIZE)][];
         this.offset = 0;
         this.length = (int) n;
     }
 
-    private Float64Array(double[] buf, int offset, int length) {
-        this.buf = buf;
+    private Float64Array(double[][] pages, int offset, int length) {
+        this.pages = pages;
         this.offset = offset;
         this.length = length;
     }
@@ -29,14 +37,28 @@ public final class Float64Array {
     /** {@code a[i]}; out of range, where JavaScript reads undefined, this reads NaN. */
     public double get(double i) {
         int idx = (int) i;
-        return idx == i && idx >= 0 && idx < length ? buf[offset + idx] : Double.NaN;
+        if (idx != i || idx < 0 || idx >= length) {
+            return Double.NaN;
+        }
+        int at = offset + idx;
+        double[] page = pages[at >>> PAGE_BITS];
+        return page == null ? 0 : page[at & PAGE_MASK];
     }
 
     /** {@code a[i] = v}, which does nothing out of range. */
     public double set(double i, double v) {
         int idx = (int) i;
         if (idx == i && idx >= 0 && idx < length) {
-            buf[offset + idx] = v;
+            int at = offset + idx;
+            double[] page = pages[at >>> PAGE_BITS];
+            if (page == null) {
+                if (v == 0 && Double.doubleToRawLongBits(v) == 0) {
+                    return v;
+                }
+                page = new double[PAGE_SIZE];
+                pages[at >>> PAGE_BITS] = page;
+            }
+            page[at & PAGE_MASK] = v;
         }
         return v;
     }
@@ -48,7 +70,7 @@ public final class Float64Array {
     public Float64Array subarray(double begin, double end) {
         int b = relative(begin);
         int e = Math.max(relative(end), b);
-        return new Float64Array(buf, offset + b, e - b);
+        return new Float64Array(pages, offset + b, e - b);
     }
 
     private int relative(double x) {
