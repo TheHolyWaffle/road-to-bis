@@ -1,0 +1,16 @@
+README.md
+  h_7743ecf5462a7a 214-241,249-252,254-261
+runelite/dps-calc/build.gradle.kts
+  h_7743ecf5462a7a 32-34
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "46dc1d98af2672c973b00ff80a76f8fd7a8935c5",
+  "prompts": {},
+  "humans": {
+    "h_7743ecf5462a7a": {
+      "author": "bert.degeyter <787914+TheHolyWaffle@users.noreply.github.com>"
+    }
+  }
+}
