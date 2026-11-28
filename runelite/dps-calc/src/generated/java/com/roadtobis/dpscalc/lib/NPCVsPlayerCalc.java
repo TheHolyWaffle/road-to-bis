@@ -162,7 +162,7 @@ public class NPCVsPlayerCalc extends BaseCalc {
             maxHit = Js.trunc(((9.0 + skills.magic) * (bonuses.magic_str + 64.0) + 320.0) / 640.0);
         }
         if (ConstantsModule.NPC_HARDCODED_MAX_HIT.containsKey(Js.key(this.monster.id))) {
-            maxHit = ConstantsModule.NPC_HARDCODED_MAX_HIT.get(Js.key(this.monster.id));
+            maxHit = Js.num(ConstantsModule.NPC_HARDCODED_MAX_HIT.get(Js.key(this.monster.id)));
         } else if ("magic".equals(style) && this.monster.maxHit != null && maxHit != this.monster.maxHit && !isCustomMonster) {
             maxHit = this.monster.maxHit;
         } else if (isCustomMonster && Js.truthy(this.monster.maxHit)) {

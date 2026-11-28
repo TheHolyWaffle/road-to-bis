@@ -92,6 +92,11 @@ public final class Js {
         return x == null ? Double.NaN : x;
     }
 
+    /** A boolean that may be undefined, where it is used as a boolean. */
+    public static boolean bool(Boolean x) {
+        return x != null && x;
+    }
+
     /** A number used as an object key, where -0 and 0 are the same key ("0"). */
     public static Double key(double x) {
         return x == 0 ? 0.0 : x;
