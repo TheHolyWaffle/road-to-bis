@@ -53,6 +53,9 @@ const javaNumber = (n: number) => {
   return /[.eE]/.test(s) ? s : `${s}.0`;
 };
 
+/** An element or map entry that is written through a method call. */
+type ElementTarget = T.ElementAccessExpression | T.PropertyAccessExpression;
+
 interface Scope {
   names: Set<string>;
 }
@@ -324,11 +327,70 @@ export class Converter {
     return this.isLibType(t, 'Map', 'ReadonlyMap');
   }
 
-  private isRecord(t: T.Type) {
+  private isFloat64Array(t: T.Type) {
+    return this.isLibType(t, 'Float64Array');
+  }
+
+  /** Key and value types of an object type that becomes a Java map: a Record, an index signature or a mapped type. */
+  private mapTypes(t: T.Type): { key: T.Type, value: T.Type } | null {
     const n = this.nonNullable(t);
-    if (n.aliasSymbol?.getName() === 'Record') return true;
-    return !n.getSymbol()?.declarations?.length && this.checker.getIndexInfosOfType(n).length > 0
-      && n.getProperties().length === 0;
+    if (n.aliasSymbol?.getName() === 'Record' && n.aliasTypeArguments?.length === 2) {
+      return { key: n.aliasTypeArguments[0], value: n.aliasTypeArguments[1] };
+    }
+    const decl = n.getSymbol()?.declarations?.[0];
+    const infos = this.checker.getIndexInfosOfType(n);
+    if (infos.length === 1 && n.getProperties().length === 0
+      && (!decl || (ts.isTypeLiteralNode(decl) && decl.members.length === 1))) {
+      return { key: infos[0].keyType, value: infos[0].type };
+    }
+    if (decl && ts.isMappedTypeNode(decl) && this.isEngineFile(decl.getSourceFile()) && !decl.nameType && decl.typeParameter.constraint && decl.type) {
+      return { key: this.typeOf(decl.typeParameter.constraint), value: this.typeOf(decl.type) };
+    }
+    return null;
+  }
+
+  private isRecord(t: T.Type) {
+    return this.mapTypes(t) !== null;
+  }
+
+  private mapKeyType(k: T.Type, at: T.Node) {
+    if (this.isStr(k)) return 'String';
+    if (this.isNum(k)) return 'Double';
+    return this.fail(at, `Map key type ${this.checker.typeToString(k)}`);
+  }
+
+  /** The Java map key for a TypeScript property key, which JavaScript turns into a string. */
+  private mapKey(k: T.Type, e: T.Expression): string {
+    const et = this.typeOf(e);
+    if (this.isNum(k)) {
+      if (!this.isNum(et)) this.fail(e, 'Non-number key of a number-keyed object');
+      return ts.isNumericLiteral(e) ? javaNumber(Number(e.text)) : `${this.rt('Js')}.key(${this.expr(e)})`;
+    }
+    return this.isNum(et) ? `${this.rt('Js')}.str(${this.expr(e)})` : this.expr(e);
+  }
+
+  /** Whether the type becomes a generated data class, whose fields can be read and written by name. */
+  private isDataClass(t: T.Type): boolean {
+    const n = this.nonNullable(t);
+    const alias = n.aliasSymbol?.getName();
+    if ((alias === 'Partial' || alias === 'Required' || alias === 'Readonly') && n.aliasTypeArguments?.length === 1) {
+      return this.isDataClass(n.aliasTypeArguments[0]);
+    }
+    if (this.isRecord(n)) return false;
+    const decl = n.getSymbol()?.declarations?.[0];
+    return !!decl && this.isEngineFile(decl.getSourceFile()) && (ts.isInterfaceDeclaration(decl) || ts.isTypeLiteralNode(decl));
+  }
+
+  /** `code`, an Object, cast to the Java type for `t` where that has one. */
+  private castTo(t: T.Type, at: T.Node, code: string) {
+    let jt: string;
+    try {
+      jt = this.jtype(t, at, true);
+    } catch (err) {
+      if (err instanceof Unsupported) return code;
+      throw err;
+    }
+    return jt === 'Object' ? code : `((${jt}) ${code})`;
   }
 
   private typeArgs(t: T.Type): readonly T.Type[] {
@@ -379,8 +441,10 @@ export class Converter {
       if (!enumLike) this.fail(at, `Union type ${this.checker.typeToString(t)}`);
     }
     const n = ps[0];
-    if (n.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) return 'Object';
+    if (n.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown | ts.TypeFlags.NonPrimitive)) return 'Object';
     if (n.flags & ts.TypeFlags.TypeParameter) return n.getSymbol()!.getName();
+    if (n.flags & ts.TypeFlags.Index) return 'String';
+    if (this.isFloat64Array(n)) return this.rt('Float64Array');
     if (this.checker.isTupleType(n)) {
       const els = this.typeArgs(n);
       if (els.length < 2 || els.length > 4) this.fail(at, 'Tuple size');
@@ -391,12 +455,9 @@ export class Converter {
       const [k, v] = this.typeArgs(n);
       return `${this.rt('JsMap')}<${this.jtype(k, at, true)}, ${this.jtype(v, at, true)}>`;
     }
+    const map = this.mapTypes(n);
+    if (map) return `${this.use('java.util.Map')}<${this.mapKeyType(map.key, at)}, ${this.jtype(map.value, at, true)}>`;
     const alias = n.aliasSymbol?.getName();
-    if (alias === 'Record') {
-      const [k, v] = n.aliasTypeArguments!;
-      if (!this.isStr(k)) this.fail(at, 'Record with non-string keys');
-      return `${this.use('java.util.Map')}<String, ${this.jtype(v, at, true)}>`;
-    }
     if ((alias === 'Partial' || alias === 'Required' || alias === 'Readonly') && n.aliasTypeArguments?.length === 1) {
       return this.jtype(n.aliasTypeArguments[0], at, boxed);
     }
@@ -410,10 +471,6 @@ export class Converter {
       const name = this.classRef(aliasDecl && ts.isTypeAliasDeclaration(aliasDecl) ? aliasDecl : decl);
       const args = (n as T.TypeReference).target && (n as T.TypeReference).target !== n ? this.typeArgs(n) : [];
       return args.length ? `${name}<${args.map((a) => this.jtype(a, at, true)).join(', ')}>` : name;
-    }
-    if (this.isRecord(n)) {
-      const info = this.checker.getIndexInfosOfType(n)[0];
-      return `${this.use('java.util.Map')}<String, ${this.jtype(info.type, at, true)}>`;
     }
     return this.fail(at, `Type ${this.checker.typeToString(t)}`);
   }
@@ -469,18 +526,35 @@ export class Converter {
       if (types.length > 1) this.fail(decl, 'Interface extending several interfaces');
       ext = ` extends ${this.jtype(this.typeOf(types[0]), types[0])}`;
     }
-    const fields: { name: string, type: string }[] = [];
+    const fields: { key: string, name: string, type: string }[] = [];
     for (const m of decl.members) {
       if (ts.isIndexSignatureDeclaration(m)) this.fail(m, 'Index signature in an object type');
       if (!ts.isPropertySignature(m) && !ts.isMethodSignature(m)) this.fail(m, 'Object type member');
       const sym = this.checker.getSymbolAtLocation(m.name)!;
       const t = ts.isMethodSignature(m) ? this.typeOf(m) : this.checker.getTypeOfSymbolAtLocation(sym, m);
-      fields.push({ name: javaIdent(sym.getName()), type: this.jtype(t, m, !!m.questionToken) });
+      fields.push({ key: sym.getName(), name: javaIdent(sym.getName()), type: this.jtype(t, m, !!m.questionToken) });
     }
     const out: string[] = fields.map((fl) => `public ${fl.type} ${fl.name};`);
     const copyBody = [`${name} c = new ${name}();`, ...this.allFields(decl).map((fl) => `c.${fl} = this.${fl};`), 'return c;'];
     out.push('', `public ${name} copy() {\n${indent(copyBody.join('\n'))}\n}`);
-    for (const fl of fields) {
+    // o[k] and o[k] = v for a computed key k.
+    const boxedOf = (jt: string) => ({ double: 'Double', boolean: 'Boolean' }[jt] ?? jt);
+    const getCases = fields.map((fl) => `case ${javaString(fl.key)}:\n    return this.${fl.name};`);
+    getCases.push(`default:\n    return ${ext ? 'super.get(k)' : 'null'};`);
+    out.push('', `public Object get(String k) {\n${indent(`switch (k) {\n${indent(getCases.join('\n'))}\n}`)}\n}`);
+    const setCases = fields.map((fl) => `case ${javaString(fl.key)}:\n    this.${fl.name} = (${boxedOf(fl.type)}) v;\n    return this;`);
+    setCases.push(`default:\n    ${ext ? 'super.set(k, v);\n    return this;' : `throw ${this.rt('Js')}.error("No property " + k);`}`);
+    const unchecked = fields.some((fl) => fl.type.includes('<') || /^[A-Z]$/.test(fl.type)) ? '@SuppressWarnings("unchecked")\n' : '';
+    out.push('', `${unchecked}public ${name} set(String k, Object v) {\n${indent(`switch (k) {\n${indent(setCases.join('\n'))}\n}`)}\n}`);
+    // Inherited fields get setters too, so that a chain of them returns this class.
+    const own = new Set(fields.map((fl) => fl.key));
+    const inherited = this.typeOf(ts.isInterfaceDeclaration(decl) ? decl.name : decl).getProperties()
+      .filter((p) => !own.has(p.getName()))
+      .map((p) => ({
+        name: javaIdent(p.getName()),
+        type: this.jtype(this.checker.getTypeOfSymbolAtLocation(p, decl), decl, (p.flags & ts.SymbolFlags.Optional) !== 0),
+      }));
+    for (const fl of [...fields, ...inherited]) {
       out.push('', `public ${name} set${capitalize(fl.name)}(${fl.type} v) {\n${indent(`this.${fl.name} = v;\nreturn this;`)}\n}`);
     }
     return `public class ${name}${ext} {\n${indent(out.join('\n'))}\n}\n`;
@@ -621,12 +695,20 @@ export class Converter {
     const ret = o.isCtor ? null : sig.getReturnType();
     return this.inFn({ isStatic: o.isStatic, className: o.className, returnType: ret }, () => {
       this.markRefs(node);
+      const unpack: string[] = [];
       const params = node.parameters.map((p) => {
-        if (!ts.isIdentifier(p.name)) this.fail(p, 'Destructured parameter');
+        const optional = !!p.questionToken || !!p.initializer;
+        if (!ts.isIdentifier(p.name)) {
+          const t = this.typeOf(p);
+          const name = this.temp('p');
+          if (node.body) unpack.push(...this.destructure(p.name, name, t));
+          return {
+            p, name, type: this.jtype(t, p, !!p.questionToken), optional, sym: null,
+          };
+        }
         const sym = this.checker.getSymbolAtLocation(p.name)!;
         const t = this.typeOf(p.name);
         const name = this.declareLocal(sym, p.name.text);
-        const optional = !!p.questionToken || !!p.initializer;
         return {
           p, name, type: this.jtype(t, p, !!p.questionToken), optional, sym,
         };
@@ -642,17 +724,17 @@ export class Converter {
       let body: string;
       if (!node.body) body = '';
       else {
-        const refInit = params.filter((p) => this.fn!.refs.has(p.sym));
-        const pre = [...(o.prologue ?? []), ...refInit.map((p) => `${this.rt('Ref')}<${this.jtype(this.typeOf(p.p.name), p.p, true)}> ${p.name}$ref = new Ref<>(${p.name});`)];
+        const refInit = params.filter((p) => p.sym && this.fn!.refs.has(p.sym));
+        const pre = [...(o.prologue ?? []), ...unpack, ...refInit.map((p) => `${this.rt('Ref')}<${this.jtype(this.typeOf(p.p.name), p.p, true)}> ${p.name}$ref = new Ref<>(${p.name});`)];
         // A captured, reassigned parameter is read through its Ref from here on.
-        for (const p of refInit) this.names.set(p.sym, `${p.name}$ref`);
+        for (const p of refInit) this.names.set(p.sym!, `${p.name}$ref`);
         if (ts.isBlock(node.body)) {
           const stmts = this.block(node.body.statements);
           body = [...pre, ...stmts].join('\n');
         } else {
           body = [...pre, ret && (ret.flags & ts.TypeFlags.Void) ? `${this.expr(node.body as T.Expression)};` : `return ${this.expr(node.body as T.Expression, ret ?? undefined)};`].join('\n');
         }
-        for (const p of refInit) this.names.set(p.sym, p.name);
+        for (const p of refInit) this.names.set(p.sym!, p.name);
       }
       const out: string[] = [];
       out.push(node.body ? `${head(params)} {\n${indent(body)}\n}` : `${head(params)};`);
@@ -662,7 +744,7 @@ export class Converter {
           if (!params.slice(n).every((p) => p.optional)) continue;
           const args = params.map((p, i) => {
             if (i < n) return p.name;
-            return p.p.initializer ? this.expr(p.p.initializer, this.typeOf(p.p.name)) : 'null';
+            return p.p.initializer ? this.expr(p.p.initializer, this.typeOf(p.p)) : 'null';
           });
           const call = o.isCtor ? `this(${args.join(', ')});` : `${retType === 'void' ? '' : 'return '}${o.name}(${args.join(', ')});`;
           out.push(`${head(params.slice(0, n))} {\n${indent(call)}\n}`);
@@ -886,8 +968,38 @@ export class Converter {
         const et = this.typeArgs(this.nonNullable(itType))[0];
         return this.simpleForOf(d, et, this.expr(it), s);
       }
+      const typedEntries = ts.isCallExpression(it) && ts.isPropertyAccessExpression(it.expression) && !it.arguments.length
+        && this.isFloat64Array(this.typeOf(it.expression.expression)) && ['entries', 'keys', 'values'].includes(it.expression.name.text);
+      if (typedEntries || this.isFloat64Array(itType)) return this.typedArrayForOf(s, d, typedEntries ? (it as T.CallExpression) : null);
       return this.fail(s, 'For-of over a non-array');
     });
+  }
+
+  /** A for-of over a Float64Array or its entries(), keys() or values(), which reads the elements live, by index. */
+  private typedArrayForOf(s: T.ForOfStatement, d: T.VariableDeclaration, call: T.CallExpression | null): string {
+    const arrNode = call ? ((call.expression as T.PropertyAccessExpression).expression) : s.expression;
+    const kind = call ? (call.expression as T.PropertyAccessExpression).name.text : 'values';
+    const out: string[] = [];
+    let arr = this.expr(arrNode);
+    if (!this.isPure(arrNode)) {
+      const tmp = this.temp('a');
+      out.push(`${this.rt('Float64Array')} ${tmp} = ${arr};`);
+      arr = tmp;
+    }
+    const i = this.temp('i');
+    let binds: string[];
+    if (kind === 'entries') {
+      if (!ts.isArrayBindingPattern(d.name)) this.fail(d, 'Typed array entry without a binding pattern');
+      const els = (d.name as T.ArrayBindingPattern).elements;
+      binds = this.bindPattern(d.name, [`(double) ${i}`, `${arr}.get(${i})`], els.map((el) => this.typeOf(el)));
+    } else {
+      const value = kind === 'keys' ? `(double) ${i}` : `${arr}.get(${i})`;
+      if (!ts.isIdentifier(d.name)) this.fail(d, 'Destructured typed array element');
+      const name = this.declareLocal(this.checker.getSymbolAtLocation(d.name)!, (d.name as T.Identifier).text);
+      binds = [`double ${name} = ${value};`];
+    }
+    out.push(`for (int ${i} = 0; ${i} < ${arr}.length(); ${i}++) {\n${indent([...binds, ...this.loopBody(s.statement)].join('\n'))}\n}`);
+    return out.join('\n');
   }
 
   private simpleForOf(d: T.VariableDeclaration, et: T.Type, src: string, s: T.ForOfStatement) {
@@ -981,7 +1093,35 @@ export class Converter {
       const { base, path } = this.chainParts(e);
       if (this.isPure(base)) return [`if (${this.expr(base)} != null) {\n${indent(`${this.plainChain(e, path)};`)}\n}`];
     }
-    const code = this.expr(e);
+    if (ts.isParenthesizedExpression(e)) return this.exprStmt(e.expression);
+    if (ts.isBinaryExpression(e) && e.operatorToken.kind === ts.SyntaxKind.EqualsToken
+      && (ts.isArrayLiteralExpression(e.left) || ts.isObjectLiteralExpression(e.left))) {
+      const rt = this.typeOf(e.right);
+      const tmp = this.temp('d');
+      return [`${this.jtype(rt, e.right)} ${tmp} = ${this.expr(e.right, rt)};`, ...this.assignPattern(e.left, tmp, rt)];
+    }
+    this.stmtExprs.add(e);
+    // An element updated in place is read and written, so its object and key are evaluated once, first.
+    const updated = this.updatedElement(e);
+    const pre: string[] = [];
+    const hoisted: T.Node[] = [];
+    if (updated) {
+      for (const n of ts.isElementAccessExpression(updated) ? [updated.expression, updated.argumentExpression] : [updated.expression]) {
+        if (this.isPure(n)) continue;
+        const tmp = this.temp('t');
+        pre.push(`${this.jtype(this.typeOf(n), n)} ${tmp} = ${this.expr(n)};`);
+        this.subst.set(n, tmp);
+        hoisted.push(n);
+      }
+    }
+    let code: string;
+    try {
+      code = this.expr(e);
+    } finally {
+      this.stmtExprs.delete(e);
+      hoisted.forEach((n) => this.subst.delete(n));
+    }
+    if (pre.length) return [...pre, `${code};`];
     const ok = ts.isCallExpression(e) || ts.isNewExpression(e) || ts.isBinaryExpression(e) && e.operatorToken.kind >= ts.SyntaxKind.FirstAssignment
       && e.operatorToken.kind <= ts.SyntaxKind.LastAssignment || ts.isPrefixUnaryExpression(e) || ts.isPostfixUnaryExpression(e);
     if (!ok) this.fail(e, 'Expression statement');
@@ -1073,6 +1213,7 @@ export class Converter {
 
   /** Whether evaluating the expression twice is safe and cheap. */
   private isPure(e: T.Expression): boolean {
+    if (this.subst.has(e)) return true;
     if (ts.isIdentifier(e) || e.kind === ts.SyntaxKind.ThisKeyword || ts.isLiteralExpression(e)) return true;
     if (ts.isPropertyAccessExpression(e)) return !this.isGetter(e) && this.isPure(e.expression);
     if (ts.isElementAccessExpression(e)) return this.isPure(e.expression) && this.isPure(e.argumentExpression);
@@ -1086,6 +1227,9 @@ export class Converter {
   }
 
   private chainInner = new Set<T.Node>();
+
+  /** Expressions emitted as statements, whose value is unused. */
+  private stmtExprs = new Set<T.Node>();
 
   private subst = new Map<T.Node, string>();
 
@@ -1159,6 +1303,11 @@ export class Converter {
     }
     if (ts.isPrefixUnaryExpression(e)) return this.prefix(e);
     if (ts.isPostfixUnaryExpression(e)) {
+      const updated = this.updatedElement(e);
+      if (updated) {
+        if (!this.stmtExprs.has(e)) this.fail(e, 'Postfix update of an element used as a value');
+        return this.updateElement(e, updated, e.operator, null);
+      }
       const op = e.operator === ts.SyntaxKind.PlusPlusToken ? '++' : '--';
       return `${this.lvalue(e.operand)}${op}`;
     }
@@ -1230,7 +1379,9 @@ export class Converter {
       if (consts[name]) return consts[name];
     }
     if (name === 'length' && (this.isArray(objT) || this.isStr(objT) || this.isTuple(objT))) return `${this.rt('Js')}.length(${this.expr(e.expression)})`;
+    if (name === 'length' && this.isFloat64Array(objT)) return `${this.paren(e.expression)}.length()`;
     if (name === 'size' && this.isMap(objT)) return `${this.rt('Js')}.size(${this.expr(e.expression)})`;
+    if (this.isRecord(objT)) return `${this.expr(e.expression)}.get(${javaString(name)})`;
     const sym = this.checker.getSymbolAtLocation(e.name);
     const decl = sym?.valueDeclaration ?? sym?.declarations?.[0];
     if (!sym || !decl) return this.fail(e, 'Unresolved property');
@@ -1251,10 +1402,26 @@ export class Converter {
       if (!ts.isNumericLiteral(idx)) this.fail(e, 'Tuple element with a computed index');
       return `${this.expr(e.expression)}.e${Number((idx as T.NumericLiteral).text)}`;
     }
+    if (this.isFloat64Array(objT)) return `${this.expr(e.expression)}.get(${this.expr(idx)})`;
     if (this.isArray(objT)) return `${this.rt('JsArray')}.get(${this.expr(e.expression)}, ${this.expr(idx)})`;
-    if (this.isRecord(objT) || this.isMap(objT)) return `${this.expr(e.expression)}.get(${this.expr(idx)})`;
+    const map = this.mapTypes(objT);
+    if (map) return `${this.expr(e.expression)}.get(${this.mapKey(map.key, idx)})`;
+    if (this.isMap(objT)) return `${this.expr(e.expression)}.get(${this.expr(idx)})`;
     if (ts.isStringLiteralLike(idx)) return `${this.expr(e.expression)}.${javaIdent(idx.text)}`;
+    if (this.isDataClass(objT) && this.isStr(this.typeOf(idx))) {
+      return this.castTo(this.typeOf(e), e, `${this.expr(e.expression)}.get(${this.expr(idx)})`);
+    }
     return this.fail(e, 'Element access');
+  }
+
+  /** Whether writing the element takes a method call rather than a Java assignment. */
+  private isSetterTarget(e: T.Expression): e is ElementTarget {
+    if (ts.isPropertyAccessExpression(e)) return this.isRecord(this.typeOf(e.expression));
+    if (!ts.isElementAccessExpression(e)) return false;
+    const ot = this.typeOf(e.expression);
+    if (this.isTuple(ot)) return false;
+    if (this.isFloat64Array(ot) || this.isArray(ot) || this.isRecord(ot)) return true;
+    return !ts.isStringLiteralLike(e.argumentExpression);
   }
 
   private lvalue(e: T.Expression): string {
@@ -1263,7 +1430,127 @@ export class Converter {
       return this.expr(e);
     }
     if (ts.isParenthesizedExpression(e)) return this.lvalue(e.expression);
+    if (ts.isElementAccessExpression(e) && !this.isSetterTarget(e)) return this.elementAccess(e);
     return this.fail(e, 'Assignment target');
+  }
+
+  /** `target = value` for a Java expression `value`; `isStmt` when the assignment's own value is unused. */
+  private assign(target: T.Expression, value: string, isStmt: boolean): string {
+    if (ts.isParenthesizedExpression(target)) return this.assign(target.expression, value, isStmt);
+    if (this.isSetterTarget(target)) {
+      const ot = this.typeOf(target.expression);
+      const obj = this.expr(target.expression);
+      if (ts.isPropertyAccessExpression(target)) {
+        if (!isStmt) this.fail(target, 'Assignment to a computed key used as a value');
+        return `${obj}.put(${javaString(target.name.text)}, ${value})`;
+      }
+      const idx = target.argumentExpression;
+      if (this.isFloat64Array(ot)) return `${obj}.set(${this.expr(idx)}, ${value})`;
+      if (this.isArray(ot)) return `${this.rt('JsArray')}.set(${obj}, ${this.expr(idx)}, ${value})`;
+      if (!isStmt) this.fail(target, 'Assignment to a computed key used as a value');
+      const map = this.mapTypes(ot);
+      if (map) return `${obj}.put(${this.mapKey(map.key, idx)}, ${value})`;
+      if (this.isDataClass(ot) && this.isStr(this.typeOf(idx))) return `${obj}.set(${this.expr(idx)}, ${value})`;
+      return this.fail(target, 'Assignment target');
+    }
+    return `${this.lvalue(target)} = ${value}`;
+  }
+
+  /** `target op= rhs`, or `++target` with `rhs` 1, for a target written through a method call. */
+  private updateElement(e: T.Expression, target: ElementTarget, k: T.SyntaxKind, rhs: T.Expression | null): string {
+    if (!this.isPure(target.expression) || (ts.isElementAccessExpression(target) && !this.isPure(target.argumentExpression))) {
+      this.fail(e, 'Compound assignment to an impure element');
+    }
+    const read = this.expr(target);
+    const bitwise = Converter.COMPOUND_BITWISE[k];
+    let value: string;
+    if (bitwise !== undefined) {
+      value = `(double) (${this.rt('Js')}.toInt32(${read}) ${Converter.BITWISE[bitwise]} ${this.int32(rhs!)})`;
+    } else if (k === ts.SyntaxKind.AsteriskAsteriskEqualsToken) value = `${this.rt('Js')}.pow(${read}, ${this.expr(rhs!)})`;
+    else if (k === ts.SyntaxKind.PlusEqualsToken && this.isStr(this.typeOf(target))) value = `${read} + ${this.toStr(rhs!)}`;
+    else {
+      const ops: Partial<Record<T.SyntaxKind, string>> = {
+        [ts.SyntaxKind.PlusEqualsToken]: '+',
+        [ts.SyntaxKind.MinusEqualsToken]: '-',
+        [ts.SyntaxKind.AsteriskEqualsToken]: '*',
+        [ts.SyntaxKind.SlashEqualsToken]: '/',
+        [ts.SyntaxKind.PercentEqualsToken]: '%',
+        [ts.SyntaxKind.PlusPlusToken]: '+',
+        [ts.SyntaxKind.MinusMinusToken]: '-',
+      };
+      if (!ops[k] || !this.isNum(this.typeOf(target))) this.fail(e, 'Compound assignment to an element');
+      const r = !rhs ? '1.0' : ts.isBinaryExpression(rhs) || ts.isConditionalExpression(rhs) ? `(${this.expr(rhs)})` : this.expr(rhs);
+      value = `${read} ${ops[k]} ${r}`;
+    }
+    return this.assign(target, value, this.stmtExprs.has(e));
+  }
+
+  /** The element written through a method call by a compound assignment or increment, if `e` is one. */
+  private updatedElement(e: T.Expression): ElementTarget | null {
+    let target: T.Expression | null = null;
+    if (ts.isBinaryExpression(e) && e.operatorToken.kind >= ts.SyntaxKind.FirstCompoundAssignment
+      && e.operatorToken.kind <= ts.SyntaxKind.LastCompoundAssignment) target = e.left;
+    if ((ts.isPrefixUnaryExpression(e) || ts.isPostfixUnaryExpression(e))
+      && (e.operator === ts.SyntaxKind.PlusPlusToken || e.operator === ts.SyntaxKind.MinusMinusToken)) target = e.operand;
+    while (target && ts.isParenthesizedExpression(target)) target = target.expression;
+    return target && this.isSetterTarget(target) ? target : null;
+  }
+
+  /** Statements for `pattern = src`, a destructuring assignment from the Java expression `src` of type `t`. */
+  private assignPattern(pattern: T.Expression, src: string, t: T.Type): string[] {
+    const out: string[] = [];
+    const assignOne = (target: T.Expression | T.ShorthandPropertyAssignment, value: string, vt: T.Type) => {
+      if (ts.isShorthandPropertyAssignment(target)) {
+        const sym = this.checker.getShorthandAssignmentValueSymbol(target);
+        const local = sym && this.names.get(sym);
+        if (!local) this.fail(target, 'Shorthand assignment to a non-local');
+        out.push(`${this.fn?.refs.has(sym!) ? `${local}.v` : local} = ${value};`);
+        return;
+      }
+      let tgt = target;
+      let v = value;
+      if (ts.isBinaryExpression(tgt) && tgt.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
+        v = `${this.rt('Js')}.coalesce(${v}, ${this.expr(tgt.right, vt)})`;
+        tgt = tgt.left;
+      }
+      if (ts.isArrayLiteralExpression(tgt) || ts.isObjectLiteralExpression(tgt)) {
+        const tmp = this.temp('d');
+        out.push(`${this.jtype(vt, tgt)} ${tmp} = ${v};`, ...this.assignPattern(tgt, tmp, vt));
+      } else out.push(`${this.assign(tgt, v, true)};`);
+    };
+    if (ts.isArrayLiteralExpression(pattern)) {
+      const tuple = this.isTuple(t);
+      if (!tuple && !this.isArray(t)) this.fail(pattern, 'Array destructuring of a non-array');
+      const args = this.typeArgs(this.nonNullable(t));
+      pattern.elements.forEach((el, i) => {
+        if (ts.isOmittedExpression(el)) return;
+        if (ts.isSpreadElement(el)) this.fail(el, 'Rest element in a destructuring assignment');
+        if (tuple && i >= args.length) this.fail(el, 'Destructuring past the end of a tuple');
+        const vt = tuple ? args[i] : args[0];
+        assignOne(el, tuple ? `${src}.e${i}` : `${this.rt('JsArray')}.get(${src}, ${i})`, vt);
+      });
+      return out;
+    }
+    if (ts.isObjectLiteralExpression(pattern)) {
+      const map = this.mapTypes(t);
+      for (const p of pattern.properties) {
+        let key: string;
+        let target: T.Expression | T.ShorthandPropertyAssignment;
+        if (ts.isShorthandPropertyAssignment(p)) {
+          if (p.objectAssignmentInitializer) this.fail(p, 'Destructuring default in a shorthand property');
+          key = p.name.text;
+          target = p;
+        } else if (ts.isPropertyAssignment(p) && (ts.isIdentifier(p.name) || ts.isStringLiteral(p.name))) {
+          key = p.name.text;
+          target = p.initializer;
+        } else return this.fail(p, 'Object destructuring assignment member');
+        const prop = this.nonNullable(t).getProperty(key);
+        const vt = map ? map.value : prop ? this.checker.getTypeOfSymbolAtLocation(prop, p) : this.fail(p, 'Unknown property');
+        assignOne(target, map ? `${src}.get(${javaString(key)})` : `${src}.${javaIdent(key)}`, vt);
+      }
+      return out;
+    }
+    return this.fail(pattern, 'Destructuring assignment');
   }
 
   private prefix(e: T.PrefixUnaryExpression): string {
@@ -1279,9 +1566,11 @@ export class Converter {
       case ts.SyntaxKind.TildeToken:
         return `(double) ~${this.int32(e.operand)}`;
       case ts.SyntaxKind.PlusPlusToken:
-        return `++${this.lvalue(e.operand)}`;
-      case ts.SyntaxKind.MinusMinusToken:
-        return `--${this.lvalue(e.operand)}`;
+      case ts.SyntaxKind.MinusMinusToken: {
+        const updated = this.updatedElement(e);
+        if (updated) return this.updateElement(e, updated, e.operator, null);
+        return `${e.operator === ts.SyntaxKind.PlusPlusToken ? '++' : '--'}${this.lvalue(e.operand)}`;
+      }
       default:
         return this.fail(e, 'Prefix operator');
     }
@@ -1342,13 +1631,11 @@ export class Converter {
     const lt = this.typeOf(e.left);
     const rt = this.typeOf(e.right);
     if (k === ts.SyntaxKind.EqualsToken) {
-      if (ts.isElementAccessExpression(e.left)) {
-        const ot = this.typeOf(e.left.expression);
-        if (this.isArray(ot)) return `${this.rt('JsArray')}.set(${this.expr(e.left.expression)}, ${this.expr(e.left.argumentExpression)}, ${this.expr(e.right, lt)})`;
-        if (this.isRecord(ot)) return `${this.expr(e.left.expression)}.put(${this.expr(e.left.argumentExpression)}, ${this.expr(e.right, lt)})`;
-      }
-      return `${this.lvalue(e.left)} = ${this.expr(e.right, lt)}`;
+      if (ts.isArrayLiteralExpression(e.left) || ts.isObjectLiteralExpression(e.left)) this.fail(e, 'Destructuring assignment used as a value');
+      return this.assign(e.left, this.expr(e.right, lt), this.stmtExprs.has(e));
     }
+    const updated = this.updatedElement(e);
+    if (updated) return this.updateElement(e, updated, k, e.right);
     const compound = Converter.COMPOUND_BITWISE[k];
     if (compound !== undefined) {
       const target = this.lvalue(e.left);
@@ -1471,17 +1758,22 @@ export class Converter {
     const ctx = expected ?? this.checker.getContextualType(e);
     if (!ctx) return this.fail(e, 'Object literal without a target type');
     const target = this.nonNullable(ctx);
-    if (this.isRecord(target)) {
+    const mt = this.mapTypes(target);
+    if (mt) {
       const map = this.use('java.util.Map');
-      const vt = target.aliasTypeArguments?.[1] ?? this.checker.getIndexInfosOfType(target)[0]?.type;
+      const numKeys = this.isNum(mt.key);
       const puts = e.properties.map((p) => {
         if (!ts.isPropertyAssignment(p)) this.fail(p, 'Record literal member');
         const pa = p as T.PropertyAssignment;
-        const key = ts.isIdentifier(pa.name) || ts.isStringLiteral(pa.name) ? javaString(pa.name.text) : this.fail(pa, 'Computed key');
-        return `m.put(${key}, ${this.expr(pa.initializer, vt)});`;
+        let key: string;
+        if (ts.isComputedPropertyName(pa.name)) key = this.mapKey(mt.key, pa.name.expression);
+        else if (ts.isNumericLiteral(pa.name)) key = numKeys ? javaNumber(Number(pa.name.text)) : javaString(String(Number(pa.name.text)));
+        else if ((ts.isIdentifier(pa.name) || ts.isStringLiteral(pa.name)) && !numKeys) key = javaString(pa.name.text);
+        else key = this.fail(pa, 'Record literal key');
+        return `m.put(${key}, ${this.expr(pa.initializer, mt.value)});`;
       });
-      const v = this.jtype(vt!, e, true);
-      return `((${this.rt('Fn0')}<${map}<String, ${v}>>) () -> {\n${indent([`${map}<String, ${v}> m = new ${this.use('java.util.LinkedHashMap')}<>();`, ...puts, 'return m;'].join('\n'))}\n}).apply()`;
+      const kv = `${this.mapKeyType(mt.key, e)}, ${this.jtype(mt.value, e, true)}`;
+      return `((${this.rt('Fn0')}<${map}<${kv}>>) () -> {\n${indent([`${map}<${kv}> m = new ${this.use('java.util.LinkedHashMap')}<>();`, ...puts, 'return m;'].join('\n'))}\n}).apply()`;
     }
     const cls = this.jtype(target, e);
     let out = `new ${cls}()`;
@@ -1495,9 +1787,16 @@ export class Converter {
       }
       let name: string;
       let value: string;
+      if (ts.isPropertyAssignment(p) && ts.isComputedPropertyName(p.name) && !ts.isStringLiteralLike(p.name.expression)) {
+        const ke = p.name.expression;
+        if (!this.isStr(this.typeOf(ke)) || !this.isDataClass(target)) this.fail(p, 'Computed property name');
+        out += `.set(${this.expr(ke)}, ${this.expr(p.initializer, this.checker.getContextualType(p.initializer))})`;
+        continue;
+      }
       if (ts.isPropertyAssignment(p)) {
-        if (!ts.isIdentifier(p.name) && !ts.isStringLiteral(p.name)) this.fail(p, 'Computed property name');
-        name = (p.name as T.Identifier).text;
+        const pn = ts.isComputedPropertyName(p.name) ? p.name.expression : p.name;
+        if (!ts.isIdentifier(pn) && !ts.isStringLiteralLike(pn)) this.fail(p, 'Computed property name');
+        name = (pn as T.Identifier).text;
         const propSym = target.getProperty(name);
         const pt = propSym ? this.checker.getTypeOfSymbolAtLocation(propSym, p) : undefined;
         value = this.expr(p.initializer, pt);
@@ -1542,7 +1841,10 @@ export class Converter {
         } else {
           const ex = e.body as T.Expression;
           const value = predicate && !(this.isBool(this.typeOf(ex)) && !this.mayBeNull(ex)) ? this.cond(ex) : this.expr(ex, sig?.getReturnType());
-          if (isVoid) body = pre.length ? `{\n${indent([...pre, ...this.exprStmt(ex)].join('\n'))}\n}` : this.exprStmt(ex)[0].replace(/;$/, '');
+          if (isVoid) {
+            const st = this.exprStmt(ex);
+            body = pre.length || st.length > 1 ? `{\n${indent([...pre, ...st].join('\n'))}\n}` : st[0].replace(/;$/, '');
+          }
           else body = pre.length ? `{\n${indent([...pre, `return ${value};`].join('\n'))}\n}` : value;
         }
         const ps = params.length === 1 ? params[0] : `(${params.join(', ')})`;
@@ -1720,6 +2022,10 @@ export class Converter {
         case 'delete': return `(${obj()}.remove(${this.expr(a[0])}) != null)`;
         default: return this.fail(e, `Map.prototype.${name}`);
       }
+    }
+    if (this.isFloat64Array(ot)) {
+      if (name === 'subarray' && a.length <= 2) return `${obj()}.subarray(${this.args(a, sig)})`;
+      return this.fail(e, `Float64Array.prototype.${name}`);
     }
     if (this.isBigInt(ot)) return this.fail(e, `BigInt.prototype.${name}`);
     return null;

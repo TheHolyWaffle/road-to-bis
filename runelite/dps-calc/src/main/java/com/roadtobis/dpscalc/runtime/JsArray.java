@@ -52,6 +52,14 @@ public final class JsArray {
         return a.size();
     }
 
+    public static <T, R> List<R> map(List<T> a, Fn0<? extends R> f) {
+        List<R> r = new ArrayList<>(a.size());
+        for (int i = 0; i < a.size(); i++) {
+            r.add(f.apply());
+        }
+        return r;
+    }
+
     public static <T, R> List<R> map(List<T> a, Fn1<? super T, ? extends R> f) {
         List<R> r = new ArrayList<>(a.size());
         for (T x : a) {

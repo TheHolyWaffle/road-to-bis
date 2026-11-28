@@ -1,10 +1,10 @@
 package com.roadtobis.dpscalc.runtime;
 
 public final class Tuple4<A, B, C, D> {
-    public final A e0;
-    public final B e1;
-    public final C e2;
-    public final D e3;
+    public A e0;
+    public B e1;
+    public C e2;
+    public D e3;
 
     public Tuple4(A e0, B e1, C e2, D e3) {
         this.e0 = e0;

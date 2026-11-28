@@ -159,7 +159,7 @@ picked up from its source automatically.
 
 `runelite/dps-calc` is a Java 11 library for a future RuneLite plugin: the engine's TypeScript converted into Java by
 `tools/ts-to-java`, so upstream changes reach it by rerunning the converter rather than by porting by hand. It covers
-`HitDist.ts` and `Math.ts` so far; `config.ts` lists what is converted.
+`HitDist.ts`, `Math.ts`, `dists/claws.ts` and the player types so far; `config.ts` lists what is converted.
 
 ```sh
 npm run dps-java              # regenerate runelite/dps-calc/src/generated from the engine
@@ -173,7 +173,11 @@ The converter uses the engine's own TypeScript 5 compiler API, as TypeScript 7 h
 `double` and keeps JavaScript's semantics through a small runtime (`runtime/Js.java` and friends): truncation, ToInt32
 for bitwise operators, insertion-ordered maps, d3's handling of missing values, and JavaScript number formatting. It
 fails on any construct it doesn't know rather than guessing, so an upstream change that needs converter work shows up
-as a failed conversion, not as wrong numbers.
+as a failed conversion, not as wrong numbers. Interfaces and object types become classes with public fields, plus
+`get(key)` and `set(key, value)` for computed keys like `skills[k]`; records, index signatures and mapped types such as
+`{ [k in Style]?: T }` become insertion-ordered maps. `npm test` also converts the TypeScript fixtures in
+`tools/ts-to-java/__tests__/fixtures`, runs them as Java (when a JDK is installed) and checks each result against the
+TypeScript's.
 
 The golden cases are random hit distributions, the engine's math helpers, and 800 player-versus-monster loadouts (half
 random gear, half the wiki's recommended gear for the monster's strategy page). The Java must match the TypeScript to
@@ -181,5 +185,6 @@ within 1e-12; in practice it is bit-exact, apart from V8's `**`, which isn't alw
 player-versus-monster cases wait on the converter covering `PlayerVsNPCCalc.ts`.
 
 Known differences from JavaScript: `null` and `undefined` are both `null`, an object spread copies only the fields its
-type declares, and an array index out of range reads as `null` instead of throwing.
+type declares, an array index out of range reads as `null` instead of throwing, and a `Float64Array` index out of range
+reads as `NaN` instead of `undefined` (the same in arithmetic, but not under `=== undefined` or `??`).
 
