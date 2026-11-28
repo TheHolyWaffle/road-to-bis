@@ -1,0 +1,32 @@
+README.md
+  h_7743ecf5462a7a 206-216
+runelite/dps-calc/src/main/java/com/roadtobis/dpscalc/runtime/Float64Array.java
+  h_7743ecf5462a7a 3-7,9-13,22,27-28,40-45,52-61,73
+runelite/dps-calc/src/main/java/com/roadtobis/dpscalc/runtime/Js.java
+  h_7743ecf5462a7a 209-211,432-448,452-458,469-471
+runelite/dps-calc/src/main/java/com/roadtobis/dpscalc/runtime/JsJson.java
+  h_7743ecf5462a7a 57-62
+runelite/dps-calc/src/test/java/com/roadtobis/dpscalc/PlayerVsNpcGoldenTest.java
+  h_7743ecf5462a7a 1-167
+src/engine/__tests__/dps-golden.test.ts
+  h_7743ecf5462a7a 6,9,14,267-283,289-290
+src/engine/__tests__/fixtures.ts
+  h_7743ecf5462a7a 5-7
+src/engine/__tests__/maxed-settings.ts
+  h_7743ecf5462a7a 1-15
+tools/ts-to-java/__tests__/converter.test.ts
+  h_7743ecf5462a7a 104
+tools/ts-to-java/__tests__/fixtures/builtins.ts
+  h_7743ecf5462a7a 133-153
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "adc1ba460af8b51f98dfadcc6a2491ef21980efa",
+  "prompts": {},
+  "humans": {
+    "h_7743ecf5462a7a": {
+      "author": "bert.degeyter <787914+TheHolyWaffle@users.noreply.github.com>"
+    }
+  }
+}
