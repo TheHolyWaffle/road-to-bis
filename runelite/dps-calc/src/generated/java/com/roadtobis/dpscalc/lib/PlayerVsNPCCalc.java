@@ -1280,7 +1280,7 @@ public class PlayerVsNPCCalc extends BaseCalc {
                 m.put("Gilded pickaxe", 41.0);
                 return m;
             }).apply();
-            double pickBonus = Js.or(pickBonuses.get(this.player.equipment.weapon.name), 61.0);
+            double pickBonus = Js.or(Js.num(pickBonuses.get(this.player.equipment.weapon.name)), 61.0);
             double factor = 50.0 + this.player.skills.mining + pickBonus;
             double divisor = 150.0;
             this.track(DetailKey.GUARDIANS_DMG_BONUS, factor / divisor);

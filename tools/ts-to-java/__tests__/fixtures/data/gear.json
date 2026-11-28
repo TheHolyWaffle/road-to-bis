@@ -1,0 +1,4 @@
+[
+  { "name": "sword", "weight": 2, "speed": 4 },
+  { "name": "shell", "speed": 0 }
+]

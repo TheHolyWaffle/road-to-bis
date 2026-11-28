@@ -90,6 +90,8 @@ interface FnCtx {
   refs: Set<T.Symbol>;
   /** Locals whose Java type is boxed, such as lambda parameters. */
   boxed: Set<T.Symbol>;
+  /** Boxed number or boolean locals that hold an unchecked read, so may be undefined. */
+  unchecked: Set<T.Symbol>;
   temp: number;
   /** Labels to break out of a switch emitted as an if chain. */
   switches: { node: T.SwitchStatement; label: string }[];
@@ -1011,7 +1013,7 @@ export class Converter {
   private inFn<R>(opts: { isStatic: boolean, className: string, returnType: T.Type | null }, g: () => R): R {
     const prev = this.fn;
     this.fn = {
-      ...opts, scopes: [{ names: new Set() }], refs: new Set(), boxed: new Set(), temp: 0, switches: [],
+      ...opts, scopes: [{ names: new Set() }], refs: new Set(), boxed: new Set(), unchecked: new Set(), temp: 0, switches: [],
     };
     try {
       return g();
@@ -1441,7 +1443,12 @@ export class Converter {
       return [`${this.rt('Ref')}<${jt}> ${name} = new Ref<>(${d.initializer ? this.expr(d.initializer, t) : 'null'});`];
     }
     if (t.flags & ts.TypeFlags.Any) this.fail(d, 'Local with an implicit any type');
-    const jt = this.jtype(t, d);
+    const unchecked = !!d.initializer && this.isUncheckedRead(d.initializer);
+    if (unchecked) {
+      this.fn!.boxed.add(sym);
+      this.fn!.unchecked.add(sym);
+    }
+    const jt = this.jtype(t, d, unchecked);
     // Undefined until it is assigned, which Java must see before it is read.
     if (!d.initializer) return [this.isNullable(t) ? `${jt} ${name} = null;` : `${jt} ${name};`];
     return [`${jt} ${name} = ${this.expr(d.initializer, t)};`];
@@ -1524,7 +1531,51 @@ export class Converter {
   /** Whether the Java value can be null, which `?.` allows even where TypeScript's type says otherwise. */
   private mayBeNull(e: T.Expression): boolean {
     if (ts.isParenthesizedExpression(e)) return this.mayBeNull(e.expression);
-    return this.isNullable(this.typeOf(e)) || (ts.isOptionalChain(e) && !this.chainInner.has(e));
+    return this.isNullable(this.typeOf(e)) || (ts.isOptionalChain(e) && !this.chainInner.has(e)) || this.isUncheckedRead(e);
+  }
+
+  /**
+   * A number or boolean that TypeScript types as always there but that can be undefined: an element of an array or of
+   * a type with an index signature, or a local holding one.
+   */
+  private isUncheckedRead(e: T.Expression): boolean {
+    while (ts.isParenthesizedExpression(e)) e = e.expression;
+    const t = this.typeOf(e);
+    if (!(this.isNum(t) || this.isBool(t)) || this.isNullable(t)) return false;
+    if (ts.isIdentifier(e)) {
+      const sym = this.valueSymbol(e);
+      return !!sym && !!this.fn?.unchecked.has(sym);
+    }
+    let objT: T.Type;
+    if (ts.isElementAccessExpression(e)) {
+      objT = this.typeOf(e.expression);
+      if (this.isTuple(objT) || this.isFloat64Array(objT) || this.isProcessEnv(e.expression)) return false;
+    } else if (ts.isPropertyAccessExpression(e)) {
+      objT = this.typeOf(e.expression);
+      if (this.isProcessEnv(e.expression) || !this.isRecord(objT)) return false;
+    } else return false;
+    return this.checker.getIndexInfosOfType(this.nonNullable(objT)).length > 0;
+  }
+
+  /** Whether the expression's consumer handles an undefined unchecked read itself, rather than as NaN or false. */
+  private keepsUndefined(e: T.Expression, expected?: T.Type): boolean {
+    if (expected && this.isNullable(expected)) return true;
+    let n: T.Node = e;
+    while (ts.isParenthesizedExpression(n.parent)) n = n.parent;
+    const p = n.parent;
+    if (ts.isBinaryExpression(p)) {
+      const k = p.operatorToken.kind;
+      return [ts.SyntaxKind.EqualsEqualsEqualsToken, ts.SyntaxKind.ExclamationEqualsEqualsToken, ts.SyntaxKind.EqualsEqualsToken,
+        ts.SyntaxKind.ExclamationEqualsToken].includes(k) || (k === ts.SyntaxKind.QuestionQuestionToken && p.left === n);
+    }
+    if (ts.isVariableDeclaration(p)) return p.initializer === n && ts.isIdentifier(p.name);
+    return ts.isNonNullExpression(p) || ts.isAsExpression(p) || ts.isTypeAssertionExpression(p) || ts.isTypeOfExpression(p);
+  }
+
+  /** An unchecked read used as a number reads as NaN, and as a boolean as false, as undefined does in JavaScript. */
+  private checkedRead(e: T.Expression, raw: string, expected?: T.Type): string {
+    if (!this.isUncheckedRead(e) || this.keepsUndefined(e, expected)) return raw;
+    return `${this.rt('Js')}.${this.isNum(this.typeOf(e)) ? 'num' : 'bool'}(${raw})`;
   }
 
   private paren(e: T.Expression) {
@@ -1571,7 +1622,7 @@ export class Converter {
       return `${not}${this.rt('Js')}.same(${a}, ${b})`;
     }
     if ((this.isNum(at) && this.isNum(bt)) || (this.isBool(at) && this.isBool(bt))) {
-      const nullable = this.isNullable(at) || this.isNullable(bt);
+      const nullable = this.isNullable(at) || this.isNullable(bt) || (!!aNode && this.isUncheckedRead(aNode)) || this.isUncheckedRead(bNode);
       const prim = (aNode ? this.isPrimitive(aNode) : !this.isNullable(at)) || this.isPrimitive(bNode);
       if (!nullable && prim) return `${a} ${negate ? '!=' : '=='} ${b}`;
       if (!nullable) return `${not}${this.rt('Js')}.eq(${a}, ${b})`;
@@ -1674,9 +1725,9 @@ export class Converter {
     if (e.kind === ts.SyntaxKind.NullKeyword) return 'null';
     if (e.kind === ts.SyntaxKind.ThisKeyword) return this.fn?.isStatic ? this.fn.className : 'this';
     if (e.kind === ts.SyntaxKind.SuperKeyword) return 'super';
-    if (ts.isIdentifier(e)) return this.narrowed(e, this.identifier(e));
-    if (ts.isPropertyAccessExpression(e)) return this.narrowed(e, this.propertyAccess(e));
-    if (ts.isElementAccessExpression(e)) return this.elementAccess(e);
+    if (ts.isIdentifier(e)) return this.checkedRead(e, this.narrowed(e, this.identifier(e)), expected);
+    if (ts.isPropertyAccessExpression(e)) return this.checkedRead(e, this.narrowed(e, this.propertyAccess(e)), expected);
+    if (ts.isElementAccessExpression(e)) return this.checkedRead(e, this.elementAccess(e), expected);
     if (ts.isCallExpression(e)) return this.call(e);
     if (ts.isNewExpression(e)) return this.newExpr(e);
     if (ts.isArrowFunction(e) || ts.isFunctionExpression(e)) return this.lambda(e, expected ?? this.checker.getContextualType(e));

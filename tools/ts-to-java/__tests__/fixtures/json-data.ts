@@ -1,5 +1,6 @@
 import foes from './data/foes.json';
 import settingsJson from './data/settings.json';
+import gearJson from './data/gear.json';
 
 interface Settings {
   alpha: { x: number; y?: number; label: string };
@@ -59,4 +60,18 @@ export const caseLongTuple = () => [
 export const caseLambdaReturn = () => [10, 60, 95].map((l) => {
   const b = BOOSTS.low(l);
   return `${b.atk ?? 'u'}/${b.def ?? 'u'}/${Object.keys(b).join('+')}`;
+}).join(',');
+
+interface Gear {
+  name: string;
+  weight: number;
+  speed: number;
+}
+
+const gear = gearJson as Gear[];
+
+// The data breaks its type: the shell has no weight.
+export const caseMissingRequiredField = () => gear.map((g) => {
+  const copy: Gear = { ...g, speed: g.speed + 1 };
+  return `${Object.keys(g).join('+')}/${Object.keys(copy).join('+')}/${g.name}`;
 }).join(',');

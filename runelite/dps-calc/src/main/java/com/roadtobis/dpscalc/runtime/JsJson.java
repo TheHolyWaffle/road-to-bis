@@ -11,9 +11,11 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -210,7 +212,9 @@ public final class JsJson {
             }
             Map<String, Field> fields = fieldsOf(cls);
             Type rest = restType(cls);
+            Set<String> seen = new HashSet<>();
             object(name -> {
+                seen.add(name);
                 Field f = fields.get(name);
                 if (f == null && rest == null) {
                     untyped(at + "." + name, true);
@@ -222,6 +226,11 @@ public final class JsJson {
                 }
                 o.set(name, v);
             });
+            for (String k : o.fields()) {
+                if (!seen.contains(k) && !o.optional(k)) {
+                    o.absent(k);
+                }
+            }
             return o;
         }
 

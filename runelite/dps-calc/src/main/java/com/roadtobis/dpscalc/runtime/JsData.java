@@ -12,15 +12,33 @@ import java.util.Map;
 public abstract class JsData implements JsObject {
     private transient LinkedHashSet<String> own;
 
+    /** Required fields that a JSON file left out, which are not keys until something sets them. */
+    private transient LinkedHashSet<String> absent;
+
     protected final void own(String k) {
         if (own == null) {
             own = new LinkedHashSet<>();
         }
         own.add(k);
+        if (absent != null) {
+            absent.remove(k);
+        }
+    }
+
+    final boolean isAbsent(String k) {
+        return absent != null && absent.contains(k);
+    }
+
+    final void absent(String k) {
+        if (absent == null) {
+            absent = new LinkedHashSet<>();
+        }
+        absent.add(k);
     }
 
     protected final void copyOwn(JsData from) {
         own = from.own == null ? null : new LinkedHashSet<>(from.own);
+        absent = from.absent == null ? null : new LinkedHashSet<>(from.absent);
     }
 
     /** The fields in declaration order. */
@@ -41,7 +59,7 @@ public abstract class JsData implements JsObject {
             r.addAll(own);
         }
         for (String k : fields()) {
-            if (!r.contains(k) && (!optional(k) || get(k) != null)) {
+            if (!r.contains(k) && (!optional(k) || get(k) != null) && (absent == null || !absent.contains(k))) {
                 r.add(k);
             }
         }

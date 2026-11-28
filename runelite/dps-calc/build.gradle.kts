@@ -29,5 +29,7 @@ tasks.test {
     useJUnitPlatform()
     maxHeapSize = "2g"
     // Written by `npm run dps-golden` from the vendored TypeScript calc.
-    systemProperty("golden.dir", rootProject.file("../scratch/dps-golden").absolutePath)
+    val golden = rootProject.file("../scratch/dps-golden")
+    systemProperty("golden.dir", golden.absolutePath)
+    inputs.dir(golden).optional()
 }
