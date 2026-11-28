@@ -1,0 +1,19 @@
+[
+  {
+    "name": "Imp",
+    "level": 3,
+    "max_hit": "10",
+    "stats": { "atk": 1, "def": 2 },
+    "tags": ["small"],
+    "weakness": null
+  },
+  {
+    "name": "Ogre",
+    "level": 53,
+    "max_hit": 7,
+    "stats": { "atk": 4, "def": 5, "spd": 6 },
+    "tags": [],
+    "weakness": { "element": "fire", "severity": 50 },
+    "notes": { "seen": true }
+  }
+]

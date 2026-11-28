@@ -159,13 +159,15 @@ picked up from its source automatically.
 
 `runelite/dps-calc` is a Java 11 library for a future RuneLite plugin: the engine's TypeScript converted into Java by
 `tools/ts-to-java`, so upstream changes reach it by rerunning the converter rather than by porting by hand. It covers
-`HitDist.ts`, `Math.ts`, the claws and bolt distributions, the player and monster types, prayers, `constants.ts`,
-`CalcDetails.ts` and monster scaling so far; `config.ts` lists what is converted.
+the whole calc: `PlayerVsNPCCalc.ts`, `NPCVsPlayerCalc.ts`, equipment bonuses and aliases, monsters and their scaling,
+spells, potions and prayers, `utils.ts` and the equipment, monster and spell data, which is everything
+`src/engine/dps-calc.ts` exports. `config.ts` lists what is converted and the few members left out because they only
+serve the web UI (network calls, the web worker's messages, image URLs and icons).
 
 ```sh
 npm run dps-java              # regenerate runelite/dps-calc/src/generated from the engine
-npm run dps-java -- --check   # fail if the committed Java is stale
-npm run dps-java -- --report  # what the converter can't yet convert in the whole calc
+npm run dps-java -- --check   # fail if the committed Java or JSON is stale
+npm run dps-java -- --report  # list what the converter can't convert (nothing, at the moment)
 npm run dps-golden            # golden cases from the TypeScript calc, into scratch/dps-golden
 (cd runelite && ./gradlew test)  # compare the Java against them
 ```
@@ -185,14 +187,25 @@ classes remember the order their keys were set in, so `Object.keys` lists them a
 first. A local typed by later writes (`let x;` or `const xs = [];`) takes the type TypeScript settles on. `process.env`
 is `Js.ENV`, empty unless the application fills it, and `console` calls go to `Js.console`, which drops them by default.
 An import of a non-code file, like a prayer's image, is its import path, and the type such files are declared with is
-`String`. `npm test` also converts the TypeScript fixtures in
+`String`. A tuple too long for a tuple class whose elements are all strings, numbers or booleans (`[...] as const`) is
+a list.
+
+An imported JSON file, like `cdn/json/equipment.json`, is copied as it is into `src/generated/resources`, which
+`--check` compares too, so the library carries its own data and an upstream bump updates it with the code. The import
+reads the file from the classpath the first time it is evaluated (for a module's constant, when that module's class is
+first used) and every later read shares the value, as a module's does. `json as T` reads it into `T`'s classes;
+otherwise the JSON's own type becomes classes, where an array's objects of slightly different shapes make one class
+with every field, and an object type with the same fields as one of the code's own (or with fewer, where the others are
+optional) uses that class. The runtime parses the JSON itself (`runtime/JsJson.java`), so the library has no
+dependencies. `npm test` also converts the TypeScript fixtures in
 `tools/ts-to-java/__tests__/fixtures`, runs them as Java (when a JDK is installed) and checks each result against the
 TypeScript's.
 
 The golden cases are random hit distributions, the engine's math helpers, and 800 player-versus-monster loadouts (half
 random gear, half the wiki's recommended gear for the monster's strategy page). The Java must match the TypeScript to
 within 1e-12; in practice it is bit-exact, apart from V8's `**`, which isn't always correctly rounded. The
-player-versus-monster cases wait on the converter covering `PlayerVsNPCCalc.ts`.
+player-versus-monster cases wait on a Java test that builds the same players from item ids; until then `DataSmokeTest`
+builds one loadout from the data and checks the Java calc gives the TypeScript's dps for it.
 
 Known differences from JavaScript: `null` and `undefined` are both `null` (so `typeof null` is `"undefined"`, and a
 spread skips an optional field that is `null` or explicitly `undefined` rather than copying it), an object literal with
@@ -200,8 +213,9 @@ spreads keeps only the fields of its type, or of its first spread's type where t
 range reads as `null` instead of throwing, a number or boolean field that TypeScript says is always there is never
 `=== undefined`, and a `Float64Array` index out of range reads as `NaN` instead of `undefined` (the same in
 arithmetic, but not under `=== undefined` or `??`). `Object.keys` on a data class lists fields that were assigned
-directly or filled by Gson after the keys set through literals, spreads and setters, in declaration order rather than in
-the order they were assigned. The holes of `new Array(n)` are `undefined` elements, which `forEach`, `map` and `flat`
+directly after the keys set through literals, spreads, setters and JSON files, in declaration order rather than in
+the order they were assigned. A key in a JSON file that its Java class has no field for is left out, so `Object.keys`
+and spreads don't see it, and a JSON file imported as two different types is read once for each, as separate objects. The holes of `new Array(n)` are `undefined` elements, which `forEach`, `map` and `flat`
 visit rather than skip. A Map's `keys()`, `values()` and `entries()` outside a `for...of` are read into a list when they
 are called rather than iterated lazily. A `sort` comparator that isn't consistent can make Java's sort throw, where
 JavaScript gives some order.

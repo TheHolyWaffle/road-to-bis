@@ -14,6 +14,7 @@ tasks.withType<JavaCompile> {
 sourceSets {
     main {
         java.srcDir("src/generated/java")
+        resources.srcDir("src/generated/resources")
     }
 }
 
