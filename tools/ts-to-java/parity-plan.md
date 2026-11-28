@@ -24,3 +24,4 @@ Workers branch from it as `dps-java/<slug>` and are merged back with `git merge 
 ## Notes
 
 - Baseline: `npm run dps-golden` and `(cd runelite && ./gradlew test)` green before chunk 1.
+- Worker brief template: the first message of chunk 1's thread (chunk scope, then shared Background / Constraints / Done sections). Reuse its shared sections for later chunks.
