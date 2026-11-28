@@ -159,7 +159,8 @@ picked up from its source automatically.
 
 `runelite/dps-calc` is a Java 11 library for a future RuneLite plugin: the engine's TypeScript converted into Java by
 `tools/ts-to-java`, so upstream changes reach it by rerunning the converter rather than by porting by hand. It covers
-`HitDist.ts`, `Math.ts`, `dists/claws.ts` and the player types so far; `config.ts` lists what is converted.
+`HitDist.ts`, `Math.ts`, `dists/claws.ts`, the player and monster types, `constants.ts` and some monster scaling so far;
+`config.ts` lists what is converted.
 
 ```sh
 npm run dps-java              # regenerate runelite/dps-calc/src/generated from the engine
@@ -175,7 +176,11 @@ for bitwise operators, insertion-ordered maps, d3's handling of missing values, 
 fails on any construct it doesn't know rather than guessing, so an upstream change that needs converter work shows up
 as a failed conversion, not as wrong numbers. Interfaces and object types become classes with public fields, plus
 `get(key)` and `set(key, value)` for computed keys like `skills[k]`; records, index signatures and mapped types such as
-`{ [k in Style]?: T }` become insertion-ordered maps. `npm test` also converts the TypeScript fixtures in
+`{ [k in Style]?: T }` become insertion-ordered maps. Anonymous object types and intersections become classes named after
+where they are written (`Monster.defensive` becomes `MonsterDefensive`); `Pick<X, K>` and `Required<X>` reuse `X`'s
+class, while `Partial<X>` gets a class of nullable fields when `X` has required numbers or booleans, so that a missing
+field reads as `undefined` and a spread doesn't copy it. Unions of unrelated types are `Object`, cast where TypeScript
+narrows them with `typeof`, `in` or `Array.isArray`, and `[A] | [A, B]` is a tuple class with a `length`. `npm test` also converts the TypeScript fixtures in
 `tools/ts-to-java/__tests__/fixtures`, runs them as Java (when a JDK is installed) and checks each result against the
 TypeScript's.
 
@@ -184,7 +189,10 @@ random gear, half the wiki's recommended gear for the monster's strategy page). 
 within 1e-12; in practice it is bit-exact, apart from V8's `**`, which isn't always correctly rounded. The
 player-versus-monster cases wait on the converter covering `PlayerVsNPCCalc.ts`.
 
-Known differences from JavaScript: `null` and `undefined` are both `null`, an object spread copies only the fields its
-type declares, an array index out of range reads as `null` instead of throwing, and a `Float64Array` index out of range
-reads as `NaN` instead of `undefined` (the same in arithmetic, but not under `=== undefined` or `??`).
+Known differences from JavaScript: `null` and `undefined` are both `null` (so `typeof null` is `"undefined"`, and a
+spread skips an optional field that is `null` or explicitly `undefined` rather than copying it), an object literal with
+spreads keeps only the fields of its type, or of its first spread's type where that is a subtype, an array index out of
+range reads as `null` instead of throwing, a number or boolean field that TypeScript says is always there is never
+`=== undefined`, and a `Float64Array` index out of range reads as `NaN` instead of `undefined` (the same in
+arithmetic, but not under `=== undefined` or `??`).
 

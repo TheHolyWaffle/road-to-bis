@@ -2,8 +2,9 @@
 package com.roadtobis.dpscalc.types;
 
 import com.roadtobis.dpscalc.runtime.Js;
+import com.roadtobis.dpscalc.runtime.JsObject;
 
-public class PlayerDefensive {
+public class PlayerDefensive implements JsObject {
     public double stab;
     public double slash;
     public double crush;
@@ -20,6 +21,7 @@ public class PlayerDefensive {
         return c;
     }
 
+    @Override
     public Object get(String k) {
         switch (k) {
             case "stab":
@@ -37,6 +39,7 @@ public class PlayerDefensive {
         }
     }
 
+    @Override
     public PlayerDefensive set(String k, Object v) {
         switch (k) {
             case "stab":

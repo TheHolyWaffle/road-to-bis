@@ -33,6 +33,7 @@ public class Player extends EquipmentStats {
         return c;
     }
 
+    @Override
     public Object get(String k) {
         switch (k) {
             case "uuid":
@@ -60,6 +61,7 @@ public class Player extends EquipmentStats {
         }
     }
 
+    @Override
     @SuppressWarnings("unchecked")
     public Player set(String k, Object v) {
         switch (k) {

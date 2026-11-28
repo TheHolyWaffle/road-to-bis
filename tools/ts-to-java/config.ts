@@ -10,7 +10,10 @@ export const OUT_DIR = 'runelite/dps-calc/src/generated/java';
 export const BASE_PACKAGE = 'com.roadtobis.dpscalc';
 
 export const config: ConvertConfig = {
-  entries: ['src/lib/Math.ts', 'src/lib/HitDist.ts', 'src/lib/dists/claws.ts', 'src/types/Player.ts'],
+  entries: [
+    'src/lib/Math.ts', 'src/lib/HitDist.ts', 'src/lib/dists/claws.ts', 'src/types/Player.ts', 'src/types/Monster.ts',
+    'src/lib/constants.ts', 'src/lib/scaling/Phases.ts', 'src/lib/scaling/ChambersOfXeric.ts', 'src/enums/MonsterAttribute.ts',
+  ],
   skip: ['AttackDistribution.asHistogram'],
 };
 

@@ -2,8 +2,9 @@
 package com.roadtobis.dpscalc.types;
 
 import com.roadtobis.dpscalc.runtime.Js;
+import com.roadtobis.dpscalc.runtime.JsObject;
 
-public class PlayerBonuses {
+public class PlayerBonuses implements JsObject {
     public double str;
     public double ranged_str;
     public double magic_str;
@@ -18,6 +19,7 @@ public class PlayerBonuses {
         return c;
     }
 
+    @Override
     public Object get(String k) {
         switch (k) {
             case "str":
@@ -33,6 +35,7 @@ public class PlayerBonuses {
         }
     }
 
+    @Override
     public PlayerBonuses set(String k, Object v) {
         switch (k) {
             case "str":

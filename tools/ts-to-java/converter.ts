@@ -53,6 +53,21 @@ const javaNumber = (n: number) => {
   return /[.eE]/.test(s) ? s : `${s}.0`;
 };
 
+/** A data class generated from a type's properties rather than from one declaration. */
+interface Shape {
+  pkg: string;
+  name: string;
+  type: T.Type;
+  origin: T.Node;
+  structure: string;
+}
+
+interface Field {
+  key: string;
+  name: string;
+  type: string;
+}
+
 /** An element or map entry that is written through a method call. */
 type ElementTarget = T.ElementAccessExpression | T.PropertyAccessExpression;
 
@@ -102,6 +117,14 @@ export class Converter {
 
   private names = new Map<T.Symbol, string>();
 
+  private readonly shapes = new Map<string, Shape>();
+
+  private readonly shapeOfType = new Map<T.Type, Shape>();
+
+  private readonly shapesByStructure = new Map<string, Shape>();
+
+  private readonly shapeQueue: Shape[] = [];
+
   constructor(program: T.Program, engineSrc: string, basePackage: string, skip: string[], collect: boolean) {
     this.program = program;
     this.checker = program.getTypeChecker();
@@ -120,17 +143,28 @@ export class Converter {
       }
     }
     const files = new Map<string, JavaFile>();
-    while (this.queue.length) {
-      const decl = this.queue.shift()!;
-      if (this.isModuleMember(decl)) {
-        const sf = decl.getSourceFile();
-        if (!this.moduleMembers.has(sf)) this.moduleMembers.set(sf, new Set());
-        this.moduleMembers.get(sf)!.add(decl);
-        continue;
-      }
-      const f = this.guard(decl, () => this.emitTypeDecl(decl));
+    const add = (f: JavaFile | null) => {
       if (f) files.set(`${f.pkg}.${f.name}`, f);
-    }
+    };
+    const drain = () => {
+      let changed = false;
+      while (this.queue.length || this.shapeQueue.length) {
+        changed = true;
+        const shape = this.shapeQueue.shift();
+        if (shape) {
+          add(this.guard(shape.origin, () => this.emitShape(shape)));
+          continue;
+        }
+        const decl = this.queue.shift()!;
+        if (this.isModuleMember(decl)) {
+          const sf = decl.getSourceFile();
+          if (!this.moduleMembers.has(sf)) this.moduleMembers.set(sf, new Set());
+          this.moduleMembers.get(sf)!.add(decl);
+        } else add(this.guard(decl, () => this.emitTypeDecl(decl)));
+      }
+      return changed;
+    };
+    drain();
     // Module members are emitted after the queue drains, but emitting them can queue more declarations.
     const emittedModules = new Map<T.SourceFile, number>();
     for (;;) {
@@ -139,21 +173,9 @@ export class Converter {
         if (emittedModules.get(sf) === members.size) continue;
         emittedModules.set(sf, members.size);
         changed = true;
-        const f = this.emitModule(sf, members);
-        files.set(`${f.pkg}.${f.name}`, f);
+        add(this.emitModule(sf, members));
       }
-      while (this.queue.length) {
-        changed = true;
-        const decl = this.queue.shift()!;
-        if (this.isModuleMember(decl)) {
-          const sf = decl.getSourceFile();
-          if (!this.moduleMembers.has(sf)) this.moduleMembers.set(sf, new Set());
-          this.moduleMembers.get(sf)!.add(decl);
-        } else {
-          const f = this.guard(decl, () => this.emitTypeDecl(decl));
-          if (f) files.set(`${f.pkg}.${f.name}`, f);
-        }
-      }
+      if (drain()) changed = true;
       if (!changed) break;
     }
     return [...files.values()].sort((a, b) => `${a.pkg}.${a.name}`.localeCompare(`${b.pkg}.${b.name}`));
@@ -225,25 +247,131 @@ export class Converter {
   private declName(decl: T.Node): string {
     if ((ts.isClassDeclaration(decl) || ts.isInterfaceDeclaration(decl) || ts.isEnumDeclaration(decl)
       || ts.isTypeAliasDeclaration(decl)) && decl.name) return decl.name.text;
-    if (ts.isTypeLiteralNode(decl)) {
-      const p = decl.parent;
-      if (ts.isTypeAliasDeclaration(p)) return p.name.text;
-      if (ts.isPropertySignature(p) && ts.isIdentifier(p.name)) {
-        const owner = p.parent;
-        if (ts.isInterfaceDeclaration(owner) || ts.isTypeLiteralNode(owner)) return this.declName(owner) + capitalize(p.name.text);
-      }
+    if (ts.isTypeLiteralNode(decl) && ts.isTypeAliasDeclaration(decl.parent)) return decl.parent.name.text;
+    return this.siteName(decl) ?? this.fail(decl, 'Anonymous object type');
+  }
+
+  /** A class name for an anonymous type, from where it is written: `Owner` + `Property`, an alias, or a variable. */
+  private siteName(node: T.Node): string | null {
+    let p = node.parent;
+    while (p && (ts.isUnionTypeNode(p) || ts.isIntersectionTypeNode(p) || ts.isParenthesizedTypeNode(p) || ts.isArrayTypeNode(p)
+      || ts.isTypeOperatorNode(p) || ts.isParenthesizedExpression(p) || ts.isAsExpression(p) || ts.isSatisfiesExpression(p))) p = p.parent;
+    if (!p) return null;
+    if (ts.isTypeAliasDeclaration(p) || ts.isInterfaceDeclaration(p)) return p.name.text;
+    const named = (n: T.Node): string | null => {
+      if ((ts.isInterfaceDeclaration(n) || ts.isClassDeclaration(n)) && n.name) return n.name.text;
+      if (ts.isTypeLiteralNode(n) || ts.isObjectLiteralExpression(n)) return this.siteName(n);
+      return null;
+    };
+    if ((ts.isPropertySignature(p) || ts.isPropertyDeclaration(p) || ts.isPropertyAssignment(p) || ts.isMethodDeclaration(p)
+      || ts.isMethodSignature(p)) && ts.isIdentifier(p.name)) {
+      const owner = named(p.parent);
+      return owner ? owner + capitalize(p.name.text) : null;
     }
-    return this.fail(decl, 'Anonymous object type');
+    if ((ts.isVariableDeclaration(p) || ts.isFunctionDeclaration(p)) && p.name && ts.isIdentifier(p.name)) {
+      const own = /^[A-Z0-9_]+$/.test(p.name.text) ? pascal(p.name.text.toLowerCase()) : capitalize(p.name.text);
+      let fn: T.Node | undefined = p.parent;
+      while (fn && !ts.isFunctionLike(fn)) fn = fn.parent;
+      if (!fn) return own;
+      const fnName = (fn as T.SignatureDeclaration).name;
+      const outer = ts.isArrowFunction(fn) || ts.isFunctionExpression(fn) || !fnName ? this.siteName(fn) : this.siteName(fnName);
+      return outer ? outer + own : null;
+    }
+    if (ts.isArrowFunction(p) || ts.isFunctionExpression(p)) return this.siteName(p);
+    return null;
   }
 
   /** Imports a generated class into the file being written and returns its simple name. */
   private classRef(decl: T.Node): string {
     const target = ts.isTypeAliasDeclaration(decl) ? decl.type : decl;
     if (!this.isEngineFile(decl.getSourceFile())) this.fail(decl, 'Type from outside the engine');
-    this.require(ts.isTypeLiteralNode(target) && !ts.isTypeAliasDeclaration(target.parent) ? target : decl);
+    if (ts.isTypeLiteralNode(target) && !ts.isTypeAliasDeclaration(target.parent)) {
+      return this.shapeRef(this.typeOf(target), target, this.declName(target));
+    }
+    this.require(decl);
     const name = this.declName(target);
     this.importClass(this.packageOf(decl.getSourceFile()), name);
     return name;
+  }
+
+  private shapeFields(t: T.Type, at: T.Node): Field[] {
+    return t.getProperties().map((p) => ({
+      key: p.getName(),
+      name: javaIdent(p.getName()),
+      type: this.jtype(this.checker.getTypeOfSymbolAtLocation(p, at), at, (p.flags & ts.SymbolFlags.Optional) !== 0),
+    }));
+  }
+
+  private indexValue(t: T.Type, at: T.Node): string | null {
+    const infos = this.checker.getIndexInfosOfType(t);
+    if (!infos.length) return null;
+    if (infos.length > 1 || !this.isStr(infos[0].keyType)) this.fail(at, 'Index signature in an object type');
+    return this.jtype(infos[0].type, at, true);
+  }
+
+  /**
+   * The class for an anonymous object type, an intersection or a mapped type: named after where it is first written, and
+   * shared by types with the same fields, which TypeScript lets values pass between.
+   */
+  private shapeRef(t: T.Type, origin: T.Node, name: string): string {
+    let shape = this.shapeOfType.get(t);
+    if (!shape) {
+      const pkg = this.packageOf(origin.getSourceFile());
+      const structure = this.withFile(this.newFile(pkg, name), () => {
+        const fields = this.shapeFields(t, origin).map((f) => `${f.key}:${f.type}`).sort();
+        return [...fields, `[]:${this.indexValue(t, origin)}`].join(';');
+      });
+      const named = this.shapes.get(`${pkg}.${name}`);
+      if (named && named.structure !== structure) this.fail(origin, `Two different types named ${name}`);
+      const existing = named ?? this.shapesByStructure.get(structure);
+      shape = existing ?? {
+        pkg, name, type: t, origin, structure,
+      };
+      if (!existing) {
+        this.shapes.set(`${pkg}.${name}`, shape);
+        this.shapesByStructure.set(structure, shape);
+        this.shapeQueue.push(shape);
+      }
+      this.shapeOfType.set(t, shape);
+    }
+    this.importClass(shape.pkg, shape.name);
+    return shape.name;
+  }
+
+  private emitShape(s: Shape): JavaFile {
+    const f = this.newFile(s.pkg, s.name);
+    this.withFile(f, () => {
+      const fields = this.shapeFields(s.type, s.origin);
+      f.body = this.dataClassBody(s.name, '', fields, [], fields.map((fl) => fl.name), this.indexValue(s.type, s.origin));
+    });
+    return f;
+  }
+
+  /** For a mapped type from the standard library, such as Pick<X, K>, the type X it maps. */
+  private mappedBase(n: T.Type): T.Type | null {
+    const decl = n.getSymbol()?.declarations?.[0];
+    if (!decl || !ts.isMappedTypeNode(decl) || !decl.getSourceFile().isDeclarationFile) return null;
+    if (n.aliasSymbol && n.aliasTypeArguments?.length && n.aliasSymbol.declarations?.[0]?.getSourceFile().isDeclarationFile) {
+      return n.aliasTypeArguments[0];
+    }
+    const aliasDecl = n.aliasSymbol?.declarations?.[0];
+    if (aliasDecl && ts.isTypeAliasDeclaration(aliasDecl) && ts.isTypeReferenceNode(aliasDecl.type) && aliasDecl.type.typeArguments?.length) {
+      return this.typeOf(aliasDecl.type.typeArguments[0]);
+    }
+    return null;
+  }
+
+  /** The Java type for a mapped type like Partial<X> or Pick<X, K>: X's class where its fields fit, else its own class. */
+  private mappedJtype(n: T.Type, base: T.Type, at: T.Node): string {
+    const baseJ = this.jtype(base, at);
+    const own = this.withFile(this.newFile('', ''), () => this.shapeFields(n, at));
+    const baseFields = this.withFile(this.newFile('', ''), () => this.shapeFields(this.nonNullable(base), at));
+    const fits = own.every((f) => baseFields.some((b) => b.key === f.key && b.type === f.type));
+    if (fits) return baseJ;
+    const aliasDecl = n.aliasSymbol?.declarations?.[0];
+    const engineAlias = aliasDecl && this.isEngineFile(aliasDecl.getSourceFile()) ? n.aliasSymbol!.getName() : null;
+    const baseDecl = this.nonNullable(base).getSymbol()?.declarations?.[0] ?? at;
+    return this.shapeRef(n, aliasDecl && engineAlias ? aliasDecl : baseDecl, engineAlias ?? `${n.aliasSymbol?.getName() ?? 'Mapped'}${baseJ.replace(/<.*$/, '')}`);
   }
 
   private moduleRef(sf: T.SourceFile): string {
@@ -314,7 +442,31 @@ export class Converter {
   }
 
   private isTuple(t: T.Type) {
-    return this.checker.isTupleType(this.nonNullable(t));
+    return this.tupleElements(t) !== null;
+  }
+
+  /**
+   * The element types of a tuple, or of a union of tuples that are each a prefix of the longest, like `[A] | [A, B]`,
+   * which share one Java tuple class whose `length` tells them apart.
+   */
+  private tupleElements(t: T.Type): readonly T.Type[] | null {
+    const ps = this.parts(t);
+    if (!ps.length || !ps.every((p) => this.checker.isTupleType(p))) return null;
+    const lists = ps.map((p) => this.typeArgs(p));
+    const longest = lists.reduce((a, b) => (b.length > a.length ? b : a));
+    return lists.every((l) => l.every((x, i) => x === longest[i])) ? longest : null;
+  }
+
+  /** Whether the Java type is Object: unknown, any, never, or a union of types with nothing in common in Java. */
+  private isOpaque(t: T.Type): boolean {
+    if (t.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown | ts.TypeFlags.Never | ts.TypeFlags.NonPrimitive)) return true;
+    return this.isMixedUnion(t);
+  }
+
+  private isMixedUnion(t: T.Type): boolean {
+    const ps = this.parts(t);
+    if (ps.length < 2 || this.isNum(t) || this.isStr(t) || this.isBool(t) || this.isBigInt(t) || this.isTuple(t)) return false;
+    return !ps.every((p) => (p.flags & ts.TypeFlags.EnumLiteral) !== 0);
   }
 
   private isLibType(t: T.Type, ...names: string[]) {
@@ -377,8 +529,12 @@ export class Converter {
       return this.isDataClass(n.aliasTypeArguments[0]);
     }
     if (this.isRecord(n)) return false;
+    const base = this.mappedBase(n);
+    if (base) return this.isDataClass(base);
+    if (n.isIntersection()) return true;
     const decl = n.getSymbol()?.declarations?.[0];
-    return !!decl && this.isEngineFile(decl.getSourceFile()) && (ts.isInterfaceDeclaration(decl) || ts.isTypeLiteralNode(decl));
+    return !!decl && this.isEngineFile(decl.getSourceFile())
+      && (ts.isInterfaceDeclaration(decl) || ts.isTypeLiteralNode(decl) || ts.isObjectLiteralExpression(decl));
   }
 
   /** `code`, an Object, cast to the Java type for `t` where that has one. */
@@ -436,20 +592,17 @@ export class Converter {
     if (this.isBigInt(t)) return this.use('java.math.BigInteger');
     const ps = this.parts(t);
     if (ps.length === 0) return (t.flags & ts.TypeFlags.Void) ? 'void' : 'Object';
-    if (ps.length > 1) {
-      const enumLike = ps.every((p) => (p.flags & ts.TypeFlags.EnumLiteral) !== 0);
-      if (!enumLike) this.fail(at, `Union type ${this.checker.typeToString(t)}`);
+    const tuple = this.tupleElements(t);
+    if (tuple) {
+      if (tuple.length < 2 || tuple.length > 4) this.fail(at, 'Tuple size');
+      return `${this.rt(`Tuple${tuple.length}`)}<${tuple.map((e) => this.jtype(e, at, true)).join(', ')}>`;
     }
+    if (this.isMixedUnion(t)) return 'Object';
     const n = ps[0];
-    if (n.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown | ts.TypeFlags.NonPrimitive)) return 'Object';
+    if (n.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown | ts.TypeFlags.NonPrimitive | ts.TypeFlags.Never)) return 'Object';
     if (n.flags & ts.TypeFlags.TypeParameter) return n.getSymbol()!.getName();
     if (n.flags & ts.TypeFlags.Index) return 'String';
     if (this.isFloat64Array(n)) return this.rt('Float64Array');
-    if (this.checker.isTupleType(n)) {
-      const els = this.typeArgs(n);
-      if (els.length < 2 || els.length > 4) this.fail(at, 'Tuple size');
-      return `${this.rt(`Tuple${els.length}`)}<${els.map((e) => this.jtype(e, at, true)).join(', ')}>`;
-    }
     if (this.checker.isArrayType(n)) return `${this.use('java.util.List')}<${this.jtype(this.typeArgs(n)[0], at, true)}>`;
     if (this.isMap(n)) {
       const [k, v] = this.typeArgs(n);
@@ -458,21 +611,44 @@ export class Converter {
     const map = this.mapTypes(n);
     if (map) return `${this.use('java.util.Map')}<${this.mapKeyType(map.key, at)}, ${this.jtype(map.value, at, true)}>`;
     const alias = n.aliasSymbol?.getName();
-    if ((alias === 'Partial' || alias === 'Required' || alias === 'Readonly') && n.aliasTypeArguments?.length === 1) {
+    if ((alias === 'Required' || alias === 'Readonly') && n.aliasTypeArguments?.length === 1) {
       return this.jtype(n.aliasTypeArguments[0], at, boxed);
     }
+    const base = this.mappedBase(n);
+    if (base) return this.mappedJtype(n, base, at);
+    if (n.isIntersection()) return this.intersectionJtype(n, at);
     const sig = this.fnSignature(n);
     if (sig) return this.fnType(sig, at);
     const sym = n.getSymbol();
     const decl = sym?.declarations?.[0];
+    if (decl && ts.isObjectLiteralExpression(decl) && this.isEngineFile(decl.getSourceFile())) {
+      return this.shapeRef(n, decl, this.siteName(decl) ?? this.fail(decl, 'Anonymous object type'));
+    }
     if (decl && this.isEngineFile(decl.getSourceFile()) && (ts.isClassDeclaration(decl) || ts.isInterfaceDeclaration(decl)
       || ts.isTypeLiteralNode(decl) || ts.isEnumDeclaration(decl))) {
       const aliasDecl = n.aliasSymbol?.declarations?.[0];
       const name = this.classRef(aliasDecl && ts.isTypeAliasDeclaration(aliasDecl) ? aliasDecl : decl);
-      const args = (n as T.TypeReference).target && (n as T.TypeReference).target !== n ? this.typeArgs(n) : [];
+      const target = (n as T.TypeReference).target;
+      // A class's type arguments end with its `this` type.
+      const args = target && target !== n ? this.typeArgs(n).slice(0, target.typeParameters?.length ?? 0) : [];
       return args.length ? `${name}<${args.map((a) => this.jtype(a, at, true)).join(', ')}>` : name;
     }
     return this.fail(at, `Type ${this.checker.typeToString(t)}`);
+  }
+
+  private intersectionJtype(n: T.IntersectionType, at: T.Node): string {
+    const aliasDecl = n.aliasSymbol?.declarations?.[0];
+    if (aliasDecl && ts.isTypeAliasDeclaration(aliasDecl) && this.isEngineFile(aliasDecl.getSourceFile())) {
+      return this.shapeRef(n, aliasDecl, aliasDecl.name.text);
+    }
+    for (const m of n.types) {
+      const d = m.getSymbol()?.declarations?.[0];
+      if (d && (ts.isTypeLiteralNode(d) || ts.isMappedTypeNode(d)) && this.isEngineFile(d.getSourceFile())) {
+        const name = this.siteName(d);
+        if (name) return this.shapeRef(n, d, name);
+      }
+    }
+    return this.fail(at, `Anonymous intersection type ${this.checker.typeToString(n)}`);
   }
 
   // ---- Type declarations ----
@@ -526,7 +702,7 @@ export class Converter {
       if (types.length > 1) this.fail(decl, 'Interface extending several interfaces');
       ext = ` extends ${this.jtype(this.typeOf(types[0]), types[0])}`;
     }
-    const fields: { key: string, name: string, type: string }[] = [];
+    const fields: Field[] = [];
     for (const m of decl.members) {
       if (ts.isIndexSignatureDeclaration(m)) this.fail(m, 'Index signature in an object type');
       if (!ts.isPropertySignature(m) && !ts.isMethodSignature(m)) this.fail(m, 'Object type member');
@@ -534,30 +710,43 @@ export class Converter {
       const t = ts.isMethodSignature(m) ? this.typeOf(m) : this.checker.getTypeOfSymbolAtLocation(sym, m);
       fields.push({ key: sym.getName(), name: javaIdent(sym.getName()), type: this.jtype(t, m, !!m.questionToken) });
     }
-    const out: string[] = fields.map((fl) => `public ${fl.type} ${fl.name};`);
-    const copyBody = [`${name} c = new ${name}();`, ...this.allFields(decl).map((fl) => `c.${fl} = this.${fl};`), 'return c;'];
-    out.push('', `public ${name} copy() {\n${indent(copyBody.join('\n'))}\n}`);
-    // o[k] and o[k] = v for a computed key k.
-    const boxedOf = (jt: string) => ({ double: 'Double', boolean: 'Boolean' }[jt] ?? jt);
-    const getCases = fields.map((fl) => `case ${javaString(fl.key)}:\n    return this.${fl.name};`);
-    getCases.push(`default:\n    return ${ext ? 'super.get(k)' : 'null'};`);
-    out.push('', `public Object get(String k) {\n${indent(`switch (k) {\n${indent(getCases.join('\n'))}\n}`)}\n}`);
-    const setCases = fields.map((fl) => `case ${javaString(fl.key)}:\n    this.${fl.name} = (${boxedOf(fl.type)}) v;\n    return this;`);
-    setCases.push(`default:\n    ${ext ? 'super.set(k, v);\n    return this;' : `throw ${this.rt('Js')}.error("No property " + k);`}`);
-    const unchecked = fields.some((fl) => fl.type.includes('<') || /^[A-Z]$/.test(fl.type)) ? '@SuppressWarnings("unchecked")\n' : '';
-    out.push('', `${unchecked}public ${name} set(String k, Object v) {\n${indent(`switch (k) {\n${indent(setCases.join('\n'))}\n}`)}\n}`);
     // Inherited fields get setters too, so that a chain of them returns this class.
     const own = new Set(fields.map((fl) => fl.key));
     const inherited = this.typeOf(ts.isInterfaceDeclaration(decl) ? decl.name : decl).getProperties()
       .filter((p) => !own.has(p.getName()))
       .map((p) => ({
+        key: p.getName(),
         name: javaIdent(p.getName()),
         type: this.jtype(this.checker.getTypeOfSymbolAtLocation(p, decl), decl, (p.flags & ts.SymbolFlags.Optional) !== 0),
       }));
+    return this.dataClassBody(name, ext, fields, inherited, this.allFields(decl), null);
+  }
+
+  /** `index` is the Java value type of a string index signature, whose other keys are kept in a map. */
+  private dataClassBody(name: string, ext: string, fields: Field[], inherited: Field[], all: string[], index: string | null) {
+    const out: string[] = fields.map((fl) => `public ${fl.type} ${fl.name};`);
+    if (index) out.push(`public final ${this.use('java.util.Map')}<String, ${index}> $rest = new ${this.use('java.util.LinkedHashMap')}<>();`);
+    const copyBody = [`${name} c = new ${name}();`, ...all.map((fl) => `c.${fl} = this.${fl};`), ...(index ? ['c.$rest.putAll(this.$rest);'] : []), 'return c;'];
+    out.push('', `public ${name} copy() {\n${indent(copyBody.join('\n'))}\n}`);
+    // o[k] and o[k] = v for a computed key k.
+    const boxedOf = (jt: string) => ({ double: 'Double', boolean: 'Boolean' }[jt] ?? jt);
+    const getCases = fields.map((fl) => `case ${javaString(fl.key)}:\n    return this.${fl.name};`);
+    getCases.push(`default:\n    return ${ext ? 'super.get(k)' : index ? 'this.$rest.get(k)' : 'null'};`);
+    out.push('', `@Override\npublic Object get(String k) {\n${indent(`switch (k) {\n${indent(getCases.join('\n'))}\n}`)}\n}`);
+    const setCases = fields.map((fl) => `case ${javaString(fl.key)}:\n    this.${fl.name} = (${boxedOf(fl.type)}) v;\n    return this;`);
+    let setDefault: string;
+    if (ext) setDefault = 'super.set(k, v);\n    return this;';
+    else if (index) setDefault = `this.$rest.put(k, (${index}) v);\n    return this;`;
+    else setDefault = `throw ${this.rt('Js')}.error("No property " + k);`;
+    setCases.push(`default:\n    ${setDefault}`);
+    const generic = (jt: string | null) => !!jt && (jt.includes('<') || /^[A-Z]$/.test(jt));
+    const unchecked = fields.some((fl) => generic(fl.type)) || generic(index) ? '@SuppressWarnings("unchecked")\n' : '';
+    out.push('', `@Override\n${unchecked}public ${name} set(String k, Object v) {\n${indent(`switch (k) {\n${indent(setCases.join('\n'))}\n}`)}\n}`);
     for (const fl of [...fields, ...inherited]) {
       out.push('', `public ${name} set${capitalize(fl.name)}(${fl.type} v) {\n${indent(`this.${fl.name} = v;\nreturn this;`)}\n}`);
     }
-    return `public class ${name}${ext} {\n${indent(out.join('\n'))}\n}\n`;
+    const heritage = ext || ` implements ${this.rt('JsObject')}`;
+    return `public class ${name}${heritage} {\n${indent(out.join('\n'))}\n}\n`;
   }
 
   private allFields(decl: T.InterfaceDeclaration | T.TypeLiteralNode): string[] {
@@ -716,7 +905,8 @@ export class Converter {
       const firstOptional = params.findIndex((p) => p.optional);
       const retType = ret ? this.jtype(ret, node) : '';
       const typeParams = node.typeParameters?.length ? `<${node.typeParameters.map((p) => {
-        const c = p.constraint ? ` extends ${this.jtype(this.typeOf(p.constraint), p)}` : '';
+        const bound = p.constraint ? this.jtype(this.typeOf(p.constraint), p) : 'Object';
+        const c = bound === 'Object' ? '' : ` extends ${bound}`;
         return p.name.text + c;
       }).join(', ')}> ` : '';
       const head = (ps: typeof params) => `${o.override ? '@Override\n' : ''}${o.vis} ${o.isStatic ? 'static ' : ''}${o.isAbstract ? 'abstract ' : ''}${typeParams}${o.isCtor ? '' : `${retType} `}${o.name}(${ps.map((p) => `${p.type} ${p.name}`).join(', ')})`;
@@ -1191,10 +1381,21 @@ export class Converter {
   private equality(a: string, at: T.Type, bNode: T.Expression, negate: boolean, aNode?: T.Expression): string {
     const bt = this.typeOf(bNode);
     const isNullLit = (n: T.Expression) => n.kind === ts.SyntaxKind.NullKeyword || (ts.isIdentifier(n) && n.text === 'undefined');
-    if (isNullLit(bNode)) return `${a} ${negate ? '!=' : '=='} null`;
+    if (isNullLit(bNode)) {
+      // A Java primitive is never null, though JavaScript may give undefined where TypeScript's type says otherwise.
+      if (aNode && (this.isNum(at) || this.isBool(at)) && this.isPrimitive(aNode)) {
+        if (!this.isPure(aNode)) this.fail(aNode, 'Comparing an impure non-nullable value with null');
+        return negate ? 'true' : 'false';
+      }
+      return `${a} ${negate ? '!=' : '=='} null`;
+    }
     if (aNode && isNullLit(aNode)) return `${this.expr(bNode)} ${negate ? '!=' : '=='} null`;
     const b = this.expr(bNode);
     const not = negate ? '!' : '';
+    if (this.isOpaque(at) || this.isOpaque(bt)) {
+      if (ts.isStringLiteralLike(bNode)) return `${not}${b}.equals(${a})`;
+      return `${not}${this.rt('Js')}.same(${a}, ${b})`;
+    }
     if ((this.isNum(at) && this.isNum(bt)) || (this.isBool(at) && this.isBool(bt))) {
       const nullable = this.isNullable(at) || this.isNullable(bt);
       const prim = (aNode ? this.isPrimitive(aNode) : !this.isNullable(at)) || this.isPrimitive(bNode);
@@ -1279,8 +1480,14 @@ export class Converter {
       if (this.isNum(inner) && this.mayBeNull(e.expression) && !this.isNullable(this.typeOf(e))) {
         return `${this.rt('Js')}.num(${this.expr(e.expression)})`;
       }
-      return this.expr(e.expression, expected);
+      // A literal asserted to a type is built as that type.
+      let lit: T.Expression = e.expression;
+      while (ts.isParenthesizedExpression(lit)) lit = lit.expression;
+      const asserted = (ts.isAsExpression(e) || ts.isTypeAssertionExpression(e))
+        && (ts.isObjectLiteralExpression(lit) || ts.isArrayLiteralExpression(lit));
+      return this.expr(e.expression, asserted ? this.typeOf(e) : expected);
     }
+    if (ts.isTypeOfExpression(e)) return `${this.rt('Js')}.typeOf(${this.expr(e.expression)})`;
     if (ts.isNumericLiteral(e)) return javaNumber(Number(e.text));
     if (ts.isBigIntLiteral(e)) return `${this.use('java.math.BigInteger')}.valueOf(${e.text.replace(/n$/, '')}L)`;
     if (ts.isStringLiteralLike(e)) return javaString(e.text);
@@ -1290,8 +1497,8 @@ export class Converter {
     if (e.kind === ts.SyntaxKind.NullKeyword) return 'null';
     if (e.kind === ts.SyntaxKind.ThisKeyword) return this.fn?.isStatic ? this.fn.className : 'this';
     if (e.kind === ts.SyntaxKind.SuperKeyword) return 'super';
-    if (ts.isIdentifier(e)) return this.identifier(e);
-    if (ts.isPropertyAccessExpression(e)) return this.propertyAccess(e);
+    if (ts.isIdentifier(e)) return this.narrowed(e, this.identifier(e));
+    if (ts.isPropertyAccessExpression(e)) return this.narrowed(e, this.propertyAccess(e));
     if (ts.isElementAccessExpression(e)) return this.elementAccess(e);
     if (ts.isCallExpression(e)) return this.call(e);
     if (ts.isNewExpression(e)) return this.newExpr(e);
@@ -1313,6 +1520,32 @@ export class Converter {
     }
     if (ts.isBinaryExpression(e)) return this.binary(e, expected);
     return this.fail(e, `Expression ${ts.SyntaxKind[e.kind]}`);
+  }
+
+  /** A value whose declared Java type is Object, cast to the type TypeScript has narrowed it to here. */
+  /** The symbol an identifier reads, which for a shorthand property `{ x }` is the variable x. */
+  private valueSymbol(e: T.Identifier) {
+    const p = e.parent;
+    if (ts.isShorthandPropertyAssignment(p) && p.name === e) return this.checker.getShorthandAssignmentValueSymbol(p);
+    return this.checker.getSymbolAtLocation(e);
+  }
+
+  private narrowed(e: T.Identifier | T.PropertyAccessExpression, code: string): string {
+    let sym = ts.isIdentifier(e) ? this.valueSymbol(e) : this.checker.getSymbolAtLocation(e.name);
+    if (!sym || code === 'null') return code;
+    if (sym.flags & ts.SymbolFlags.Alias) sym = this.checker.getAliasedSymbol(sym);
+    if (!(sym.flags & (ts.SymbolFlags.Variable | ts.SymbolFlags.Property))) return code;
+    if (!this.isOpaque(this.checker.getTypeOfSymbol(sym))) return code;
+    const t = this.typeOf(e);
+    if (this.isOpaque(t)) return code;
+    let jt: string;
+    try {
+      jt = this.jtype(t, e);
+    } catch (err) {
+      if (err instanceof Unsupported) return code;
+      throw err;
+    }
+    return jt === 'Object' ? code : `((${jt}) ${code})`;
   }
 
   private template(e: T.TemplateExpression): string {
@@ -1338,7 +1571,7 @@ export class Converter {
     if (e.text === 'undefined') return 'null';
     if (e.text === 'Infinity') return 'Double.POSITIVE_INFINITY';
     if (e.text === 'NaN') return 'Double.NaN';
-    let sym = this.checker.getSymbolAtLocation(e);
+    let sym = this.valueSymbol(e);
     if (!sym) return this.fail(e, 'Unresolved identifier');
     if (sym.flags & ts.SymbolFlags.Alias) sym = this.checker.getAliasedSymbol(sym);
     const local = this.names.get(sym);
@@ -1378,12 +1611,15 @@ export class Converter {
       };
       if (consts[name]) return consts[name];
     }
-    if (name === 'length' && (this.isArray(objT) || this.isStr(objT) || this.isTuple(objT))) return `${this.rt('Js')}.length(${this.expr(e.expression)})`;
+    if (name === 'length' && this.isTuple(objT)) return `((double) ${this.paren(e.expression)}.length)`;
+    if (name === 'length' && (this.isArray(objT) || this.isStr(objT))) return `${this.rt('Js')}.length(${this.expr(e.expression)})`;
     if (name === 'length' && this.isFloat64Array(objT)) return `${this.paren(e.expression)}.length()`;
     if (name === 'size' && this.isMap(objT)) return `${this.rt('Js')}.size(${this.expr(e.expression)})`;
     if (this.isRecord(objT)) return `${this.expr(e.expression)}.get(${javaString(name)})`;
     const sym = this.checker.getSymbolAtLocation(e.name);
     const decl = sym?.valueDeclaration ?? sym?.declarations?.[0];
+    // Properties of mapped types have no declaration.
+    if (sym && !decl && this.isDataClass(objT) && this.nonNullable(objT).getProperty(name)) return `${this.expr(e.expression)}.${javaIdent(name)}`;
     if (!sym || !decl) return this.fail(e, 'Unresolved property');
     if (!this.isEngineFile(decl.getSourceFile())) return this.fail(e, `Property ${name} of a library type`);
     if (ts.isEnumMember(decl)) return `${this.classRef(decl.parent)}.${javaIdent(name)}`;
@@ -1425,9 +1661,10 @@ export class Converter {
   }
 
   private lvalue(e: T.Expression): string {
-    if (ts.isIdentifier(e) || ts.isPropertyAccessExpression(e)) {
-      if (ts.isPropertyAccessExpression(e) && this.isGetter(e)) this.fail(e, 'Assignment through an accessor');
-      return this.expr(e);
+    if (ts.isIdentifier(e)) return this.subst.get(e) ?? this.identifier(e);
+    if (ts.isPropertyAccessExpression(e)) {
+      if (this.isGetter(e)) this.fail(e, 'Assignment through an accessor');
+      return this.subst.get(e) ?? this.propertyAccess(e);
     }
     if (ts.isParenthesizedExpression(e)) return this.lvalue(e.expression);
     if (ts.isElementAccessExpression(e) && !this.isSetterTarget(e)) return this.elementAccess(e);
@@ -1716,19 +1953,41 @@ export class Converter {
         return `${this.expr(e.left)} ${e.operatorToken.getText()} ${this.expr(e.right)}`;
       case ts.SyntaxKind.InstanceOfKeyword:
         return `${this.expr(e.left)} instanceof ${this.expr(e.right)}`;
+      case ts.SyntaxKind.InKeyword:
+        return this.inOperator(e);
       default:
         return this.fail(e, `Binary operator ${e.operatorToken.getText()}`);
     }
+  }
+
+  /** `'k' in x`, where the members of x's union type that have k are told apart from the rest by their class. */
+  private inOperator(e: T.BinaryExpression): string {
+    if (!ts.isStringLiteralLike(e.left)) return this.fail(e, 'The in operator with a computed key');
+    const key = e.left.text;
+    const ps = this.parts(this.typeOf(e.right));
+    const raw = (p: T.Type) => this.jtype(p, e).replace(/<.*$/, '');
+    const withKey = ps.filter((p) => p.getProperty(key));
+    const without = ps.filter((p) => !p.getProperty(key));
+    if (!without.length) return 'true';
+    if (!withKey.length) return 'false';
+    const classes = [...new Set(withKey.map(raw))];
+    if (classes.includes('Object') || without.some((p) => classes.includes(raw(p)))) this.fail(e, 'The in operator on types Java cannot tell apart');
+    const x = this.paren(e.right);
+    if (classes.length > 1 && !this.isPure(e.right)) this.fail(e, 'The in operator on an impure value');
+    const checks = classes.map((c) => `${x} instanceof ${c}`);
+    return checks.length > 1 ? `(${checks.join(' || ')})` : checks[0];
   }
 
   private arrayLiteral(e: T.ArrayLiteralExpression, expected?: T.Type): string {
     const ctx = expected ?? this.checker.getContextualType(e) ?? this.typeOf(e);
     const t = this.typeOf(e);
     if (this.isTuple(ctx) || (!this.isArray(ctx) && this.isTuple(t))) {
-      const tt = this.isTuple(ctx) ? this.nonNullable(ctx) : t;
-      const els = this.typeArgs(tt);
-      if (e.elements.length !== els.length) this.fail(e, 'Tuple literal of the wrong length');
-      return `new ${this.rt(`Tuple${els.length}`)}<>(${e.elements.map((x, i) => this.expr(x, els[i])).join(', ')})`;
+      const tt = this.isTuple(ctx) ? ctx : t;
+      const longest = this.tupleElements(tt)!;
+      const member = this.parts(tt).find((p) => this.typeArgs(p).length === e.elements.length);
+      if (!member) this.fail(e, 'Tuple literal of the wrong length');
+      const els = this.typeArgs(member!);
+      return `new ${this.rt(`Tuple${longest.length}`)}<>(${e.elements.map((x, i) => this.expr(x, els[i])).join(', ')})`;
     }
     const at = this.isArray(ctx) ? this.nonNullable(ctx) : t;
     const et = this.isArray(at) ? this.typeArgs(at)[0] : undefined;
@@ -1748,7 +2007,7 @@ export class Converter {
       flush();
       return `${this.rt('JsArray')}.concat(${parts.join(', ')})`;
     }
-    const elJava = et ? this.jtype(et, e, true) : null;
+    const elJava = et && !(et.flags & ts.TypeFlags.Never) ? this.jtype(et, e, true) : null;
     const items = e.elements.map((x) => this.expr(x, et));
     if (!items.length) return elJava ? `${this.rt('JsArray')}.<${elJava}>of()` : `${this.rt('JsArray')}.of()`;
     return elJava && elJava !== 'Object' ? `${this.rt('JsArray')}.<${elJava}>of(${items.join(', ')})` : `${this.rt('JsArray')}.of(${items.join(', ')})`;
@@ -1777,12 +2036,17 @@ export class Converter {
     }
     const cls = this.jtype(target, e);
     let out = `new ${cls}()`;
+    // The type whose fields the object has, which a first spread of a subtype widens, as in JavaScript.
+    let built = target;
     for (const p of e.properties) {
       if (ts.isSpreadAssignment(p)) {
-        if (out !== `new ${cls}()`) this.fail(p, 'Spread after other properties');
-        const st = this.nonNullable(this.typeOf(p.expression));
-        if (this.jtype(st, p) !== cls) this.fail(p, 'Spread of a different type');
-        out = `${this.paren(p.expression)}.copy()`;
+        const st = this.typeOf(p.expression);
+        const first = out === `new ${cls}()` && !this.isNullable(st);
+        if (first && this.jtype(st, p) === cls) out = `${this.paren(p.expression)}.copy()`;
+        else if (first && this.extendsClass(st, cls)) {
+          out = `${this.paren(p.expression)}.copy()`;
+          built = st;
+        } else out = this.spread(out, p, built);
         continue;
       }
       let name: string;
@@ -1807,6 +2071,38 @@ export class Converter {
       out += `.set${capitalize(javaIdent(name))}(${value})`;
     }
     return out;
+  }
+
+  /**
+   * `{ ...src }` into the object `out` of type `target`. Fields the source's type declares as required are copied; the
+   * rest are copied only where the source has them, which covers optional fields and fields of a subtype.
+   */
+  private spread(out: string, p: T.SpreadAssignment, target: T.Type): string {
+    const st = this.nonNullable(this.typeOf(p.expression));
+    if (!this.isDataClass(st)) this.fail(p, 'Spread of a non-object');
+    const always: string[] = [];
+    const present: string[] = [];
+    for (const prop of target.getProperties()) {
+      const sp = st.getProperty(prop.getName());
+      (sp && !(sp.flags & ts.SymbolFlags.Optional) ? always : present).push(javaString(prop.getName()));
+    }
+    const list = (keys: string[]) => (keys.length ? `new String[] {${keys.join(', ')}}` : `${this.rt('JsObject')}.NONE`);
+    return `${this.rt('JsObject')}.spread(${out}, ${this.expr(p.expression)}, ${list(always)}, ${list(present)})`;
+  }
+
+  /** Whether the type is an interface whose generated class extends the Java class `cls`. */
+  private extendsClass(t: T.Type, cls: string): boolean {
+    const n = this.nonNullable(t);
+    const alias = n.aliasSymbol?.getName();
+    if ((alias === 'Required' || alias === 'Readonly') && n.aliasTypeArguments?.length === 1) {
+      return this.extendsClass(n.aliasTypeArguments[0], cls);
+    }
+    const decl = n.getSymbol()?.declarations?.[0];
+    if (!decl || !ts.isInterfaceDeclaration(decl) || !this.isEngineFile(decl.getSourceFile())) return false;
+    return (decl.heritageClauses ?? []).flatMap((h) => h.types).some((h) => {
+      const ht = this.typeOf(h);
+      return this.jtype(ht, h) === cls || this.extendsClass(ht, cls);
+    });
   }
 
   private lambda(e: T.ArrowFunction | T.FunctionExpression, target: T.Type | undefined): string {

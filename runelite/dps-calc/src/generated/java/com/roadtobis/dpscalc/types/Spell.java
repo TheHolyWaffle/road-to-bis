@@ -2,8 +2,9 @@
 package com.roadtobis.dpscalc.types;
 
 import com.roadtobis.dpscalc.runtime.Js;
+import com.roadtobis.dpscalc.runtime.JsObject;
 
-public class Spell {
+public class Spell implements JsObject {
     public String name;
     public String image;
     public double max_hit;
@@ -20,6 +21,7 @@ public class Spell {
         return c;
     }
 
+    @Override
     public Object get(String k) {
         switch (k) {
             case "name":
@@ -37,6 +39,7 @@ public class Spell {
         }
     }
 
+    @Override
     public Spell set(String k, Object v) {
         switch (k) {
             case "name":

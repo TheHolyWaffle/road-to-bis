@@ -94,6 +94,10 @@ public final class Js {
         return toInt32(x) & 0xFFFFFFFFL;
     }
 
+    public static boolean isInteger(double x) {
+        return !Double.isInfinite(x) && x == Math.floor(x);
+    }
+
     public static double trunc(double x) {
         return x < 0 ? Math.ceil(x) : Math.floor(x);
     }
@@ -220,6 +224,38 @@ public final class Js {
             return str((double) (Double) x);
         }
         return x.toString();
+    }
+
+    /** {@code typeof x}, where null reads as undefined. */
+    public static String typeOf(Object x) {
+        if (x == null) {
+            return "undefined";
+        }
+        if (x instanceof Double) {
+            return "number";
+        }
+        if (x instanceof String) {
+            return "string";
+        }
+        if (x instanceof Boolean) {
+            return "boolean";
+        }
+        if (x instanceof java.math.BigInteger) {
+            return "bigint";
+        }
+        if (x instanceof Fn0 || x instanceof Fn1 || x instanceof Fn2 || x instanceof Fn3 || x instanceof Fn4
+            || x instanceof VFn0 || x instanceof VFn1 || x instanceof VFn2 || x instanceof VFn3) {
+            return "function";
+        }
+        return "object";
+    }
+
+    public static String typeOf(double x) {
+        return "number";
+    }
+
+    public static String typeOf(boolean x) {
+        return "boolean";
     }
 
     public static RuntimeException error(String message) {

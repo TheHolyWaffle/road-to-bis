@@ -2,8 +2,9 @@
 package com.roadtobis.dpscalc.types;
 
 import com.roadtobis.dpscalc.runtime.Js;
+import com.roadtobis.dpscalc.runtime.JsObject;
 
-public class PlayerCombatStyle {
+public class PlayerCombatStyle implements JsObject {
     public String name;
     public String displayNameOverride;
     public String type;
@@ -18,6 +19,7 @@ public class PlayerCombatStyle {
         return c;
     }
 
+    @Override
     public Object get(String k) {
         switch (k) {
             case "name":
@@ -33,6 +35,7 @@ public class PlayerCombatStyle {
         }
     }
 
+    @Override
     public PlayerCombatStyle set(String k, Object v) {
         switch (k) {
             case "name":
