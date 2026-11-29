@@ -289,6 +289,8 @@ public final class JsJson {
         final String[] required;
         final int[] requiredSlot;
         final Lazy rest;
+        /** The slots by their keys' hash codes, with open addressing. */
+        final Slot[] table;
 
         DataReader(Type type, Class<? extends JsData> cls) {
             super(type);
@@ -311,6 +313,14 @@ public final class JsJson {
                 slots.put(k, new Slot(k, slots.size(), f));
             }
             rest = restType == null ? null : new Lazy(restType);
+            table = new Slot[Integer.highestOneBit(Math.max(1, slots.size())) * 4];
+            for (Slot slot : slots.values()) {
+                int i = slot.key.hashCode() & (table.length - 1);
+                while (table[i] != null) {
+                    i = (i + 1) & (table.length - 1);
+                }
+                table[i] = slot;
+            }
             JsData o = instance();
             List<String> req = new ArrayList<>();
             List<Integer> reqSlot = new ArrayList<>();
@@ -364,16 +374,17 @@ public final class JsJson {
         }
 
         private void member(Parser p, JsData o, long[] seen) {
-            String name = p.key();
-            p.push(name);
-            Slot slot = slots.get(name);
+            Slot slot = p.key(table);
             if (slot == null) {
+                String name = p.lastKey;
+                p.push(name);
                 if (rest == null) {
                     p.untyped(true);
                 } else {
                     o.set(name, rest.get().read(p));
                 }
             } else {
+                p.push(slot.key);
                 seen[slot.index >> 6] |= 1L << slot.index;
                 Object v = slot.reader.get().read(p);
                 if (v != null || !slot.primitive) {
@@ -508,6 +519,56 @@ public final class JsJson {
             }
             expect(close);
             return true;
+        }
+
+        /** The last key that {@link #key(Slot[])} found no slot for. */
+        String lastKey;
+
+        /** An object's key and the colon after it, as its slot, or null with the key in {@link #lastKey}. */
+        Slot key(Slot[] table) {
+            if (peek() != '"') {
+                throw error("expected a key");
+            }
+            int start = ++i;
+            int h = 0;
+            for (int n = s.length(); i < n; i++) {
+                char c = s.charAt(i);
+                if (c == '"') {
+                    break;
+                }
+                if (c == '\\') {
+                    i = start - 1;
+                    return slotOf(table, key());
+                }
+                h = 31 * h + c;
+            }
+            if (i >= s.length()) {
+                i = start - 1;
+                return slotOf(table, key());
+            }
+            int end = i++;
+            int len = end - start;
+            int mask = table.length - 1;
+            for (int j = h & mask; table[j] != null; j = (j + 1) & mask) {
+                String k = table[j].key;
+                if (k.length() == len && s.regionMatches(start, k, 0, len)) {
+                    expect(':');
+                    return table[j];
+                }
+            }
+            lastKey = s.substring(start, end);
+            expect(':');
+            return null;
+        }
+
+        private Slot slotOf(Slot[] table, String name) {
+            for (Slot slot : table) {
+                if (slot != null && slot.key.equals(name)) {
+                    return slot;
+                }
+            }
+            lastKey = name;
+            return null;
         }
 
         /** An object's key and the colon after it. */
