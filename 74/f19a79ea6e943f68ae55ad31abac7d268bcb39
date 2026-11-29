@@ -1,0 +1,18 @@
+src/components/encounters-panel.tsx
+  h_7743ecf5462a7a 3,17-48,52,54-58,62-64,66-68,70-88
+src/components/loadout-icons.tsx
+  h_7743ecf5462a7a 2,12-14,18-20,29-30,32-39
+src/styles.css
+  h_7743ecf5462a7a 367-378,475-476
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "74f19a79ea6e943f68ae55ad31abac7d268bcb39",
+  "prompts": {},
+  "humans": {
+    "h_7743ecf5462a7a": {
+      "author": "bert.degeyter <787914+TheHolyWaffle@users.noreply.github.com>"
+    }
+  }
+}
