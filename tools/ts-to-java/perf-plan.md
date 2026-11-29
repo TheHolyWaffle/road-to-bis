@@ -35,7 +35,7 @@ From `runelite/dps-calc/bench/results.jsonl`, on the golden cases' loadouts:
 - Running workers:
   - none
 - Coordinator thread: `mcp:launch:3fe7fe51389b379ec3362a05ae74fb0daf63e021f8e5c26a997763ba4c6ac5e6`. Workers notify it via
-  `t3_thread_send` (mode queue). Heartbeat `scheduled-task:9df302ec-2c01-4222-91ad-7e6e54c2c1a1` every 10 min is the fallback.
+  `t3_thread_send` (mode queue). Heartbeat `scheduled-task:9df302ec-2c01-4222-91ad-7e6e54c2c1a1` is the fallback (paused while no workers run).
 - The main thread works on `dpsUs`/`dpsKb` (the optimizer step).
 - 2026-11-29 10:23–11:31: the account's usage limit paused both workers and the main thread; T3 resumed them all.
   T3 thread timestamps are UTC (local time is UTC+1), so compare `updatedAt` with `date -u` before calling a worker
