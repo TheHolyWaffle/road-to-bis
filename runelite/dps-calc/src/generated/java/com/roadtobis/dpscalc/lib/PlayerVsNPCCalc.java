@@ -1822,9 +1822,9 @@ public class PlayerVsNPCCalc extends BaseCalc {
                             epsilon -= chanceOfAction;
                         } else {
                             Float64Array $t4 = JsArray.get(tickHps, tick + delay);
-                            $t4.set(newHp, $t4.get(newHp) + chanceOfAction);
+                            $t4.add(newHp, chanceOfAction);
                             double $t5 = tick + delay;
-                            JsArray.get(attackOnTick, distIx).set($t5, JsArray.get(attackOnTick, distIx).get($t5) + chanceOfAction);
+                            JsArray.get(attackOnTick, distIx).add($t5, chanceOfAction);
                         }
                     }
                 }

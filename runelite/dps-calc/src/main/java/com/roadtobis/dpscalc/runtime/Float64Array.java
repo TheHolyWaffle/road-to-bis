@@ -91,6 +91,20 @@ public final class Float64Array {
         return v;
     }
 
+    /** {@code a[i] += x}: the new value, or NaN out of range, where JavaScript reads undefined and writes nothing. */
+    public double add(double i, double x) {
+        int idx = (int) i;
+        if (idx != i || idx < 0 || idx >= length) {
+            return Double.NaN;
+        }
+        if (idx >= segLo && idx < segHi) {
+            return seg[idx + segShift] += x;
+        }
+        double v = slowGet(idx) + x;
+        slowSet(idx, v);
+        return v;
+    }
+
     private double slowGet(int idx) {
         if (gapVersion == storage.version && idx >= gapLo && idx < gapHi) {
             return 0;

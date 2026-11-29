@@ -269,3 +269,22 @@ export function caseArrayForOfIsLive(): string {
   for (const x of [5, 6].map((n) => n * 2)) seen.push(x);
   return `${seen.join(',')} ${xs.join(',')} ${pairs.map(([k]) => k).join(',')}`;
 }
+
+export function caseTypedArrayAdd(): string {
+  const a = new Float64Array(3);
+  const rows = [a.subarray(0, 2), a.subarray(1)];
+  const w = [0.25, 0.5];
+  a[0] += 1.5;
+  a[1] -= w[1] - 2;
+  a[2]++;
+  --a[2];
+  rows[1][1] += w[0] * 2;
+  const used = (a[0] += 0.5) + ++a[1];
+  a[2]++;
+  const out = a[5] += 1;
+  const neg = new Float64Array(1);
+  neg[0] = -0;
+  neg[0] += 0;
+  neg[0] -= 0;
+  return `${a[0]},${a[1]},${a[2]} ${used} ${out} ${1 / neg[0]} ${rows[0][1]}`;
+}

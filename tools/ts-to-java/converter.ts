@@ -2105,6 +2105,8 @@ export class Converter {
     if (!this.isPure(target.expression) || (ts.isElementAccessExpression(target) && !this.isPure(target.argumentExpression))) {
       this.fail(e, 'Compound assignment to an impure element');
     }
+    const added = this.typedArrayAdd(e, target, k, rhs);
+    if (added) return added;
     const read = this.expr(target);
     const bitwise = Converter.COMPOUND_BITWISE[k];
     let value: string;
@@ -2127,6 +2129,18 @@ export class Converter {
       value = `${read} ${ops[k]} ${r}`;
     }
     return this.assign(target, value, this.stmtExprs.has(e));
+  }
+
+  /** `a[i] += x`, `-=`, `++` or `--` on a Float64Array as one `add`, when reading `x` first is unobservable. */
+  private typedArrayAdd(e: T.Expression, target: ElementTarget, k: T.SyntaxKind, rhs: T.Expression | null): string | null {
+    if (!ts.isElementAccessExpression(target) || !this.isFloat64Array(this.typeOf(target.expression))) return null;
+    const plus = k === ts.SyntaxKind.PlusEqualsToken || k === ts.SyntaxKind.PlusPlusToken;
+    if (!plus && k !== ts.SyntaxKind.MinusEqualsToken && k !== ts.SyntaxKind.MinusMinusToken) return null;
+    if (ts.isPostfixUnaryExpression(e) && !this.stmtExprs.has(e)) return null;
+    if (rhs && (!this.isNum(this.typeOf(rhs)) || !(this.isPure(rhs) || this.isSideEffectFree(rhs)))) return null;
+    const simple = !rhs || ts.isIdentifier(rhs) || ts.isNumericLiteral(rhs) || ts.isPropertyAccessExpression(rhs);
+    const r = !rhs ? '1.0' : simple ? this.expr(rhs) : `(${this.expr(rhs)})`;
+    return `${this.expr(target.expression)}.add(${this.expr(target.argumentExpression)}, ${plus ? r : `-${r}`})`;
   }
 
   /** The element written through a method call by a compound assignment or increment, if `e` is one. */
