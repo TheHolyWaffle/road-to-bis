@@ -2459,6 +2459,19 @@ export class Converter {
     return `${this.rt('JsNumList')}.${boxed ? 'ofBoxed' : 'of'}(${items.join(', ')})`;
   }
 
+  /** Whether `f` is a one-parameter function literal that never returns undefined. */
+  private returnsNumber(f: T.Expression): boolean {
+    if (!(ts.isArrowFunction(f) || ts.isFunctionExpression(f)) || f.parameters.length !== 1) return false;
+    if (!ts.isBlock(f.body)) return !this.mayBeNull(f.body);
+    const returns: (T.Expression | undefined)[] = [];
+    const visit = (n: T.Node) => {
+      if (ts.isReturnStatement(n)) returns.push(n.expression);
+      if (!ts.isFunctionLike(n)) ts.forEachChild(n, visit);
+    };
+    ts.forEachChild(f.body, visit);
+    return returns.length > 0 && returns.every((r) => !!r && !this.mayBeNull(r));
+  }
+
   private jtypeIsDouble(t: T.Type, at: T.Node): boolean {
     return !(t.flags & ts.TypeFlags.Never) && this.jtype(t, at, true) === 'Double';
   }
@@ -2929,7 +2942,9 @@ export class Converter {
           return valueUsed ? `${JsArray()}.push(${obj()}, ${cb(0)})` : `${obj()}.add(${cb(0)})`;
         case 'map': case 'filter': case 'some': case 'every': case 'find': case 'findIndex': case 'forEach':
           if (a.length !== 1) this.fail(e, `${name} with a thisArg`);
-          if (name === 'map' && this.isNumArray(e)) return `${JsArray()}.mapNum(${this.expr(objNode)}, ${cb(0)})`;
+          if (name === 'map' && this.isNumArray(e)) {
+            return `${JsArray()}.${this.returnsNumber(a[0]) ? 'mapNum' : 'mapNumBoxed'}(${this.expr(objNode)}, ${cb(0)})`;
+          }
           return `${JsArray()}.${name}(${this.expr(objNode)}, ${cb(0)})`;
         case 'reduce':
           return `${JsArray()}.reduce(${this.expr(objNode)}, ${a.map((_, i) => cb(i)).join(', ')})`;

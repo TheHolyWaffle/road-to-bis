@@ -46,3 +46,13 @@ export function caseReduce(): string {
   const mapped = xs.map((x, i) => x * i);
   return [xs.reduce((a, b) => a + b, 0), mapped.join(','), xs.filter((x) => !Number.isNaN(x)).reduce((a, b) => a + b)].join(' ');
 }
+
+export function caseMapMaybeUndefined(): string {
+  const xs: number[] = [1, 2, 3];
+  const opt = xs.map((x) => (x > 2 ? undefined : x * 2));
+  const block = xs.map((x) => {
+    if (x === 2) return -0;
+    return x / 2;
+  });
+  return [opt.join(';'), opt.includes(undefined), 1 / block[1]].join(',');
+}

@@ -156,8 +156,18 @@ public final class JsArray {
         return a.size();
     }
 
-    /** {@code a.map(f)} where f returns numbers. */
-    public static <T> List<Double> mapNum(List<T> a, Fn0<Double> f) {
+    /** {@code a.map(f)} where f always returns a number. */
+    public static <T> List<Double> mapNum(List<T> a, NumFn1<? super T> f) {
+        JsNumList r = new JsNumList(a.size());
+        for (int i = 0, n = a.size(); i < n && i < a.size(); i++) {
+            T x = a.get(i);
+            r.push(f.apply(x));
+        }
+        return r;
+    }
+
+    /** {@code a.map(f)} where f returns a number or undefined. */
+    public static <T> List<Double> mapNumBoxed(List<T> a, Fn0<Double> f) {
         JsNumList r = new JsNumList(a.size());
         for (int i = 0; i < a.size(); i++) {
             r.add(f.apply());
@@ -165,7 +175,7 @@ public final class JsArray {
         return r;
     }
 
-    public static <T> List<Double> mapNum(List<T> a, Fn1<? super T, Double> f) {
+    public static <T> List<Double> mapNumBoxed(List<T> a, Fn1<? super T, Double> f) {
         JsNumList r = new JsNumList(a.size());
         for (int i = 0, n = a.size(); i < n && i < a.size(); i++) {
             T x = a.get(i);
@@ -174,7 +184,7 @@ public final class JsArray {
         return r;
     }
 
-    public static <T> List<Double> mapNum(List<T> a, Fn2<? super T, Double, Double> f) {
+    public static <T> List<Double> mapNumBoxed(List<T> a, Fn2<? super T, Double, Double> f) {
         JsNumList r = new JsNumList(a.size());
         for (int i = 0; i < a.size(); i++) {
             r.add(f.apply(a.get(i), (double) i));
