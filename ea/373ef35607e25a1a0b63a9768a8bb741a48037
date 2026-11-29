@@ -1,0 +1,28 @@
+package.json
+  h_7743ecf5462a7a 20-21
+runelite/dps-calc/build.gradle.kts
+  h_7743ecf5462a7a 36-54
+runelite/dps-calc/src/test/java/com/roadtobis/dpscalc/Bench.java
+  h_7743ecf5462a7a 1-172
+runelite/dps-calc/src/test/java/com/roadtobis/dpscalc/Golden.java
+  h_7743ecf5462a7a 73-75
+runelite/dps-calc/src/test/java/com/roadtobis/dpscalc/Inexact.java
+  h_7743ecf5462a7a 1-43
+tools/ts-to-java/bench.ts
+  h_7743ecf5462a7a 1-90
+tools/ts-to-java/jfr-top.ts
+  h_7743ecf5462a7a 1-59
+tools/ts-to-java/perf-plan.md
+  h_7743ecf5462a7a 1-35
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ea373ef35607e25a1a0b63a9768a8bb741a48037",
+  "prompts": {},
+  "humans": {
+    "h_7743ecf5462a7a": {
+      "author": "bert.degeyter <787914+TheHolyWaffle@users.noreply.github.com>"
+    }
+  }
+}
