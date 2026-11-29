@@ -85,7 +85,7 @@ public class NPCVsPlayerCalc extends BaseCalc {
         }
         if (this.isWearingJusticiarArmour()) {
             double reduction = 1.0 - bonus / 3000.0;
-            dist = new AttackDistribution(JsArray.<HitDistribution>of(new HitDistribution(JsArray.concat(JsArray.map(JsArray.get(dist.dists, 0.0).hits, h -> new WeightedHit(h.probability, JsArray.map(h.hitsplats, s -> new Hitsplat(Js.trunc(s.damage * reduction), s.accurate))))))));
+            dist = new AttackDistribution(JsArray.<HitDistribution>of(new HitDistribution(JsArray.concat(JsArray.map(JsArray.get(dist.dists, 0).hits, h -> new WeightedHit(h.probability, JsArray.map(h.hitsplats, s -> new Hitsplat(Js.trunc(s.damage * reduction), s.accurate))))))));
         }
         if (this.wearing("Rondache")) {
             dist = dist.transform(HitDistModule.flatAddTransformer(-(2.0)), new TransformOpts().setTransformInaccurate(false));

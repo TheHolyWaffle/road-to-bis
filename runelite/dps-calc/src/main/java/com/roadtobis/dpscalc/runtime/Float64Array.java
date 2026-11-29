@@ -82,6 +82,46 @@ public final class Float64Array {
         return length;
     }
 
+    public int intLength() {
+        return length;
+    }
+
+    /** {@code a[i]} for an int index. */
+    public double get(int idx) {
+        if (idx < 0 || idx >= length) {
+            return Double.NaN;
+        }
+        if (idx >= segLo && idx < segHi) {
+            return seg[idx + segShift];
+        }
+        return slowGet(idx);
+    }
+
+    /** {@code a[i] = v} for an int index. */
+    public double set(int idx, double v) {
+        if (idx >= 0 && idx < length) {
+            if (idx >= segLo && idx < segHi) {
+                seg[idx + segShift] = v;
+            } else {
+                slowSet(idx, v);
+            }
+        }
+        return v;
+    }
+
+    /** {@code a[i] += x} for an int index. */
+    public double add(int idx, double x) {
+        if (idx < 0 || idx >= length) {
+            return Double.NaN;
+        }
+        if (idx >= segLo && idx < segHi) {
+            return seg[idx + segShift] += x;
+        }
+        double v = slowGet(idx) + x;
+        slowSet(idx, v);
+        return v;
+    }
+
     /** {@code a[i]}; out of range, where JavaScript reads undefined, this reads NaN. */
     public double get(double i) {
         int idx = (int) i;

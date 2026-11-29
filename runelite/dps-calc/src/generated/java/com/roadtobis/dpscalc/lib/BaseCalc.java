@@ -610,10 +610,10 @@ public class BaseCalc {
         }
         if (this.opts.usingSpecialAttack) {
             if ("Manual Cast".equals(this.player.style.stance)) {
-                this.player = this.player.copy().setStyle(JsArray.get(UtilsModule.getCombatStylesForCategory(Js.or((eq.weapon == null ? null : eq.weapon.category), EquipmentCategory.UNARMED)), 0.0)).setSpell(null);
+                this.player = this.player.copy().setStyle(JsArray.get(UtilsModule.getCombatStylesForCategory(Js.or((eq.weapon == null ? null : eq.weapon.category), EquipmentCategory.UNARMED)), 0)).setSpell(null);
             }
             if (JsArray.includes($CONST45, Js.or((eq.weapon == null ? null : eq.weapon.name), ""))) {
-                this.player = this.player.copy().setStyle(JsArray.get(UtilsModule.getCombatStylesForCategory(EquipmentCategory.POWERED_STAFF), 0.0)).setSpell(null);
+                this.player = this.player.copy().setStyle(JsArray.get(UtilsModule.getCombatStylesForCategory(EquipmentCategory.POWERED_STAFF), 0)).setSpell(null);
             }
         }
         if (!(JsArray.includes(ConstantsModule.CAST_STANCES, this.player.style.stance))) {

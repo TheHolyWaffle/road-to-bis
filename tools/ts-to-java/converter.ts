@@ -1280,9 +1280,10 @@ export class Converter {
     if (ts.isForStatement(s)) {
       return [this.scoped(() => {
         let init = '';
+        this.intLoopCounter(s);
         if (s.initializer) {
           if (ts.isVariableDeclarationList(s.initializer)) {
-            const decls = s.initializer.declarations.flatMap((d) => this.varDecl(d));
+            const decls = s.initializer.declarations.flatMap((d) => this.intDecl(d) ?? this.varDecl(d));
             if (decls.length !== 1) this.fail(s.initializer, 'For loop with several declarations');
             init = decls[0].replace(/;$/, '');
           } else init = this.expr(s.initializer);
@@ -1426,15 +1427,21 @@ export class Converter {
     }
     const i = this.temp('i');
     let binds: string[];
+    const indexBinding = kind === 'keys' ? d : kind === 'entries' && ts.isArrayBindingPattern(d.name) ? d.name.elements[0] : undefined;
+    const intIndex = indexBinding && !ts.isOmittedExpression(indexBinding) && ts.isIdentifier(indexBinding.name)
+      ? this.checker.getSymbolAtLocation(indexBinding.name)! : null;
+    if (intIndex && this.onlyWrittenBy(intIndex, s, undefined)) this.intLocals.set(intIndex, [0, Converter.INT_MAX - 9]);
+    const indexValue = intIndex && this.intLocals.has(intIndex) ? i : `(double) ${i}`;
     if (kind === 'entries') {
       if (!ts.isArrayBindingPattern(d.name)) this.fail(d, 'Typed array entry without a binding pattern');
       const els = (d.name as T.ArrayBindingPattern).elements;
-      binds = this.bindPattern(d.name, [`(double) ${i}`, `${arr}.get(${i})`], els.map((el) => this.typeOf(el)));
+      binds = this.bindPattern(d.name, [indexValue, `${arr}.get(${i})`], els.map((el) => this.typeOf(el)));
+      if (indexValue === i) binds[0] = binds[0].replace(/^double /, 'int ');
     } else {
-      const value = kind === 'keys' ? `(double) ${i}` : `${arr}.get(${i})`;
+      const value = kind === 'keys' ? indexValue : `${arr}.get(${i})`;
       if (!ts.isIdentifier(d.name)) this.fail(d, 'Destructured typed array element');
       const name = this.declareLocal(this.checker.getSymbolAtLocation(d.name)!, (d.name as T.Identifier).text);
-      binds = [`double ${name} = ${value};`];
+      binds = [`${value === i ? 'int' : 'double'} ${name} = ${value};`];
     }
     const valueName = kind === 'keys' ? undefined
       : kind === 'entries' ? (d.name as T.ArrayBindingPattern).elements[1] : d;
@@ -1595,6 +1602,15 @@ export class Converter {
     const jts = new Set(found.map((t) => this.jtype(t, d, true)));
     if (jts.size > 1) this.fail(d, `Local whose type evolves through ${[...jts].join(', ')}`);
     return found.find((t) => this.isNullable(t)) ?? found[0];
+  }
+
+  /** The declaration of an int local, `init` its initializer as Java int code. */
+  private intDecl(d: T.VariableDeclaration, init?: string): string[] | null {
+    if (!ts.isIdentifier(d.name)) return null;
+    const sym = this.checker.getSymbolAtLocation(d.name)!;
+    if (!this.intLocals.has(sym)) return null;
+    const value = init ?? this.intForm(d.initializer!)!.code;
+    return [`int ${this.declareLocal(sym, d.name.text)} = ${value};`];
   }
 
   private varDecl(d: T.VariableDeclaration): string[] {
@@ -1914,7 +1930,11 @@ export class Converter {
     if (e.kind === ts.SyntaxKind.NullKeyword) return 'null';
     if (e.kind === ts.SyntaxKind.ThisKeyword) return this.fn?.isStatic ? this.fn.className : 'this';
     if (e.kind === ts.SyntaxKind.SuperKeyword) return 'super';
-    if (ts.isIdentifier(e)) return this.checkedRead(e, this.narrowed(e, this.identifier(e)), expected);
+    if (ts.isIdentifier(e)) {
+      const sym = this.valueSymbol(e);
+      if (sym && this.intLocals.has(sym)) return `(double) ${this.names.get(sym)}`;
+      return this.checkedRead(e, this.narrowed(e, this.identifier(e)), expected);
+    }
     if (ts.isPropertyAccessExpression(e)) return this.checkedRead(e, this.narrowed(e, this.propertyAccess(e)), expected);
     if (ts.isElementAccessExpression(e)) return this.checkedRead(e, this.elementAccess(e), expected);
     if (ts.isCallExpression(e)) return this.call(e);
@@ -2127,8 +2147,8 @@ export class Converter {
       if (!ts.isNumericLiteral(idx)) this.fail(e, 'Tuple element with a computed index');
       return `${this.expr(e.expression)}.e${Number((idx as T.NumericLiteral).text)}`;
     }
-    if (this.isFloat64Array(objT)) return `${this.expr(e.expression)}.get(${this.expr(idx)})`;
-    if (this.isArray(objT)) return `${this.rt('JsArray')}.get(${this.expr(e.expression)}, ${this.expr(idx)})`;
+    if (this.isFloat64Array(objT)) return `${this.expr(e.expression)}.get(${this.index(idx)})`;
+    if (this.isArray(objT)) return `${this.rt('JsArray')}.get(${this.expr(e.expression)}, ${this.index(idx)})`;
     const map = this.mapTypes(objT);
     if (map) return `${this.expr(e.expression)}.get(${this.mapKey(map.key, idx)})`;
     if (this.isMap(objT)) return `${this.expr(e.expression)}.get(${this.expr(idx)})`;
@@ -2171,8 +2191,8 @@ export class Converter {
         return `${obj}.put(${javaString(target.name.text)}, ${value})`;
       }
       const idx = target.argumentExpression;
-      if (this.isFloat64Array(ot)) return `${obj}.set(${this.expr(idx)}, ${value})`;
-      if (this.isArray(ot)) return `${this.rt('JsArray')}.set(${obj}, ${this.expr(idx)}, ${value})`;
+      if (this.isFloat64Array(ot)) return `${obj}.set(${this.index(idx)}, ${value})`;
+      if (this.isArray(ot)) return `${this.rt('JsArray')}.set(${obj}, ${this.index(idx)}, ${value})`;
       if (!isStmt) this.fail(target, 'Assignment to a computed key used as a value');
       const map = this.mapTypes(ot);
       if (map) return `${obj}.put(${this.mapKey(map.key, idx)}, ${value})`;
@@ -2222,7 +2242,139 @@ export class Converter {
     if (rhs && (!this.isNum(this.typeOf(rhs)) || !(this.isPure(rhs) || this.isSideEffectFree(rhs)))) return null;
     const simple = !rhs || ts.isIdentifier(rhs) || ts.isNumericLiteral(rhs) || ts.isPropertyAccessExpression(rhs);
     const r = !rhs ? '1.0' : simple ? this.expr(rhs) : `(${this.expr(rhs)})`;
-    return `${this.expr(target.expression)}.add(${this.expr(target.argumentExpression)}, ${plus ? r : `-${r}`})`;
+    return `${this.expr(target.expression)}.add(${this.index(target.argumentExpression)}, ${plus ? r : `-${r}`})`;
+  }
+
+  // ---- Int locals ----
+
+  /** Number locals that always hold an integer in int range, so are Java ints, with the range of their values. */
+  private readonly intLocals = new Map<T.Symbol, [number, number]>();
+
+  private static readonly INT_MIN = -2147483648;
+
+  private static readonly INT_MAX = 2147483647;
+
+  /** Java int code for an expression that is always an integer in int range, with its range, or null. */
+  private intForm(e: T.Expression): { code: string, lo: number, hi: number } | null {
+    if (ts.isParenthesizedExpression(e)) {
+      const r = this.intForm(e.expression);
+      return r && { ...r, code: `(${r.code})` };
+    }
+    if (ts.isNumericLiteral(e)) {
+      const v = Number(e.text);
+      return Number.isInteger(v) && v >= Converter.INT_MIN && v <= Converter.INT_MAX ? { code: String(v), lo: v, hi: v } : null;
+    }
+    if (ts.isPrefixUnaryExpression(e) && e.operator === ts.SyntaxKind.MinusToken && ts.isNumericLiteral(e.operand)) {
+      const v = -Number(e.operand.text);
+      return Number.isInteger(v) && v !== 0 && v >= Converter.INT_MIN ? { code: `(${v})`, lo: v, hi: v } : null;
+    }
+    if (ts.isIdentifier(e)) {
+      const sym = this.valueSymbol(e);
+      const range = sym && this.intLocals.get(sym);
+      return range ? { code: this.names.get(sym!)!, lo: range[0], hi: range[1] } : null;
+    }
+    if (ts.isPropertyAccessExpression(e) && e.name.text === 'length' && !e.questionDotToken && !this.subst.has(e)) {
+      const ot = this.typeOf(e.expression);
+      if (this.isNullable(ot) || this.isTuple(ot)) return null;
+      if (this.isFloat64Array(ot)) return { code: `${this.paren(e.expression)}.intLength()`, lo: 0, hi: Converter.INT_MAX - 8 };
+      if (this.checker.isArrayType(ot)) return { code: `${this.paren(e.expression)}.size()`, lo: 0, hi: Converter.INT_MAX };
+      if (this.isStr(ot)) return { code: `${this.paren(e.expression)}.length()`, lo: 0, hi: Converter.INT_MAX };
+      return null;
+    }
+    if (ts.isBinaryExpression(e) && (e.operatorToken.kind === ts.SyntaxKind.PlusToken || e.operatorToken.kind === ts.SyntaxKind.MinusToken)) {
+      const a = this.intForm(e.left);
+      const b = a && this.intForm(e.right);
+      if (!a || !b) return null;
+      const plus = e.operatorToken.kind === ts.SyntaxKind.PlusToken;
+      const lo = plus ? a.lo + b.lo : a.lo - b.hi;
+      const hi = plus ? a.hi + b.hi : a.hi - b.lo;
+      if (lo < Converter.INT_MIN || hi > Converter.INT_MAX) return null;
+      const r = ts.isBinaryExpression(e.right) ? `(${b.code})` : b.code;
+      return { code: `${a.code} ${plus ? '+' : '-'} ${r}`, lo, hi };
+    }
+    return null;
+  }
+
+  /** An index for a Java int overload where it is an int, else the number. */
+  private index(e: T.Expression): string {
+    return this.intForm(e)?.code ?? this.expr(e);
+  }
+
+  /** Whether every reference to a local is in its own function, and only `allowed` writes it. */
+  private onlyWrittenBy(sym: T.Symbol, scope: T.Node, allowed: T.Node | undefined): boolean {
+    if (this.fn?.refs.has(sym)) return false;
+    const fn = this.enclosingFn(scope);
+    return Converter.refsTo(this.enclosingFn(scope), sym, this.checker).every((r) => this.enclosingFn(r) === fn
+      && (!Converter.isWriteTarget(r) || (!!allowed && r.pos >= allowed.pos && r.end <= allowed.end)));
+  }
+
+  /**
+   * Registers a for loop's counter as an int local when it starts at an int, moves only in the incrementor by a
+   * constant, and a conjunct of the condition bounds it by an int, so that it stays in int range.
+   */
+  private intLoopCounter(s: T.ForStatement): void {
+    const list = s.initializer;
+    if (!list || !ts.isVariableDeclarationList(list) || list.declarations.length !== 1 || !s.condition || !s.incrementor) return;
+    const d = list.declarations[0];
+    if (!ts.isIdentifier(d.name) || !d.initializer) return;
+    const t = this.typeOf(d.name);
+    if (!this.isNum(t) || this.isNullable(t)) return;
+    const sym = this.checker.getSymbolAtLocation(d.name)!;
+    const isI = (x: T.Expression) => ts.isIdentifier(x) && this.checker.getSymbolAtLocation(x) === sym;
+    const inc = s.incrementor;
+    let step: number;
+    if ((ts.isPrefixUnaryExpression(inc) || ts.isPostfixUnaryExpression(inc)) && isI(inc.operand)) {
+      if (inc.operator === ts.SyntaxKind.PlusPlusToken) step = 1;
+      else if (inc.operator === ts.SyntaxKind.MinusMinusToken) step = -1;
+      else return;
+    } else if (ts.isBinaryExpression(inc) && isI(inc.left) && ts.isNumericLiteral(inc.right)
+      && (inc.operatorToken.kind === ts.SyntaxKind.PlusEqualsToken || inc.operatorToken.kind === ts.SyntaxKind.MinusEqualsToken)) {
+      const c = Number(inc.right.text);
+      if (!Number.isInteger(c) || c < 1 || c > 1 << 20) return;
+      step = inc.operatorToken.kind === ts.SyntaxKind.PlusEqualsToken ? c : -c;
+    } else return;
+    if (!this.onlyWrittenBy(sym, s, inc)) return;
+    const init = this.intForm(d.initializer);
+    if (!init) return;
+    const conjuncts: T.Expression[] = [];
+    const split = (c: T.Expression) => {
+      while (ts.isParenthesizedExpression(c)) c = c.expression;
+      if (ts.isBinaryExpression(c) && c.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken) {
+        split(c.left);
+        split(c.right);
+      } else conjuncts.push(c);
+    };
+    split(s.condition);
+    const flip: Partial<Record<T.SyntaxKind, T.SyntaxKind>> = {
+      [ts.SyntaxKind.LessThanToken]: ts.SyntaxKind.GreaterThanToken,
+      [ts.SyntaxKind.LessThanEqualsToken]: ts.SyntaxKind.GreaterThanEqualsToken,
+      [ts.SyntaxKind.GreaterThanToken]: ts.SyntaxKind.LessThanToken,
+      [ts.SyntaxKind.GreaterThanEqualsToken]: ts.SyntaxKind.LessThanEqualsToken,
+    };
+    for (const c of conjuncts) {
+      if (!ts.isBinaryExpression(c) || flip[c.operatorToken.kind] === undefined) continue;
+      let op = c.operatorToken.kind;
+      let bound = c.right;
+      if (isI(c.right) && !isI(c.left)) {
+        op = flip[op]!;
+        bound = c.left;
+      } else if (!isI(c.left)) continue;
+      if (Converter.refsTo(bound, sym, this.checker).length) continue;
+      const b = this.intForm(bound);
+      if (!b) continue;
+      let range: [number, number] | null = null;
+      if (step > 0 && (op === ts.SyntaxKind.LessThanToken || op === ts.SyntaxKind.LessThanEqualsToken)) {
+        const last = op === ts.SyntaxKind.LessThanToken ? b.hi - 1 : b.hi;
+        range = [init.lo, Math.max(init.hi, last + step)];
+      } else if (step < 0 && (op === ts.SyntaxKind.GreaterThanToken || op === ts.SyntaxKind.GreaterThanEqualsToken)) {
+        const last = op === ts.SyntaxKind.GreaterThanToken ? b.lo + 1 : b.lo;
+        range = [Math.min(init.lo, last + step), init.hi];
+      }
+      if (range && range[0] >= Converter.INT_MIN && range[1] <= Converter.INT_MAX) {
+        this.intLocals.set(sym, range);
+        return;
+      }
+    }
   }
 
   // ---- Register promotion of typed-array sums ----
@@ -2617,6 +2769,9 @@ export class Converter {
         const negate = k === ts.SyntaxKind.ExclamationEqualsEqualsToken || k === ts.SyntaxKind.ExclamationEqualsToken;
         const loose = k === ts.SyntaxKind.EqualsEqualsToken || k === ts.SyntaxKind.ExclamationEqualsToken;
         if (loose && !isNullLit(e.left) && !isNullLit(e.right)) this.fail(e, 'Loose equality');
+        const il = this.intForm(e.left);
+        const ir = il && this.intForm(e.right);
+        if (il && ir) return `${il.code} ${negate ? '!=' : '=='} ${ir.code}`;
         return this.equality(this.expr(e.left), lt, e.right, negate, e.left);
       }
       case ts.SyntaxKind.AmpersandAmpersandToken:
@@ -2663,6 +2818,11 @@ export class Converter {
       case ts.SyntaxKind.LessThanEqualsToken:
       case ts.SyntaxKind.GreaterThanEqualsToken:
         if (!this.isNum(lt) || !this.isNum(rt)) this.fail(e, 'Comparison of non-numbers');
+        {
+          const il = this.intForm(e.left);
+          const ir = il && this.intForm(e.right);
+          if (il && ir) return `${il.code} ${e.operatorToken.getText()} ${ir.code}`;
+        }
         return `${this.expr(e.left)} ${e.operatorToken.getText()} ${this.expr(e.right)}`;
       case ts.SyntaxKind.InstanceOfKeyword:
         return `${this.expr(e.left)} instanceof ${this.expr(e.right)}`;

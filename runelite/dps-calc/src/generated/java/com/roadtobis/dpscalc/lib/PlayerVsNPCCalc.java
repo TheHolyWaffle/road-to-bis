@@ -1200,14 +1200,14 @@ public class PlayerVsNPCCalc extends BaseCalc {
         if (this.isUsingMeleeStyle() && this.wearing("Crimson kisten") && this.opts.usingSpecialAttack) {
             HitDistribution effectDist = new HitDistribution(JsArray.<WeightedHit>of());
             effectDist.addHit(new WeightedHit(Js.pow((1.0 - acc), 4.0), JsArray.<Hitsplat>of(Hitsplat.INACCURATE)));
-            for (double i = 0.0; i < 4.0; i++) {
-                double chanceThisProc = MathModule.binomal(acc, i + 1.0, 4.0);
-                double effectMin = Js.trunc(max * (70.0 + (i * 20.0)) / 100.0);
-                double effectMax = Js.trunc(max * (110.0 + (i * 20.0)) / 100.0);
-                if (i == 0.0) {
+            for (int i = 0; i < 4; i++) {
+                double chanceThisProc = MathModule.binomal(acc, (double) i + 1.0, 4.0);
+                double effectMin = Js.trunc(max * (70.0 + ((double) i * 20.0)) / 100.0);
+                double effectMax = Js.trunc(max * (110.0 + ((double) i * 20.0)) / 100.0);
+                if (i == 0) {
                     this.track(DetailKey.MIN_HIT_SPEC, effectMin, Js.str(max) + " * 70 / 100 = " + Js.str(effectMin));
                 }
-                if (i == 3.0) {
+                if (i == 3) {
                     this.track(DetailKey.MAX_HIT_SPEC, effectMax, Js.str(max) + " * 170 / 100 = " + Js.str(effectMax));
                 }
                 effectDist.addHits(HitDistribution.linear(1.0, effectMin, effectMax).scaleProbability(chanceThisProc).hits);
@@ -1440,7 +1440,7 @@ public class PlayerVsNPCCalc extends BaseCalc {
             double effectDef = this.trackFactor(DetailKey.NPC_DEFENCE_BRIMSTONE, this.getNPCDefenceRoll(), new TupleDD(9.0, 10.0));
             AttackDistribution effectDist = this.noInitSubCalc(this.player, this.monster, new PartialInternalOpts().setLoadoutName("" + this.opts.loadoutName + "/brimstone").setOverrides(new CalcOptsOverrides().setDefenceRoll(effectDef))).getAttackerDist();
             List<HitDistribution> zippedDists = JsArray.<HitDistribution>of();
-            for (double i = 0.0; i < Js.length(dist.dists); i++) {
+            for (int i = 0; i < dist.dists.size(); i++) {
                 zippedDists.add(new HitDistribution(JsArray.concat(JsArray.get(dist.dists, i).scaleProbability(1.0 - effectChance).hits, JsArray.get(effectDist.dists, i).scaleProbability(effectChance).hits)));
             }
             dist = new AttackDistribution(zippedDists).flatten();
@@ -1701,7 +1701,7 @@ public class PlayerVsNPCCalc extends BaseCalc {
     public double getHtk() {
         AttackDistribution dist = this.getDistribution();
         List<AttackDistributionAsHistogram> hist = dist.asHistogram();
-        if (hist == null || JsArray.get(hist, 0.0) == null || false) {
+        if (hist == null || JsArray.get(hist, 0) == null || false) {
             throw Js.error("empty hist1");
         }
         double startHp = this.monster.inputs.monsterCurrentHp;
@@ -1718,7 +1718,7 @@ public class PlayerVsNPCCalc extends BaseCalc {
                     val += p.value * htk.get(hp - hit);
                 }
             }
-            htk.set(hp, val / (1.0 - JsArray.get(hist, 0.0).value));
+            htk.set(hp, val / (1.0 - JsArray.get(hist, 0).value));
         }
         return htk.get(startHp);
     }
@@ -1775,13 +1775,13 @@ public class PlayerVsNPCCalc extends BaseCalc {
         List<List<TupleOD<WeightedHit>>> dists = JsArray.<List<TupleOD<WeightedHit>>>of(playerDist);
         List<Float64Array> attackOnTick = JsArray.map(dists, () -> new Float64Array(iterMax + 1.0));
         JsArray.forEach(attackOnTick, arr -> {
-            arr.set(1.0, 1.0);
+            arr.set(1, 1.0);
         });
         double h = iterMax + 20.0;
         double w = this.monster.skills.hp + 1.0;
         Float64Array tickHpsRoot = new Float64Array(h * w);
         List<Float64Array> tickHps = JsArray.map(D3.range(0.0, h), i -> tickHpsRoot.subarray(w * i, w * (i + 1.0)));
-        JsArray.get(tickHps, 1.0).set(Js.or(this.monster.inputs.monsterCurrentHp, this.monster.skills.hp), 1.0);
+        JsArray.get(tickHps, 1).set(Js.or(this.monster.inputs.monsterCurrentHp, this.monster.skills.hp), 1.0);
         JsNumberMap ttks = new JsNumberMap();
         double epsilon = 1.0;
         boolean recalcDistOnHp = this.distIsCurrentHpDependent(this.player, this.monster);
@@ -1793,7 +1793,7 @@ public class PlayerVsNPCCalc extends BaseCalc {
             }
         }
         for (double tick = 1.0; tick <= iterMax && epsilon >= ConstantsModule.TTK_DIST_EPSILON; tick++) {
-            for (double distIx = 0.0; distIx < Js.length(dists); distIx++) {
+            for (int distIx = 0; distIx < dists.size(); distIx++) {
                 double distProb = JsArray.get(attackOnTick, distIx).get(tick);
                 if (distProb == 0.0) {
                     continue;
@@ -1804,7 +1804,7 @@ public class PlayerVsNPCCalc extends BaseCalc {
                 double $pk1 = Double.NaN;
                 double $pv2 = 0.0;
                 for (int $i3 = hps.nextNonZero(0); $i3 < hps.length(); $i3 = hps.nextNonZero($i3 + 1)) {
-                    double hp = (double) $i3;
+                    int hp = $i3;
                     double hpProb = hps.get($i3);
                     List<TupleOD<WeightedHit>> currDist = recalcDistOnHp ? JsArray.get(hpHitDists, hp) : dist;
                     if (hpProb == 0.0) {
@@ -1821,7 +1821,7 @@ public class PlayerVsNPCCalc extends BaseCalc {
                         if (chanceOfAction == 0.0) {
                             continue;
                         }
-                        double newHp = hp - dmg;
+                        double newHp = (double) hp - dmg;
                         if (newHp <= 0.0) {
                             ttks.set(tick, (ttks.getOrFalsy(tick, 0.0)) + chanceOfAction);
                             epsilon -= chanceOfAction;

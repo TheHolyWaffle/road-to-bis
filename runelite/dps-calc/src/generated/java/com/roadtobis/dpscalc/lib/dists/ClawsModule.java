@@ -30,14 +30,14 @@ public final class ClawsModule {
 
     public static AttackDistribution dClawDist(double acc, double max) {
         HitDistribution dist = new HitDistribution(JsArray.<WeightedHit>of());
-        for (double accRoll = 0.0; accRoll < 4.0; accRoll++) {
-            TupleDDD $d0 = ClawsModule.generateTotals(accRoll, 4.0, acc, max, -(1.0));
+        for (int accRoll = 0; accRoll < 4; accRoll++) {
+            TupleDDD $d0 = ClawsModule.generateTotals((double) accRoll, 4.0, acc, max, -(1.0));
             double chancePerDmg = $d0.e0;
             double low = $d0.e1;
             double high = $d0.e2;
             for (double dmg = low; dmg <= high; dmg++) {
                 $switch1: {
-                    double $s2 = accRoll;
+                    double $s2 = (double) accRoll;
                     if ($s2 == 0.0) {
                         dist.addHit(new WeightedHit(chancePerDmg, JsArray.<Hitsplat>of(new Hitsplat(Js.trunc(dmg / 2.0)), new Hitsplat(Js.trunc(dmg / 4.0)), new Hitsplat(Js.trunc(dmg / 8.0)), new Hitsplat(Js.trunc(dmg / 8.0) + 1.0))));
                     } else if ($s2 == 1.0) {
@@ -58,14 +58,14 @@ public final class ClawsModule {
 
     public static AttackDistribution burningClawSpec(double acc, double max) {
         HitDistribution dist = new HitDistribution(JsArray.<WeightedHit>of());
-        for (double accRoll = 0.0; accRoll < 3.0; accRoll++) {
-            TupleDDD $d0 = ClawsModule.generateTotals(accRoll, 3.0, acc, max, 0.0);
+        for (int accRoll = 0; accRoll < 3; accRoll++) {
+            TupleDDD $d0 = ClawsModule.generateTotals((double) accRoll, 3.0, acc, max, 0.0);
             double chancePerDmg = $d0.e0;
             double low = $d0.e1;
             double high = $d0.e2;
             for (double dmg = low; dmg <= high; dmg++) {
                 $switch1: {
-                    double $s2 = accRoll;
+                    double $s2 = (double) accRoll;
                     if ($s2 == 0.0) {
                         dist.addHit(new WeightedHit(chancePerDmg, JsArray.<Hitsplat>of(new Hitsplat(Js.trunc(dmg / 2.0)), new Hitsplat(Js.trunc(dmg / 4.0)), new Hitsplat(Js.trunc(dmg / 4.0)))));
                     } else if ($s2 == 1.0) {
@@ -87,12 +87,12 @@ public final class ClawsModule {
 
     public static final List<Double> BURN_EXPECTED = JsArray.map($CONST0, accRoll -> D3.sum(ClawsModule.BURN_MATRIX, row -> {
         double burnChance = 0.15 * (accRoll + 1.0);
-        double burn1 = (Js.same(JsArray.get(row, 0.0), 1.0) ? burnChance : (1.0 - burnChance));
-        double burn2 = (Js.same(JsArray.get(row, 1.0), 1.0) ? burnChance : (1.0 - burnChance));
-        double burn3 = (Js.same(JsArray.get(row, 2.0), 1.0) ? burnChance : (1.0 - burnChance));
+        double burn1 = (Js.same(JsArray.get(row, 0), 1.0) ? burnChance : (1.0 - burnChance));
+        double burn2 = (Js.same(JsArray.get(row, 1), 1.0) ? burnChance : (1.0 - burnChance));
+        double burn3 = (Js.same(JsArray.get(row, 2), 1.0) ? burnChance : (1.0 - burnChance));
         double chanceOfRow = burn1 * burn2 * burn3;
         double damage = D3.sum(row, entry -> entry * 10.0);
-        if (Js.same(JsArray.get(row, 0.0), 1.0) && Js.same(JsArray.get(row, 1.0), 1.0)) {
+        if (Js.same(JsArray.get(row, 0), 1.0) && Js.same(JsArray.get(row, 1), 1.0)) {
             damage -= 1.0;
         }
         return chanceOfRow * damage;
@@ -100,8 +100,8 @@ public final class ClawsModule {
 
     public static double burningClawDoT(double acc) {
         double accumulator = 0.0;
-        for (double accRoll = 0.0; accRoll < 3.0; accRoll++) {
-            double prevRollsFail = Js.pow((1.0 - acc), accRoll);
+        for (int accRoll = 0; accRoll < 3; accRoll++) {
+            double prevRollsFail = Js.pow((1.0 - acc), (double) accRoll);
             double thisRollHits = prevRollsFail * acc;
             accumulator += thisRollHits * Js.num(JsArray.get(ClawsModule.BURN_EXPECTED, accRoll));
         }
