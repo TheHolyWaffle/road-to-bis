@@ -8,6 +8,7 @@ import com.roadtobis.dpscalc.runtime.Fn0;
 import com.roadtobis.dpscalc.runtime.Js;
 import com.roadtobis.dpscalc.runtime.JsArray;
 import com.roadtobis.dpscalc.runtime.JsJson;
+import com.roadtobis.dpscalc.runtime.JsNumList;
 import com.roadtobis.dpscalc.runtime.JsObject;
 import com.roadtobis.dpscalc.runtime.JsRecord;
 import com.roadtobis.dpscalc.runtime.Tuple2;
@@ -40,24 +41,24 @@ public final class EquipmentModule {
     public static Map<String, List<Double>> commonAmmoCategories() {
         Map<String, List<Double>> ret = ((Fn0<Map<String, List<Double>>>) () -> {
             Map<String, List<Double>> m = new JsRecord<>();
-            m.put("bow_t1", JsArray.<Double>of(882.0, 883.0, 5616.0, 5622.0, 598.0, 942.0, 33553.0, 884.0, 885.0, 5617.0, 5623.0, 2532.0, 2533.0, 33559.0, 22227.0, 22228.0, 22229.0, 22230.0));
-            m.put("cb_t1", JsArray.<Double>of(877.0, 878.0, 6061.0, 6062.0, 879.0, 9236.0));
-            m.put("javelin", JsArray.<Double>of(825.0, 831.0, 5642.0, 5648.0, 826.0, 832.0, 5643.0, 5649.0, 827.0, 833.0, 5644.0, 5650.0, 828.0, 834.0, 5645.0, 5651.0, 829.0, 835.0, 5646.0, 5652.0, 830.0, 836.0, 5647.0, 5653.0, 21318.0, 21320.0, 21322.0, 21324.0, 19484.0, 19486.0, 19488.0, 19490.0));
+            m.put("bow_t1", JsNumList.of(882.0, 883.0, 5616.0, 5622.0, 598.0, 942.0, 33553.0, 884.0, 885.0, 5617.0, 5623.0, 2532.0, 2533.0, 33559.0, 22227.0, 22228.0, 22229.0, 22230.0));
+            m.put("cb_t1", JsNumList.of(877.0, 878.0, 6061.0, 6062.0, 879.0, 9236.0));
+            m.put("javelin", JsNumList.of(825.0, 831.0, 5642.0, 5648.0, 826.0, 832.0, 5643.0, 5649.0, 827.0, 833.0, 5644.0, 5650.0, 828.0, 834.0, 5645.0, 5651.0, 829.0, 835.0, 5646.0, 5652.0, 830.0, 836.0, 5647.0, 5653.0, 21318.0, 21320.0, 21322.0, 21324.0, 19484.0, 19486.0, 19488.0, 19490.0));
             return m;
         }).apply();
-        ret.put("bow_t5", JsArray.concat(ret.get("bow_t1"), JsArray.of(886.0, 887.0, 5618.0, 5624.0, 2534.0, 2535.0, 33565.0)));
-        ret.put("bow_t20", JsArray.concat(ret.get("bow_t5"), JsArray.of(888.0, 889.0, 5619.0, 5625.0, 2536.0, 2537.0, 33571.0)));
-        ret.put("bow_t30", JsArray.concat(ret.get("bow_t20"), JsArray.of(890.0, 891.0, 5620.0, 5626.0, 2538.0, 2539.0, 33577.0)));
-        ret.put("bow_t40", JsArray.concat(ret.get("bow_t30"), JsArray.of(892.0, 893.0, 5621.0, 5627.0, 78.0, 2540.0, 2541.0, 33583.0)));
-        ret.put("bow_t50", JsArray.concat(ret.get("bow_t40"), JsArray.of(21326.0, 21332.0, 21334.0, 21336.0, 4160.0, 21328.0, 21330.0, 33589.0, 33601.0)));
-        ret.put("bow_t60", JsArray.concat(ret.get("bow_t50"), JsArray.of(11212.0, 11227.0, 11228.0, 11229.0, 11217.0, 11222.0, 33595.0)));
-        ret.put("cb_t16", JsArray.concat(ret.get("cb_t1"), JsArray.of(9139.0, 9286.0, 9293.0, 9300.0, 9335.0, 9237.0)));
-        ret.put("cb_t26", JsArray.concat(ret.get("cb_t16"), JsArray.of(9140.0, 9287.0, 9294.0, 9301.0, 880.0, 9238.0, 9145.0, 9292.0, 9299.0, 9306.0)));
-        ret.put("cb_t31", JsArray.concat(ret.get("cb_t26"), JsArray.of(9141.0, 9288.0, 9295.0, 9302.0, 9336.0, 9239.0)));
-        ret.put("cb_t36", JsArray.concat(ret.get("cb_t31"), JsArray.of(9142.0, 9289.0, 9296.0, 9303.0, 9337.0, 9240.0, 9338.0, 9241.0)));
-        ret.put("cb_t46", JsArray.concat(ret.get("cb_t36"), JsArray.of(9143.0, 9290.0, 9297.0, 9304.0, 9339.0, 9242.0, 9340.0, 9243.0)));
-        ret.put("cb_t61", JsArray.concat(ret.get("cb_t46"), JsArray.of(9144.0, 9291.0, 9298.0, 9305.0, 11875.0, 21316.0, 9341.0, 9244.0, 9342.0, 9245.0)));
-        ret.put("cb_t64", JsArray.concat(ret.get("cb_t61"), JsArray.of(21905.0, 21924.0, 21926.0, 21928.0, 21955.0, 21932.0, 21957.0, 21934.0, 21959.0, 21936.0, 21961.0, 21938.0, 21963.0, 21940.0, 21965.0, 21942.0, 21967.0, 21944.0, 21969.0, 21946.0, 21971.0, 21948.0, 21973.0, 21950.0)));
+        ret.put("bow_t5", JsArray.concat(ret.get("bow_t1"), JsNumList.of(886.0, 887.0, 5618.0, 5624.0, 2534.0, 2535.0, 33565.0)));
+        ret.put("bow_t20", JsArray.concat(ret.get("bow_t5"), JsNumList.of(888.0, 889.0, 5619.0, 5625.0, 2536.0, 2537.0, 33571.0)));
+        ret.put("bow_t30", JsArray.concat(ret.get("bow_t20"), JsNumList.of(890.0, 891.0, 5620.0, 5626.0, 2538.0, 2539.0, 33577.0)));
+        ret.put("bow_t40", JsArray.concat(ret.get("bow_t30"), JsNumList.of(892.0, 893.0, 5621.0, 5627.0, 78.0, 2540.0, 2541.0, 33583.0)));
+        ret.put("bow_t50", JsArray.concat(ret.get("bow_t40"), JsNumList.of(21326.0, 21332.0, 21334.0, 21336.0, 4160.0, 21328.0, 21330.0, 33589.0, 33601.0)));
+        ret.put("bow_t60", JsArray.concat(ret.get("bow_t50"), JsNumList.of(11212.0, 11227.0, 11228.0, 11229.0, 11217.0, 11222.0, 33595.0)));
+        ret.put("cb_t16", JsArray.concat(ret.get("cb_t1"), JsNumList.of(9139.0, 9286.0, 9293.0, 9300.0, 9335.0, 9237.0)));
+        ret.put("cb_t26", JsArray.concat(ret.get("cb_t16"), JsNumList.of(9140.0, 9287.0, 9294.0, 9301.0, 880.0, 9238.0, 9145.0, 9292.0, 9299.0, 9306.0)));
+        ret.put("cb_t31", JsArray.concat(ret.get("cb_t26"), JsNumList.of(9141.0, 9288.0, 9295.0, 9302.0, 9336.0, 9239.0)));
+        ret.put("cb_t36", JsArray.concat(ret.get("cb_t31"), JsNumList.of(9142.0, 9289.0, 9296.0, 9303.0, 9337.0, 9240.0, 9338.0, 9241.0)));
+        ret.put("cb_t46", JsArray.concat(ret.get("cb_t36"), JsNumList.of(9143.0, 9290.0, 9297.0, 9304.0, 9339.0, 9242.0, 9340.0, 9243.0)));
+        ret.put("cb_t61", JsArray.concat(ret.get("cb_t46"), JsNumList.of(9144.0, 9291.0, 9298.0, 9305.0, 11875.0, 21316.0, 9341.0, 9244.0, 9342.0, 9245.0)));
+        ret.put("cb_t64", JsArray.concat(ret.get("cb_t61"), JsNumList.of(21905.0, 21924.0, 21926.0, 21928.0, 21955.0, 21932.0, 21957.0, 21934.0, 21959.0, 21936.0, 21961.0, 21938.0, 21963.0, 21940.0, 21965.0, 21942.0, 21967.0, 21944.0, 21969.0, 21946.0, 21971.0, 21948.0, 21973.0, 21950.0)));
         return ret;
     }
 
@@ -65,7 +66,7 @@ public final class EquipmentModule {
         Map<Double, List<Double>> m = new JsRecord<>();
         m.put(11708.0, EquipmentModule.commonAmmoCategories().get("bow_t1"));
         m.put(23357.0, EquipmentModule.commonAmmoCategories().get("bow_t1"));
-        m.put(9705.0, JsArray.<Double>of(9706.0));
+        m.put(9705.0, JsNumList.of(9706.0));
         m.put(841.0, EquipmentModule.commonAmmoCategories().get("bow_t1"));
         m.put(839.0, EquipmentModule.commonAmmoCategories().get("bow_t1"));
         m.put(843.0, EquipmentModule.commonAmmoCategories().get("bow_t5"));
@@ -76,8 +77,8 @@ public final class EquipmentModule {
         m.put(10280.0, EquipmentModule.commonAmmoCategories().get("bow_t20"));
         m.put(853.0, EquipmentModule.commonAmmoCategories().get("bow_t30"));
         m.put(851.0, EquipmentModule.commonAmmoCategories().get("bow_t30"));
-        m.put(2883.0, JsArray.<Double>of(2866.0, 4773.0, 4778.0, 4783.0, 4788.0, 4793.0));
-        m.put(4827.0, JsArray.<Double>of(2866.0, 4773.0, 4778.0, 4783.0, 4788.0, 4793.0, 4798.0, 4803.0));
+        m.put(2883.0, JsNumList.of(2866.0, 4773.0, 4778.0, 4783.0, 4788.0, 4793.0));
+        m.put(4827.0, JsNumList.of(2866.0, 4773.0, 4778.0, 4783.0, 4788.0, 4793.0, 4798.0, 4803.0));
         m.put(857.0, EquipmentModule.commonAmmoCategories().get("bow_t40"));
         m.put(855.0, EquipmentModule.commonAmmoCategories().get("bow_t40"));
         m.put(10282.0, EquipmentModule.commonAmmoCategories().get("bow_t40"));
@@ -106,33 +107,33 @@ public final class EquipmentModule {
         m.put(21902.0, EquipmentModule.commonAmmoCategories().get("cb_t64"));
         m.put(19478.0, EquipmentModule.commonAmmoCategories().get("javelin"));
         m.put(19481.0, EquipmentModule.commonAmmoCategories().get("javelin"));
-        m.put(8880.0, JsArray.concat(EquipmentModule.commonAmmoCategories().get("cb_t16"), JsArray.of(9140.0, 9287.0, 9294.0, 9301.0, 8882.0)));
-        m.put(10156.0, JsArray.<Double>of(10158.0, 10159.0));
-        m.put(4734.0, JsArray.<Double>of(4740.0));
+        m.put(8880.0, JsArray.concat(EquipmentModule.commonAmmoCategories().get("cb_t16"), JsNumList.of(9140.0, 9287.0, 9294.0, 9301.0, 8882.0)));
+        m.put(10156.0, JsNumList.of(10158.0, 10159.0));
+        m.put(4734.0, JsNumList.of(4740.0));
         m.put(21012.0, EquipmentModule.commonAmmoCategories().get("cb_t64"));
         m.put(11785.0, EquipmentModule.commonAmmoCategories().get("cb_t64"));
         m.put(26374.0, EquipmentModule.commonAmmoCategories().get("cb_t64"));
         m.put(33251.0, EquipmentModule.commonAmmoCategories().get("cb_t64"));
-        m.put(12924.0, JsArray.<Double>of());
-        m.put(12926.0, JsArray.<Double>of());
-        m.put(22547.0, JsArray.<Double>of());
-        m.put(22550.0, JsArray.<Double>of());
-        m.put(23983.0, JsArray.<Double>of());
-        m.put(23985.0, JsArray.<Double>of());
-        m.put(24123.0, JsArray.<Double>of());
-        m.put(27652.0, JsArray.<Double>of());
-        m.put(27655.0, JsArray.<Double>of());
-        m.put(25862.0, JsArray.<Double>of());
-        m.put(25865.0, JsArray.<Double>of());
-        m.put(10149.0, JsArray.<Double>of(10142.0));
-        m.put(10146.0, JsArray.<Double>of(10143.0));
-        m.put(10147.0, JsArray.<Double>of(10144.0));
-        m.put(10148.0, JsArray.<Double>of(10145.0));
-        m.put(28834.0, JsArray.<Double>of(28837.0));
-        m.put(28869.0, JsArray.<Double>of(28872.0, 28878.0));
-        m.put(29000.0, JsArray.<Double>of(28991.0));
+        m.put(12924.0, new JsNumList());
+        m.put(12926.0, new JsNumList());
+        m.put(22547.0, new JsNumList());
+        m.put(22550.0, new JsNumList());
+        m.put(23983.0, new JsNumList());
+        m.put(23985.0, new JsNumList());
+        m.put(24123.0, new JsNumList());
+        m.put(27652.0, new JsNumList());
+        m.put(27655.0, new JsNumList());
+        m.put(25862.0, new JsNumList());
+        m.put(25865.0, new JsNumList());
+        m.put(10149.0, JsNumList.of(10142.0));
+        m.put(10146.0, JsNumList.of(10143.0));
+        m.put(10147.0, JsNumList.of(10144.0));
+        m.put(10148.0, JsNumList.of(10145.0));
+        m.put(28834.0, JsNumList.of(28837.0));
+        m.put(28869.0, JsNumList.of(28872.0, 28878.0));
+        m.put(29000.0, JsNumList.of(28991.0));
         m.put(33245.0, EquipmentModule.commonAmmoCategories().get("bow_t60"));
-        m.put(34681.0, JsArray.<Double>of(34684.0, 34690.0, 34696.0, 34702.0, 34708.0));
+        m.put(34681.0, JsNumList.of(34684.0, 34690.0, 34696.0, 34702.0, 34708.0));
         return m;
     }).apply();
 
@@ -352,7 +353,7 @@ public final class EquipmentModule {
         return m;
     }).apply();
 
-    public static final List<Double> GAUNTLET_EQUIPMENT_IDS = JsArray.<Double>of(23861.0, 23862.0, 23863.0, 23864.0, 23886.0, 23887.0, 23888.0, 23889.0, 23890.0, 23891.0, 23892.0, 23893.0, 23894.0, 23895.0, 23896.0, 23897.0, 23898.0, 23899.0, 23900.0, 23901.0, 23902.0, 23903.0);
+    public static final List<Double> GAUNTLET_EQUIPMENT_IDS = JsNumList.of(23861.0, 23862.0, 23863.0, 23864.0, 23886.0, 23887.0, 23888.0, 23889.0, 23890.0, 23891.0, 23892.0, 23893.0, 23894.0, 23895.0, 23896.0, 23897.0, 23898.0, 23899.0, 23900.0, 23901.0, 23902.0, 23903.0);
 
-    public static final List<Double> CORRUPTED_GAUNTLET_EQUIPMENT_IDS = JsArray.<Double>of(23820.0, 23821.0, 23822.0, 23823.0, 23840.0, 23841.0, 23842.0, 23843.0, 23844.0, 23845.0, 23846.0, 23847.0, 23848.0, 23849.0, 23850.0, 23851.0, 23852.0, 23853.0, 23854.0, 23855.0, 23856.0, 23857.0);
+    public static final List<Double> CORRUPTED_GAUNTLET_EQUIPMENT_IDS = JsNumList.of(23820.0, 23821.0, 23822.0, 23823.0, 23840.0, 23841.0, 23842.0, 23843.0, 23844.0, 23845.0, 23846.0, 23847.0, 23848.0, 23849.0, 23850.0, 23851.0, 23852.0, 23853.0, 23854.0, 23855.0, 23856.0, 23857.0);
 }

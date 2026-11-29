@@ -9,6 +9,9 @@ public final class D3 {
     }
 
     public static double sum(List<Double> a) {
+        if (a instanceof JsNumList) {
+            return ((JsNumList) a).sum();
+        }
         return sum(a, x -> x);
     }
 
@@ -25,6 +28,9 @@ public final class D3 {
     }
 
     public static Double max(List<Double> a) {
+        if (a instanceof JsNumList) {
+            return ((JsNumList) a).max();
+        }
         return max(a, x -> x);
     }
 
@@ -41,6 +47,9 @@ public final class D3 {
     }
 
     public static Double min(List<Double> a) {
+        if (a instanceof JsNumList) {
+            return ((JsNumList) a).min();
+        }
         return min(a, x -> x);
     }
 
@@ -81,9 +90,9 @@ public final class D3 {
 
     public static List<Double> range(double start, double stop, double step) {
         int n = (int) Math.max(0, Math.ceil((stop - start) / step));
-        List<Double> r = new ArrayList<>(n);
+        JsNumList r = new JsNumList(n);
         for (int i = 0; i < n; i++) {
-            r.add(start + i * step);
+            r.push(start + i * step);
         }
         return r;
     }

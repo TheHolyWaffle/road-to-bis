@@ -122,7 +122,7 @@ public class HitDistribution {
     }
 
     public double expectedHit() {
-        return D3.sum(JsArray.map(this.hits, h -> h.getExpectedValue()));
+        return D3.sum(JsArray.mapNum(this.hits, h -> h.getExpectedValue()));
     }
 
     public double size() {
@@ -130,11 +130,11 @@ public class HitDistribution {
     }
 
     public double getMin() {
-        return Js.num(D3.min(JsArray.map(this.hits, h -> h.getSum())));
+        return Js.num(D3.min(JsArray.mapNum(this.hits, h -> h.getSum())));
     }
 
     public double getMax() {
-        return Js.num(D3.max(JsArray.map(this.hits, h -> h.getSum())));
+        return Js.num(D3.max(JsArray.mapNum(this.hits, h -> h.getSum())));
     }
 
     public List<Tuple2<WeightedHit, Double>> withProbabilisticDelays(Fn1<WeightedHit, List<Tuple2<Double, Double>>> delayProvider) {

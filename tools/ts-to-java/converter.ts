@@ -2417,27 +2417,57 @@ export class Converter {
     if (e.elements.some(ts.isSpreadElement)) {
       const parts: string[] = [];
       let run: string[] = [];
+      let runNodes: T.Expression[] = [];
+      const numRun = !!et && this.jtypeIsDouble(et, e);
       const flush = () => {
-        if (run.length) parts.push(`${this.rt('JsArray')}.of(${run.join(', ')})`);
+        if (run.length) parts.push(numRun ? this.numList(run, runNodes) : `${this.rt('JsArray')}.of(${run.join(', ')})`);
+        runNodes = [];
         run = [];
       };
       for (const el of e.elements) {
         if (ts.isSpreadElement(el)) {
           flush();
           parts.push(this.expr(el.expression));
-        } else run.push(this.expr(el, et));
+        } else {
+          run.push(this.expr(el, et));
+          runNodes.push(el);
+        }
       }
       flush();
       return `${this.rt('JsArray')}.concat(${parts.join(', ')})`;
     }
     const elJava = et && !(et.flags & ts.TypeFlags.Never) ? this.jtype(et, e, true) : null;
     const items = e.elements.map((x) => this.expr(x, et));
+    if (elJava === 'Double') {
+      if (items.length && e.elements.every((x) => Converter.isLiteral(x)) && this.onlyRead(e)) {
+        return this.constant(`${this.rt('JsNumList')}.constant(${items.join(', ')})`, `${this.use('java.util.List')}<Double>`);
+      }
+      return this.numList(items, e.elements);
+    }
     if (items.length && elJava && elJava !== 'Object' && e.elements.every((x) => Converter.isLiteral(x)) && this.onlyRead(e)) {
       return this.constant(`${this.use('java.util.Collections')}.unmodifiableList(${this.use('java.util.Arrays')}.asList(${items.join(', ')}))`,
         `${this.use('java.util.List')}<${elJava}>`);
     }
     if (!items.length) return elJava ? `${this.rt('JsArray')}.<${elJava}>of()` : `${this.rt('JsArray')}.of()`;
     return elJava && elJava !== 'Object' ? `${this.rt('JsArray')}.<${elJava}>of(${items.join(', ')})` : `${this.rt('JsArray')}.of(${items.join(', ')})`;
+  }
+
+  /** A new number array of the Java expressions `items`, converted from `nodes`. */
+  private numList(items: string[], nodes: readonly T.Expression[]): string {
+    if (!items.length) return `new ${this.rt('JsNumList')}()`;
+    const boxed = nodes.some((x) => this.mayBeNull(x));
+    return `${this.rt('JsNumList')}.${boxed ? 'ofBoxed' : 'of'}(${items.join(', ')})`;
+  }
+
+  private jtypeIsDouble(t: T.Type, at: T.Node): boolean {
+    return !(t.flags & ts.TypeFlags.Never) && this.jtype(t, at, true) === 'Double';
+  }
+
+  /** Whether `e`'s type is an array of numbers. */
+  private isNumArray(e: T.Expression): boolean {
+    const t = this.typeOf(e);
+    if (!this.isArray(t)) return false;
+    return this.jtypeIsDouble(this.typeArgs(this.nonNullable(t))[0], e);
   }
 
   private static isLiteral(e: T.Expression): boolean {
@@ -2723,8 +2753,10 @@ export class Converter {
 
   /** `Array(n)` or `new Array(n)`: n holes, which read as undefined. */
   private newArray(e: T.CallExpression | T.NewExpression, args: readonly T.Expression[]): string {
-    if (!args.length) return `${this.rt('JsArray')}.${this.elementTypeArg(e)}of()`;
+    const nums = this.isNumArray(e);
+    if (!args.length) return nums ? `new ${this.rt('JsNumList')}()` : `${this.rt('JsArray')}.${this.elementTypeArg(e)}of()`;
     if (args.length !== 1 || !this.isNum(this.typeOf(args[0]))) this.fail(e, 'Array constructor with elements');
+    if (nums) return `${this.rt('JsNumList')}.ofLength(${this.expr(args[0])})`;
     return `${this.rt('JsArray')}.${this.elementTypeArg(e)}ofLength(${this.expr(args[0])})`;
   }
 
@@ -2897,6 +2929,7 @@ export class Converter {
           return valueUsed ? `${JsArray()}.push(${obj()}, ${cb(0)})` : `${obj()}.add(${cb(0)})`;
         case 'map': case 'filter': case 'some': case 'every': case 'find': case 'findIndex': case 'forEach':
           if (a.length !== 1) this.fail(e, `${name} with a thisArg`);
+          if (name === 'map' && this.isNumArray(e)) return `${JsArray()}.mapNum(${this.expr(objNode)}, ${cb(0)})`;
           return `${JsArray()}.${name}(${this.expr(objNode)}, ${cb(0)})`;
         case 'reduce':
           return `${JsArray()}.reduce(${this.expr(objNode)}, ${a.map((_, i) => cb(i)).join(', ')})`;
