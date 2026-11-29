@@ -33,3 +33,22 @@ tasks.test {
     systemProperty("golden.dir", golden.absolutePath)
     inputs.dir(golden).optional()
 }
+
+tasks.test {
+    systemProperty("golden.inexact", layout.buildDirectory.file("golden-inexact.txt").get().asFile.absolutePath)
+}
+
+tasks.register<JavaExec>("bench") {
+    description = "Times the calc on the golden cases' loadouts."
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass.set("com.roadtobis.dpscalc.Bench")
+    // The oldest Java a RuneLite plugin may run on.
+    javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(11)) })
+    maxHeapSize = "2g"
+    systemProperty("golden.dir", rootProject.file("../scratch/dps-golden").absolutePath)
+    providers.gradleProperty("benchOut").orNull?.let { systemProperty("bench.out", it) }
+    providers.gradleProperty("benchRounds").orNull?.let { systemProperty("bench.rounds", it) }
+    providers.gradleProperty("benchOnly").orNull?.let { systemProperty("bench.only", it) }
+    providers.gradleProperty("benchTtkSpread").orNull?.let { systemProperty("bench.ttkSpread", it) }
+    providers.gradleProperty("benchJfr").orNull?.let { jvmArgs("-XX:StartFlightRecording=filename=$it,settings=profile") }
+}

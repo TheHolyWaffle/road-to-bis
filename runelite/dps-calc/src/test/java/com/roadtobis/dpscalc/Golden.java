@@ -70,6 +70,9 @@ final class Golden {
         }
         double diff = Math.abs(e - actual);
         assertTrue(diff <= TOLERANCE * Math.max(1, Math.abs(e)), () -> what + ": expected " + e + " but was " + actual);
+        if (diff != 0) {
+            Inexact.add(what + ": expected " + e + " but was " + actual);
+        }
     }
 
     /**
