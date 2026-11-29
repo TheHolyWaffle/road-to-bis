@@ -33,8 +33,6 @@ From `runelite/dps-calc/bench/results.jsonl`, on the golden cases' loadouts:
 ## Status
 
 - Running workers:
-  - `dps-java-perf/prim`: [primitive numbers in TTK](mcp:launch:20d3fd1c9112a48509d21482eb9183fc1f902a0e3239f5f5814df6ef69ee4529),
-    for int locals and indexes, primitive number tuple elements and optional number caches, with register promotion as a stretch.
   - `dps-java-perf/numlist`: [number arrays over double[]](mcp:launch:40a37ea2d9c3f484d705a8b246a8218abf9554efd191246bd486a859ee484d7d),
     for primitive-backed `number[]` with primitive `includes` and reads.
 - Coordinator thread: `mcp:launch:3fe7fe51389b379ec3362a05ae74fb0daf63e021f8e5c26a997763ba4c6ac5e6`. Workers notify it via
@@ -57,6 +55,7 @@ From `runelite/dps-calc/bench/results.jsonl`, on the golden cases' loadouts:
 | Merge `dps-java-perf/data` (settled): shared `JsData` layouts, faster JSON reader | 63 | 66 | ~22 | Data heap 32.3 → 4.58 MB, load 175 → ~100 ms |
 | Constant array literals that are only read become shared unmodifiable lists; runtime list loops by index | ~63 | 63 | ~21 | A/B time neutral; iterator loops had let the JIT keep allocating once two list classes met |
 | `JsMap` as insertion-ordered arrays, scanned while ≤ 8 keys, then an open-addressed `int[]` index with Fibonacci hashing | ~64 | 56 | ~21 | Time neutral (A/B), bytes −11%. Iteration is now live, as in JS. Masking low bits made `Double` keys collide (TTK 2×) |
+| Merge `dps-java-perf/prim` (settled): register-promoted `a[i] += x` on private typed arrays, number tuple elements as doubles, int locals | ~61 | 56 | ~21 | TTK 1.63 → 1.11 ms; boss TTK 62 → 44 ms (A/B −27%) |
 | Merge `dps-java-perf/ttk` (settled): zero-skipping typed-array for-of, per-view segment storage, `JsNumberMap`, typed-array `+=` as one add, live array for-of | 58 | 56 | 20 | TTK 1.88 → 1.63 ms, 1560 → 636 KB; boss TTK 72.6 → 61.8 ms, 20.4 → 6.1 MB |
 
 Runs before "Bench each workload in its own JVM" shared one JVM, so their `ttk`/`bossTtk` numbers are not comparable.
@@ -102,6 +101,14 @@ than the original; TTK is where most is left.
   so judge small changes by `*Kb` (deterministic) and repeat timing runs.
 
 ## Experiments
+
+- `dps-java-perf/prim` (merged): register promotion of `a[i] += x` on const local typed arrays that nothing else can
+  reach (TTK −25%, boss −27%), number tuple elements as `double` fields in converter-made `TupleOD`/`TupleDD`/... classes
+  (boss −6%), int loop counters and indexes (time-neutral, since the hot TTK indexes depend on data doubles), and
+  optional number caches as a double plus a flag (reverted: −2% TTK, +2% step bytes, `WeightedHit` 32 → 40 bytes).
+  It found two older converter gaps. A closure capturing a reassigned `for (let ...)` variable shared one binding; the
+  converter now refuses one that may outlive its iteration, and allows callbacks that read-only array methods run on
+  the spot. `xs.push(...[a, b])` with a tuple-typed literal fails to compile, which is loud but unsupported.
 
 - `dps-java-perf/ttk` (merged): 7 experiments, all kept. Zero-skipping for-of (boss TTK 80 → 73 ms), dense segments
   per view (−48% boss bytes; a 64k cap ran the golden tests out of heap), live indexed array for-of, `JsNumberMap`

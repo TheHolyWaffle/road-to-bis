@@ -1632,6 +1632,10 @@ export class Converter {
       this.fail(d, 'Reassignable local function');
     }
     if (this.fn!.refs.has(sym)) {
+      const loop = d.parent.parent;
+      if ((ts.isForStatement(loop) || ts.isForOfStatement(loop) || ts.isForInStatement(loop)) && this.capturedPastIteration(loop, sym)) {
+        this.fail(d, 'Loop variable captured by a closure that may outlive its iteration');
+      }
       const jt = this.jtype(t, d, true);
       return [`${this.rt('Ref')}<${jt}> ${name} = new Ref<>(${d.initializer ? this.expr(d.initializer, t) : 'null'});`];
     }
@@ -2945,6 +2949,37 @@ export class Converter {
       return decls.every((d) => this.paramOnlyRead(d, i, seen));
     }
     return false;
+  }
+
+  /**
+   * Whether a closure in the loop reads `sym` other than as a callback that a read-only array method runs on the spot.
+   * JavaScript gives each iteration of `for (let ...)` its own binding, which the one shared Ref would not, but that
+   * only shows once a closure runs after its iteration.
+   */
+  private capturedPastIteration(loop: T.IterationStatement, sym: T.Symbol): boolean {
+    let found = false;
+    const visit = (n: T.Node) => {
+      if (found) return;
+      if (ts.isArrowFunction(n) || ts.isFunctionExpression(n) || ts.isFunctionDeclaration(n) || ts.isMethodDeclaration(n)) {
+        let reads = false;
+        const scan = (m: T.Node) => {
+          if (ts.isIdentifier(m) && this.checker.getSymbolAtLocation(m) === sym) reads = true;
+          if (!reads) ts.forEachChild(m, scan);
+        };
+        scan(n);
+        if (!reads) return;
+        const call = n.parent;
+        const onTheSpot = (ts.isArrowFunction(n) || ts.isFunctionExpression(n)) && ts.isCallExpression(call)
+          && call.arguments.includes(n as T.Expression) && ts.isPropertyAccessExpression(call.expression)
+          && Converter.READ_ONLY_ARRAY.has(call.expression.name.text) && this.isArray(this.typeOf(call.expression.expression));
+        if (!onTheSpot) found = true;
+        else ts.forEachChild(n.body, visit);
+        return;
+      }
+      ts.forEachChild(n, visit);
+    };
+    visit(loop);
+    return found;
   }
 
   /** Every method in the engine named like `m`, which covers whatever a call to `m` could dispatch to. */
