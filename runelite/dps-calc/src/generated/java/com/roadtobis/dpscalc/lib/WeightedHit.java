@@ -5,8 +5,8 @@ import com.roadtobis.dpscalc.runtime.D3;
 import com.roadtobis.dpscalc.runtime.Fn1;
 import com.roadtobis.dpscalc.runtime.Js;
 import com.roadtobis.dpscalc.runtime.JsArray;
+import com.roadtobis.dpscalc.runtime.JsBigInt;
 import com.roadtobis.dpscalc.runtime.Tuple2;
-import java.math.BigInteger;
 import java.util.List;
 
 public class WeightedHit {
@@ -61,15 +61,15 @@ public class WeightedHit {
         return this.probability * this.getSum();
     }
 
-    public BigInteger getHash() {
-        BigInteger acc = BigInteger.valueOf(0L);
+    public JsBigInt getHash() {
+        JsBigInt acc = JsBigInt.valueOf(0L);
         var $a0 = this.hitsplats;
         for (int $i1 = 0; $i1 < $a0.size(); $i1++) {
             Hitsplat hitsplat = $a0.get($i1);
             acc = acc.shiftLeft(8);
-            acc = acc.or(BigInteger.valueOf((long) hitsplat.damage));
+            acc = acc.or(JsBigInt.valueOf((long) hitsplat.damage));
             acc = acc.shiftLeft(1);
-            acc = acc.or((hitsplat.accurate ? BigInteger.valueOf(1L) : BigInteger.valueOf(0L)));
+            acc = acc.or((hitsplat.accurate ? JsBigInt.valueOf(1L) : JsBigInt.valueOf(0L)));
         }
         return acc;
     }

@@ -7,6 +7,8 @@ export interface JavaFile {
   name: string;
   imports: Set<string>;
   body: string;
+  /** Shared constants by their Java value, added to the class's body as `private static final` fields. */
+  constants?: Map<string, { name: string, type: string }>;
 }
 
 export interface Problem {
@@ -714,7 +716,7 @@ export class Converter {
     if (this.isNum(t)) return b ? 'Double' : 'double';
     if (this.isBool(t)) return b ? 'Boolean' : 'boolean';
     if (this.isStr(t)) return 'String';
-    if (this.isBigInt(t)) return this.use('java.math.BigInteger');
+    if (this.isBigInt(t)) return this.rt('JsBigInt');
     const ps = this.parts(t);
     if (ps.length === 0) return (t.flags & ts.TypeFlags.Void) ? 'void' : 'Object';
     const tuple = this.tupleElements(t);
@@ -810,7 +812,16 @@ export class Converter {
     const prev = this.cur;
     this.cur = f;
     try {
-      return g();
+      const r = g();
+      if (f.constants?.size) {
+        // First in the class, so that they're set before any other static initializer can read them.
+        const open = f.body.indexOf('{\n');
+        if (open < 0) throw new Error(`No class body in ${f.name}`);
+        const fields = [...f.constants].map(([value, c]) => `private static final ${c.type} ${c.name} = ${value};`);
+        f.body = `${f.body.slice(0, open + 2)}${indent(fields.join('\n'))}\n\n${f.body.slice(open + 2)}`;
+        f.constants.clear();
+      }
+      return r;
     } finally {
       this.cur = prev;
     }
@@ -1813,7 +1824,7 @@ export class Converter {
     }
     if (ts.isTypeOfExpression(e)) return `${this.rt('Js')}.typeOf(${this.expr(e.expression)})`;
     if (ts.isNumericLiteral(e)) return javaNumber(Number(e.text));
-    if (ts.isBigIntLiteral(e)) return `${this.use('java.math.BigInteger')}.valueOf(${e.text.replace(/n$/, '')}L)`;
+    if (ts.isBigIntLiteral(e)) return `${this.rt('JsBigInt')}.valueOf(${e.text.replace(/n$/, '')}L)`;
     if (ts.isStringLiteralLike(e)) return javaString(e.text);
     if (ts.isTemplateExpression(e)) return this.template(e);
     if (e.kind === ts.SyntaxKind.TrueKeyword) return 'true';
@@ -2407,8 +2418,100 @@ export class Converter {
     }
     const elJava = et && !(et.flags & ts.TypeFlags.Never) ? this.jtype(et, e, true) : null;
     const items = e.elements.map((x) => this.expr(x, et));
+    if (items.length && elJava && elJava !== 'Object' && e.elements.every((x) => Converter.isLiteral(x)) && this.onlyRead(e)) {
+      return this.constant(`${this.use('java.util.Collections')}.unmodifiableList(${this.use('java.util.Arrays')}.asList(${items.join(', ')}))`,
+        `${this.use('java.util.List')}<${elJava}>`);
+    }
     if (!items.length) return elJava ? `${this.rt('JsArray')}.<${elJava}>of()` : `${this.rt('JsArray')}.of()`;
     return elJava && elJava !== 'Object' ? `${this.rt('JsArray')}.<${elJava}>of(${items.join(', ')})` : `${this.rt('JsArray')}.of(${items.join(', ')})`;
+  }
+
+  private static isLiteral(e: T.Expression): boolean {
+    if (ts.isPrefixUnaryExpression(e) && e.operator === ts.SyntaxKind.MinusToken) return ts.isNumericLiteral(e.operand);
+    return ts.isStringLiteral(e) || ts.isNoSubstitutionTemplateLiteral(e) || ts.isNumericLiteral(e)
+      || e.kind === ts.SyntaxKind.TrueKeyword || e.kind === ts.SyntaxKind.FalseKeyword;
+  }
+
+  /** A `private static final` field of the current class holding `value`, shared by every use of the same value. */
+  private constant(value: string, type: string): string {
+    const f = this.cur!;
+    f.constants ??= new Map();
+    let c = f.constants.get(value);
+    if (!c) {
+      c = { name: `$CONST${f.constants.size}`, type };
+      f.constants.set(value, c);
+    }
+    return c.name;
+  }
+
+  /** Array methods that only read the array and keep no reference to it, given callbacks that don't take the array. */
+  private static readonly READ_ONLY_ARRAY = new Set(['includes', 'indexOf', 'lastIndexOf', 'join', 'some', 'every', 'find',
+    'findIndex', 'map', 'filter', 'forEach', 'reduce', 'slice', 'concat', 'at']);
+
+  /**
+   * Whether the array `e` evaluates to is only ever read, and never escapes, so that every evaluation may share one
+   * unmodifiable list: the receiver of a read-only array method, `Array.isArray`, `typeof`, a truth test, or an argument
+   * that the called function, and every method that could override it, treats the same way.
+   */
+  private onlyRead(e: T.Expression, seen = new Set<T.Node>()): boolean {
+    let n: T.Node = e;
+    while (ts.isParenthesizedExpression(n.parent) || ts.isAsExpression(n.parent) || ts.isNonNullExpression(n.parent)) n = n.parent;
+    const p = n.parent;
+    if (ts.isPropertyAccessExpression(p) && p.expression === n) {
+      if (p.name.text === 'length') return true;
+      const call = p.parent;
+      return ts.isCallExpression(call) && call.expression === p && Converter.READ_ONLY_ARRAY.has(p.name.text)
+        && this.isArray(this.typeOf(n as T.Expression))
+        && call.arguments.every((a) => !(ts.isArrowFunction(a) || ts.isFunctionExpression(a)) || a.parameters.length <= 2);
+    }
+    if (ts.isTypeOfExpression(p) || (ts.isPrefixUnaryExpression(p) && p.operator === ts.SyntaxKind.ExclamationToken)) return true;
+    if ((ts.isIfStatement(p) || ts.isConditionalExpression(p)) && p.condition === n) return true;
+    if (ts.isCallExpression(p) && p.arguments.includes(n as T.Expression)) {
+      const i = p.arguments.indexOf(n as T.Expression);
+      const callee = p.expression;
+      if (ts.isPropertyAccessExpression(callee) && ts.isIdentifier(callee.expression) && callee.expression.text === 'Array'
+        && callee.name.text === 'isArray' && this.libDecl(callee.expression)) return true;
+      // Searching an array for it only compares it, by identity.
+      if (ts.isPropertyAccessExpression(callee) && ['includes', 'indexOf', 'lastIndexOf'].includes(callee.name.text) && i === 0
+        && this.isArray(this.typeOf(callee.expression))) return true;
+      const decl = this.checker.getResolvedSignature(p)?.declaration;
+      if (!decl || !ts.isFunctionLike(decl) || !this.isEngineFile(decl.getSourceFile())) return false;
+      const decls = ts.isMethodDeclaration(decl) ? this.methodsNamed(decl) : [decl];
+      return decls.every((d) => this.paramOnlyRead(d, i, seen));
+    }
+    return false;
+  }
+
+  /** Every method in the engine named like `m`, which covers whatever a call to `m` could dispatch to. */
+  private methodsNamed(m: T.MethodDeclaration): T.Node[] {
+    const name = m.name.getText();
+    const out: T.Node[] = [];
+    for (const sf of this.program.getSourceFiles()) {
+      if (!this.isEngineFile(sf)) continue;
+      const visit = (n: T.Node) => {
+        if ((ts.isMethodDeclaration(n) || ts.isPropertyDeclaration(n)) && n.name.getText() === name) out.push(n);
+        ts.forEachChild(n, visit);
+      };
+      visit(sf);
+    }
+    return out;
+  }
+
+  private paramOnlyRead(d: T.Node, i: number, seen: Set<T.Node>): boolean {
+    if (!ts.isFunctionLike(d) || !('body' in d) || !d.body) return false;
+    const param = d.parameters[i];
+    if (!param || param.dotDotDotToken || !ts.isIdentifier(param.name)) return false;
+    if (seen.has(param)) return false;
+    seen.add(param);
+    const sym = this.checker.getSymbolAtLocation(param.name);
+    let ok = true;
+    const visit = (n: T.Node) => {
+      if (!ok) return;
+      if (ts.isIdentifier(n) && n !== param.name && this.checker.getSymbolAtLocation(n) === sym && !this.onlyRead(n, seen)) ok = false;
+      ts.forEachChild(n, visit);
+    };
+    visit(d.body as T.Node);
+    return ok;
   }
 
   private objectLiteral(e: T.ObjectLiteralExpression, expected?: T.Type): string {
@@ -2702,7 +2805,7 @@ export class Converter {
       return `${this.rt('D3')}.${callee.text}(${this.args(a, sig)})`;
     }
     switch (callee.text) {
-      case 'BigInt': return `${this.use('java.math.BigInteger')}.valueOf((long) ${this.paren(a[0])})`;
+      case 'BigInt': return `${this.rt('JsBigInt')}.valueOf((long) ${this.paren(a[0])})`;
       case 'Number': return this.isNum(this.typeOf(a[0])) ? this.expr(a[0]) : `${this.rt('Js')}.toNumber(${this.expr(a[0])})`;
       case 'String': return this.toStr(a[0]);
       case 'isNaN': return `Double.isNaN(${this.mayBeNull(a[0]) ? `${this.rt('Js')}.num(${this.expr(a[0])})` : this.expr(a[0])})`;

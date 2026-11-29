@@ -12,9 +12,15 @@ import com.roadtobis.dpscalc.types.MonsterOffensive;
 import com.roadtobis.dpscalc.types.MonsterSkills;
 import com.roadtobis.dpscalc.types.Player;
 import com.roadtobis.dpscalc.types.PlayerSkills;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 public class NPCVsPlayerCalc extends BaseCalc {
+    private static final List<String> $CONST0 = Collections.unmodifiableList(Arrays.asList("Dinh's bulwark", "Dinh's blazing bulwark"));
+    private static final List<String> $CONST1 = Collections.unmodifiableList(Arrays.asList("slash", "crush", "stab"));
+    private static final List<String> $CONST2 = Collections.unmodifiableList(Arrays.asList("Ice troll female", "Thrower Troll", "Thrower troll (Trollheim)"));
+
     private AttackDistribution memoizedDist;
 
     private PlayerVsNPCCalc memoizedPlayerVsNPCCalc;
@@ -74,7 +80,7 @@ public class NPCVsPlayerCalc extends BaseCalc {
                 return new Hitsplat(Js.max(0.0, d.damage - reduction), d.accurate);
             })))))));
         }
-        if (this.wearing(JsArray.<String>of("Dinh's bulwark", "Dinh's blazing bulwark")) && "Block".equals(this.player.style.name)) {
+        if (this.wearing($CONST0) && "Block".equals(this.player.style.name)) {
             dist = dist.scaleDamage(0.8);
         }
         if (this.isWearingJusticiarArmour()) {
@@ -132,7 +138,7 @@ public class NPCVsPlayerCalc extends BaseCalc {
         MonsterOffensive bonuses = this.monster.offensive;
         double roll = 0.0;
         double bonus = 0.0;
-        if (JsArray.includes(JsArray.<String>of("slash", "crush", "stab"), style)) {
+        if (JsArray.includes($CONST1, style)) {
             roll = this.trackAdd(DetailKey.NPC_ACCURACY_ROLL_BASE, 9.0, skills.atk);
             bonus = this.trackAdd(DetailKey.NPC_ACCURACY_ROLL_BONUS, bonuses.atk, 64.0);
         }
@@ -154,7 +160,7 @@ public class NPCVsPlayerCalc extends BaseCalc {
         String name = this.monster.name;
         boolean isCustomMonster = this.monster.id == -(1.0);
         double maxHit = 0.0;
-        if (JsArray.includes(JsArray.<String>of("slash", "crush", "stab"), style)) {
+        if (JsArray.includes($CONST1, style)) {
             maxHit = Js.trunc(((9.0 + skills.str) * (bonuses.str + 64.0) + 320.0) / 640.0);
         }
         if ("ranged".equals(style)) {
@@ -185,7 +191,7 @@ public class NPCVsPlayerCalc extends BaseCalc {
         if ("Sourhog".equals(name) && (this.wearing("Reinforced goggles") || this.isWearingSlayerHelmet())) {
             maxHit = 6.0;
         }
-        if (JsArray.includes(JsArray.<String>of("Ice troll female", "Thrower Troll", "Thrower troll (Trollheim)"), name) && this.wearing("Neitiznot shield")) {
+        if (JsArray.includes($CONST2, name) && this.wearing("Neitiznot shield")) {
             maxHit = 2.0;
         }
         return maxHit;

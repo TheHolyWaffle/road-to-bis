@@ -134,7 +134,10 @@ public final class Bench {
         return cases;
     }
 
-    /** Microseconds per case in the fastest measured round, after as many rounds of warmup, and bytes allocated. */
+    /**
+     * CPU microseconds per case in the fastest measured round, which other work on the machine disturbs less than wall
+     * time, after as many rounds of warmup, and bytes allocated. GC threads' time is not counted; the bytes stand for it.
+     */
     private static void time(Map<String, Object> out, String name, List<Case> cases, int rounds, Consumer<Case> op) {
         String only = System.getProperty("bench.only");
         if (only != null && !Arrays.asList(only.split(",")).contains(name)) {
@@ -147,9 +150,9 @@ public final class Bench {
         long allocated = 0;
         for (int r = 0; r < rounds; r++) {
             long bytes = allocatedBytes();
-            long start = System.nanoTime();
+            long start = THREADS.getCurrentThreadCpuTime();
             cases.forEach(op);
-            us[r] = (System.nanoTime() - start) / 1e3 / cases.size();
+            us[r] = (THREADS.getCurrentThreadCpuTime() - start) / 1e3 / cases.size();
             System.err.printf("%s round %d: %.1f us%n", name, r + 1, us[r]);
             allocated += allocatedBytes() - bytes;
         }

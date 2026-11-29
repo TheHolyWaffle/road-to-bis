@@ -1,6 +1,7 @@
 import foes from './data/foes.json';
 import settingsJson from './data/settings.json';
 import gearJson from './data/gear.json';
+import labelsJson from './data/labels.json';
 
 interface Settings {
   alpha: { x: number; y?: number; label: string };
@@ -75,3 +76,17 @@ export const caseMissingRequiredField = () => gear.map((g) => {
   const copy: Gear = { ...g, speed: g.speed + 1 };
   return `${Object.keys(g).join('+')}/${Object.keys(copy).join('+')}/${g.name}`;
 }).join(',');
+
+interface Labels {
+  names: string[];
+  byKey: { [k: string]: string };
+}
+
+// `ignored ключ` isn't in the type, so the Java leaves it out.
+const labels = labelsJson as Labels;
+
+export const caseNonAsciiStrings = () => [
+  labels.names.join('|'), labels.names.map((n) => n.length).join(','), labels.names[0] === labels.names[3],
+  Object.keys(labels.byKey).join(','), Object.values(labels.byKey).join(','), labels.byKey['éé'],
+  Object.keys(labels).filter((k) => k.startsWith('ignored') === false).join(','),
+].join(';');

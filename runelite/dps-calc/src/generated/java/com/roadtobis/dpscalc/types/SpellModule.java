@@ -4,10 +4,15 @@ package com.roadtobis.dpscalc.types;
 import com.roadtobis.dpscalc.runtime.Js;
 import com.roadtobis.dpscalc.runtime.JsArray;
 import com.roadtobis.dpscalc.runtime.JsJson;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 
 public final class SpellModule {
+    private static final List<String> $CONST0 = Collections.unmodifiableList(Arrays.asList("Bind", "Snare", "Entangle"));
+    private static final List<String> $CONST1 = Collections.unmodifiableList(Arrays.asList("Ice Rush", "Ice Burst", "Ice Blitz", "Ice Barrage", "Ghostly Grasp", "Skeletal Grasp", "Undead Grasp"));
+
     private SpellModule() {
     }
 
@@ -18,11 +23,11 @@ public final class SpellModule {
     }
 
     public static boolean isBindSpell(Spell spell) {
-        return spell != null && JsArray.includes(JsArray.<String>of("Bind", "Snare", "Entangle"), spell.name);
+        return spell != null && JsArray.includes($CONST0, spell.name);
     }
 
     public static boolean isFreezeSpell(Spell spell) {
-        return spell != null && (SpellModule.isBindSpell(spell) || JsArray.includes(JsArray.<String>of("Ice Rush", "Ice Burst", "Ice Blitz", "Ice Barrage", "Ghostly Grasp", "Skeletal Grasp", "Undead Grasp"), spell.name));
+        return spell != null && (SpellModule.isBindSpell(spell) || JsArray.includes($CONST1, spell.name));
     }
 
     public static boolean canUseSunfireRunes(Spell spell) {

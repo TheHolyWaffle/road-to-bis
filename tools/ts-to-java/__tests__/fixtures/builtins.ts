@@ -168,6 +168,78 @@ export function caseEntriesLoopSnapshot(): string {
   return out.join(' ');
 }
 
+export function caseBigInts(): string {
+  const out: string[] = [];
+  let acc = 0n;
+  // Packs past 64 bits, so values move from the long form to the big one and back.
+  for (const d of [255, 1, 0, 200, 7, 99, 3, 128, 64]) {
+    acc <<= 8n;
+    acc |= BigInt(d);
+    acc = acc << 1n;
+    out.push(`${acc}`);
+  }
+  const seen = new Map<bigint, number>();
+  const a = (acc >> 40n) - 5n;
+  const b = (acc >> 40n) - 5n;
+  seen.set(a, 1);
+  seen.set(b, (seen.get(b) ?? 0) + 1);
+  const big = 9223372036854775807n;
+  out.push(`${seen.size}:${seen.get(a)} ${a === b} ${big + 1n} ${(big + 1n) - 1n === big} ${-big - 1n} ${big * 3n} ${(big * 3n) & 255n} ${-(-big - 1n)}`);
+  out.push(`${typeof acc} ${(acc ^ (acc >> 3n)) >> 60n} ${Number(acc >> 50n)}`);
+  return out.join(' ');
+}
+
+const readsOnly = (names: string | string[]): boolean => (Array.isArray(names) ? (names as string[]).some((n) => n === 'b') : names === 'b');
+const hasB = (names: string[]): boolean => names.includes('b');
+const appends = (names: string[]): number => {
+  names.push('x');
+  return names.length;
+};
+
+class Checker {
+  has(names: string[]): boolean {
+    return names.includes('a');
+  }
+}
+
+class MutatingChecker extends Checker {
+  has(names: string[]): boolean {
+    names.push('a');
+    return true;
+  }
+}
+
+export function caseSharedArrayLiterals(): string {
+  const out: string[] = [];
+  for (let i = 0; i < 2; i++) {
+    // The callees that push must each get a fresh array, every time.
+    out.push(`${readsOnly(['a', 'b'])} ${appends(['a'])} ${new Checker().has(['b'])} ${new MutatingChecker().has(['b'])}`);
+    out.push(`${['p', 'q'].includes('q')} ${[1, 2, 3].map((x) => x * 2).join('/')} ${hasB(['a', 'b'])}`);
+  }
+  return out.join(' ');
+}
+
+export function caseMapSemantics(): string {
+  const out: string[] = [];
+  for (const n of [3, 12]) {
+    const m = new Map<number, string>();
+    for (let i = 0; i < n; i++) m.set(i % 2 ? i : -i, `v${i}`);
+    m.delete(1);
+    m.delete(0);
+    m.set(0, 'zero');
+    m.set(2, 'two');
+    const seen: string[] = [];
+    // Iteration is live: it sees what's added while it runs and skips what's deleted before it gets there.
+    for (const [k, v] of m.entries()) {
+      seen.push(`${k}=${v}`);
+      if (k === -2) m.set(100, 'late');
+      if (k === 0) m.delete(-4);
+    }
+    out.push(`${m.size} ${m.get(-0)} ${m.has(1)} ${m.has(-4)} ${seen.join(',')} ${[...m.keys()].join('/')}`);
+  }
+  return out.join(' | ');
+}
+
 export function caseNumberMap(): string {
   const m = new Map<number, number>();
   m.set(-0, 1);

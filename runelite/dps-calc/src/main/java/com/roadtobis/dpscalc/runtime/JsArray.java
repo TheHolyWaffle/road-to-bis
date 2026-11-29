@@ -14,7 +14,9 @@ public final class JsArray {
 
     @SafeVarargs
     public static <T> List<T> of(T... xs) {
-        return new ArrayList<>(Arrays.asList(xs));
+        List<T> r = new ArrayList<>(Math.max(xs.length, 4));
+        Collections.addAll(r, xs);
+        return r;
     }
 
     /** {@code new Array(n)}: n holes, which read as undefined. */
@@ -63,7 +65,8 @@ public final class JsArray {
     @SuppressWarnings("unchecked")
     public static <R> List<R> flat(List<?> a, double depth) {
         List<R> r = new ArrayList<>();
-        for (Object x : a) {
+        for (int i = 0, n = a.size(); i < n && i < a.size(); i++) {
+            Object x = a.get(i);
             if (x instanceof List && depth >= 1) {
                 r.addAll(JsArray.<R>flat((List<?>) x, depth - 1));
             } else {
@@ -88,7 +91,8 @@ public final class JsArray {
 
     private static <T> List<T> sortDefined(List<T> a, java.util.Comparator<T> c) {
         List<T> defined = new ArrayList<>();
-        for (T x : a) {
+        for (int i = 0, n = a.size(); i < n && i < a.size(); i++) {
+            T x = a.get(i);
             if (x != null) {
                 defined.add(x);
             }
@@ -147,10 +151,10 @@ public final class JsArray {
     }
 
     public static <T, R> List<R> map(List<T> a, Fn1<? super T, ? extends R> f) {
-        int n = a.size();
-        List<R> r = new ArrayList<>(n);
-        for (int i = 0; i < n; i++) {
-            r.add(f.apply(a.get(i)));
+        List<R> r = new ArrayList<>(a.size());
+        for (int i = 0, n = a.size(); i < n && i < a.size(); i++) {
+            T x = a.get(i);
+            r.add(f.apply(x));
         }
         return r;
     }
@@ -165,7 +169,8 @@ public final class JsArray {
 
     public static <T> List<T> filter(List<T> a, Fn1<? super T, Boolean> f) {
         List<T> r = new ArrayList<>();
-        for (T x : a) {
+        for (int i = 0, n = a.size(); i < n && i < a.size(); i++) {
+            T x = a.get(i);
             if (f.apply(x)) {
                 r.add(x);
             }
@@ -189,7 +194,8 @@ public final class JsArray {
     }
 
     public static <T> boolean some(List<T> a, Fn1<? super T, Boolean> f) {
-        for (T x : a) {
+        for (int i = 0, n = a.size(); i < n && i < a.size(); i++) {
+            T x = a.get(i);
             if (f.apply(x)) {
                 return true;
             }
@@ -198,7 +204,8 @@ public final class JsArray {
     }
 
     public static <T> boolean every(List<T> a, Fn1<? super T, Boolean> f) {
-        for (T x : a) {
+        for (int i = 0, n = a.size(); i < n && i < a.size(); i++) {
+            T x = a.get(i);
             if (!f.apply(x)) {
                 return false;
             }
@@ -207,7 +214,8 @@ public final class JsArray {
     }
 
     public static <T> T find(List<T> a, Fn1<? super T, Boolean> f) {
-        for (T x : a) {
+        for (int i = 0, n = a.size(); i < n && i < a.size(); i++) {
+            T x = a.get(i);
             if (f.apply(x)) {
                 return x;
             }
@@ -225,9 +233,18 @@ public final class JsArray {
     }
 
     public static boolean includes(List<?> a, double v) {
-        boolean nan = Double.isNaN(v);
-        for (Object x : a) {
-            if (x instanceof Double && (nan ? ((Double) x).isNaN() : (Double) x == v)) {
+        if (Double.isNaN(v)) {
+            for (int i = 0, n = a.size(); i < n && i < a.size(); i++) {
+                Object x = a.get(i);
+                if (x instanceof Double && ((Double) x).isNaN()) {
+                    return true;
+                }
+            }
+            return false;
+        }
+        for (int i = 0, n = a.size(); i < n && i < a.size(); i++) {
+            Object x = a.get(i);
+            if (x instanceof Double && (Double) x == v) {
                 return true;
             }
         }
@@ -236,7 +253,8 @@ public final class JsArray {
 
     /** SameValueZero, as Array.prototype.includes compares. */
     public static boolean includes(List<?> a, Object v) {
-        for (Object x : a) {
+        for (int i = 0, n = a.size(); i < n && i < a.size(); i++) {
+            Object x = a.get(i);
             if (Js.same(x, v) || (x instanceof Double && v instanceof Double && ((Double) x).isNaN() && ((Double) v).isNaN())) {
                 return true;
             }
@@ -288,7 +306,8 @@ public final class JsArray {
 
     public static <T, R> R reduce(List<T> a, Fn2<? super R, ? super T, ? extends R> f, R initial) {
         R acc = initial;
-        for (T x : a) {
+        for (int i = 0, n = a.size(); i < n && i < a.size(); i++) {
+            T x = a.get(i);
             acc = f.apply(acc, x);
         }
         return acc;
