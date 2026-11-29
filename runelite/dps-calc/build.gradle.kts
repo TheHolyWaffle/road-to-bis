@@ -42,8 +42,9 @@ tasks.register<JavaExec>("bench") {
     description = "Times the calc on the golden cases' loadouts."
     classpath = sourceSets["test"].runtimeClasspath
     mainClass.set("com.roadtobis.dpscalc.Bench")
-    // The oldest Java a RuneLite plugin may run on.
-    javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(11)) })
+    // The oldest Java a RuneLite plugin may run on, unless -PbenchJava says otherwise (JFR allocation samples need 16+).
+    val java = providers.gradleProperty("benchJava").orNull?.toInt() ?: 11
+    javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(java)) })
     maxHeapSize = "2g"
     systemProperty("golden.dir", rootProject.file("../scratch/dps-golden").absolutePath)
     providers.gradleProperty("benchOut").orNull?.let { systemProperty("bench.out", it) }

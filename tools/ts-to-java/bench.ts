@@ -79,13 +79,17 @@ for (let waited = false; ;) {
     Atomics.wait(sleep, 0, 0, 2000);
   }
 }
+// Each workload in its own JVM, as one's JIT profile slows the next.
+const numbers: Run = {};
 try {
-  run('./gradlew', ['-q', 'bench', `-PbenchOut=${out}`], gradleDir);
+  for (const only of ['dps', 'ttk', 'bossTtk', 'npc']) {
+    run('./gradlew', ['-q', 'bench', `-PbenchOut=${out}`, `-PbenchOnly=${only}`], gradleDir);
+    const r = JSON.parse(readFileSync(out, 'utf8')) as Run;
+    for (const [k, v] of Object.entries(r)) if (!(k in numbers)) numbers[k] = v;
+  }
 } finally {
   rmSync(lock, { recursive: true, force: true });
 }
-const numbers = JSON.parse(readFileSync(out, 'utf8')) as Run;
-delete numbers.sink;
 const entry: Run = {
   date: new Date().toISOString(),
   commit: git('rev-parse', '--short', 'HEAD'),
