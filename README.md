@@ -158,3 +158,113 @@ npm run prepare-engine
 
 Everything imported from the engine goes through `src/engine/dps-calc.ts`. Item effects the engine handles by name are
 picked up from its source automatically.
+
+## The Java calc
+
+`runelite/dps-calc` is a Java 11 library for a future RuneLite plugin: the engine's TypeScript converted into Java by
+`tools/ts-to-java`, so upstream changes reach it by rerunning the converter rather than by porting by hand. It covers
+the whole calc: `PlayerVsNPCCalc.ts`, `NPCVsPlayerCalc.ts`, equipment bonuses and aliases, monsters and their scaling,
+spells, potions and prayers, `utils.ts` and the equipment, monster and spell data, which is everything
+`src/engine/dps-calc.ts` exports. `config.ts` lists what is converted and the few members left out because they only
+serve the web UI (network calls, the web worker's messages, image URLs and icons).
+
+```sh
+npm run dps-java              # regenerate runelite/dps-calc/src/generated from the engine
+npm run dps-java -- --check   # fail if the committed Java or JSON is stale
+npm run dps-java -- --report  # list what the converter can't convert (nothing, at the moment)
+npm run dps-golden            # golden cases from the TypeScript calc, into scratch/dps-golden
+(cd runelite && ./gradlew test)  # compare the Java against them
+```
+
+The converter uses the engine's own TypeScript 5 compiler API, as TypeScript 7 has none. It maps every `number` to a
+`double` and keeps JavaScript's semantics through a small runtime (`runtime/Js.java` and friends): truncation, ToInt32
+for bitwise operators, insertion-ordered maps, d3's handling of missing values, and JavaScript number formatting. It
+fails on any construct it doesn't know rather than guessing, so an upstream change that needs converter work shows up
+as a failed conversion, not as wrong numbers. Interfaces and object types become classes with public fields, plus
+`get(key)` and `set(key, value)` for computed keys like `skills[k]`; records, index signatures and mapped types such as
+`{ [k in Style]?: T }` become insertion-ordered maps. Anonymous object types and intersections become classes named after
+where they are written (`Monster.defensive` becomes `MonsterDefensive`); `Pick<X, K>` and `Required<X>` reuse `X`'s
+class, while `Partial<X>` gets a class of nullable fields when `X` has required numbers or booleans, so that a missing
+field reads as `undefined` and a spread doesn't copy it. Unions of unrelated types are `Object`, cast where TypeScript
+narrows them with `typeof`, `in` or `Array.isArray`, and `[A] | [A, B]` is a tuple class with a `length`. Data
+classes remember the order their keys were set in, so `Object.keys` lists them as JavaScript would, integer-like keys
+first. A local typed by later writes (`let x;` or `const xs = [];`) takes the type TypeScript settles on. `process.env`
+is `Js.ENV`, empty unless the application fills it, and `console` calls go to `Js.console`, which drops them by default.
+An import of a non-code file, like a prayer's image, is its import path, and the type such files are declared with is
+`String`. A tuple too long for a tuple class whose elements are all strings, numbers or booleans (`[...] as const`) is
+a list.
+
+An imported JSON file, like `cdn/json/equipment.json`, is copied as it is into `src/generated/resources`, which
+`--check` compares too, so the library carries its own data and an upstream bump updates it with the code. The import
+reads the file from the classpath the first time it is evaluated (for a module's constant, when that module's class is
+first used) and every later read shares the value, as a module's does. `json as T` reads it into `T`'s classes;
+otherwise the JSON's own type becomes classes, where an array's objects of slightly different shapes make one class
+with every field, and an object type with the same fields as one of the code's own (or with fewer, where the others are
+optional) uses that class. The runtime parses the JSON itself (`runtime/JsJson.java`), so the library has no
+dependencies. `npm test` also converts the TypeScript fixtures in
+`tools/ts-to-java/__tests__/fixtures`, runs them as Java (when a JDK is installed) and checks each result against the
+TypeScript's.
+
+The golden cases are random hit distributions, the engine's math helpers, and 800 player-versus-monster loadouts (half
+random gear, half the wiki's recommended gear for the monster's strategy page). The Java must match the TypeScript to
+within 1e-12; in practice it is bit-exact, apart from V8's `**`, which isn't always correctly rounded. For each loadout
+the Java test builds the gear from item ids through the converted `availableEquipment`, the monster from
+`getMonsters()` (by index, as a few monsters share an id, name and version) and the style and spell from the converted
+data, checks the converted `calculateEquipmentBonusesFromGear` gives the TypeScript's bonuses, and compares max hit,
+rolls, hit chance, dps, hits and time to kill and the time-to-kill distribution. Only the skills, boosts, prayers, buffs
+and the monster's inputs are read from the TypeScript side's JSON. The cases are for the calc as it ships, so the
+generator keeps out the web app's `items.ts`, which empties the calc's equipment alias table once it has read it.
+
+The rest of the calc's API has golden cases too, built the same way:
+
+- `NPCVsPlayerCalc`, 400 cases: monsters of every attack style, gear that changes what they hit (slayer helmets and
+  their parts, Neitiznot shield, Elysian spirit shield, Dinh's bulwark, Justiciar, Torag's, Rondache), random defence and
+  magic levels, defence potions, missing hitpoints and prayers. They compare the monster's attack roll and max hit, the
+  player's defence roll, hit chance, the hit distribution, damage per tick and second, average damage taken per kill and
+  user issues.
+- `scaleMonster`, 700 cases: Chambers of Xeric (party size, challenge mode, the party's combat, mining and hitpoints
+  levels), Theatre of Blood (party size, normal and entry mode), Tombs of Amascut (invocation and path levels, party
+  size), Vardorvis's current HP, every monster with phases, and every defence reduction (accursed, vulnerability, elder
+  maul, dwh, arclight, emberlight, tonalztic, seercull, bgs, ayak) on monsters with and without a defence floor, plus
+  demonbane vulnerability. They compare the whole scaled monster, key by key, and a quarter of them run a player through
+  the whole calc against it.
+- `calculateEquipmentBonusesFromGear`, 2000 random loadouts across every item, a third of them ranged weapons with valid,
+  mismatched or random ammo and blowpipes with darts, comparing bonuses, attack speed, `ammoApplicability` and the
+  canonical items.
+- The rest of the exports and the data: `getCombatStylesForCategory` and `getDefaultCombatStyle` for every category,
+  `calculateCombatLevel`, every `PotionMap` boost over a range of levels, `spellByName` for every spell (and a missing
+  one), 3000 `ammoApplicability` pairs, and `equipmentAliases`, `getMonsters()`, `availableEquipment` and `spells` field
+  by field.
+- Calc options, 300 cases, half with special-attack weapons: `loadoutName`, `detailedOutput` (the detail lines, which
+  list the steps in the order they first ran), `disableMonsterScaling`, `usingSpecialAttack` and the accuracy, attack
+  and defence roll overrides, on scaled and unscaled monsters. They compare everything the player-versus-monster cases
+  do plus min and max hit, display hit chance, damage over time, prayer drain, spec cost, support and dps, user issues and
+  the detail lines, for the calc and for its `getSpecCalc()`, which runs the sub-calcs `noInit` makes.
+
+The Java tests take about a minute and a half, most of it the time-to-kill distributions.
+
+A `Float64Array` allocates its storage when first written, as an engine's zeroed memory is only committed when
+touched: the time-to-kill distribution allocates a ticks × HP grid, 2.8 GB for a 50,000 HP monster, of which it writes a
+small part. A write allocates a segment spanning the view it goes through (or a block of a large view), so each grid
+row's subarray gets its own dense storage.
+
+A `number[]` is a `JsNumList`, a `List<Double>` over a `double[]`: `includes`, `indexOf` and d3's `sum`, `min` and `max`
+scan it unboxed, and a hole or `undefined` element is stored as a NaN with a payload that no stored value can produce.
+
+Known differences from JavaScript: `null` and `undefined` are both `null` (so `typeof null` is `"undefined"`, and a
+spread skips an optional field that is `null` or explicitly `undefined` rather than copying it), an object literal with
+spreads keeps only the fields of its type, or of its first spread's type where that is a subtype, an array index out of
+range reads as `null` instead of throwing, a number or boolean field that TypeScript says is always there is never `===
+undefined` (an element of an array or of a type with an index signature, and a local holding one, can be: it is boxed,
+and reads as `NaN` or `false` where it is used as a number or boolean, or passed or stored where TypeScript's type is a
+number or boolean), and a `Float64Array` index out of range reads as `NaN` instead of `undefined` (the same in
+arithmetic, but not under `=== undefined` or `??`). `Object.keys` on a data class lists fields that were assigned
+directly after the keys set through literals, spreads, setters and JSON files, in declaration order rather than in the
+order they were assigned. A required number or boolean field that a JSON file leaves out reads as 0 or `false`, though
+it is not one of the object's keys. A key in a JSON file that its Java class has no field for is left out, so
+`Object.keys` and spreads don't see it, and a JSON file imported as two different types is read once for each, as
+separate objects. The holes of `new Array(n)` are `undefined` elements, which `forEach`, `map` and `flat` visit rather
+than skip. A Map's `keys()`, `values()` and `entries()` outside a `for...of` are read into a list when they are called
+rather than iterated lazily. A `sort` comparator that isn't consistent can make Java's sort throw, where JavaScript
+gives some order.
+

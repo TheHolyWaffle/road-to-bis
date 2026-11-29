@@ -1,0 +1,7 @@
+{
+  "zeta": 1.5,
+  "alpha": { "x": 2, "label": "a\"bé" },
+  "list": [1, 2, 3],
+  "ids": { "12": "twelve", "3": "three" },
+  "unused": [{ "deep": [1, { "k": null }] }]
+}

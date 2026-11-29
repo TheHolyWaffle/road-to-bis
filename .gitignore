@@ -2,3 +2,5 @@ node_modules
 dist
 *.local
 scratch
+runelite/.gradle
+runelite/**/build
