@@ -62,8 +62,6 @@ export const representativeId = (id: number): number | null => {
   return piece ? preferredByName.get(piece.name.toLowerCase())?.id ?? null : null;
 };
 
-export const representativeByName = (name: string) => preferredByName.get(name.toLowerCase());
-
 /** Every distinct usable item, one canonical entry per name. */
 export const representatives = [...new Map([...preferredByName.values()].map((e) => [e.id, e])).values()];
 

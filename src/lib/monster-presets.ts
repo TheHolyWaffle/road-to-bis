@@ -1,6 +1,5 @@
 import { allMonsters, monsterByKey, monsterKey } from '../engine/build-player';
-import { representativeByName } from '../engine/items';
-import type { MonsterScaling, RequiredGear, Slot } from '../engine/types';
+import type { MonsterScaling } from '../engine/types';
 
 export type MonsterRef = [name: string, version?: string];
 
@@ -104,23 +103,3 @@ export const PRESETS: [string, MonsterRef[]][] = [
   ['Slayer bosses', [['Alchemical Hydra', 'Electric'], ['Cerberus'], ['Kraken', 'Kraken'], ['Thermonuclear smoke devil'], ['Araxxor'], ['Abyssal Sire', 'Phase 1']]],
   ['Popular bosses', [['Vorkath', 'Post-quest'], ['Zulrah', 'Serpentine'], ['Phantom Muspah', 'Ranged'], ['Tormented Demon', '1'], ['Yama', 'Normal'], ['Corporeal Beast']]],
 ];
-
-const KARUULM_BOOTS = ['Boots of stone', 'Boots of Brimstone', 'Granite boots'];
-const BASILISK_SHIELDS = ['Mirror shield', "V's shield"];
-
-/** Gear a monster's mechanics demand, by item name, for every version of the monster. */
-export const REQUIRED_GEAR: [monsters: string[], gear: Partial<Record<Slot, string[]>>][] = [
-  [['Sarachnis'], { feet: ['Aranea boots'] }],
-  [['Drake', 'Wyrm', 'Hydra', 'Alchemical Hydra'], { feet: KARUULM_BOOTS }],
-  [['Basilisk', 'Basilisk Knight', 'Cockatrice'], { shield: BASILISK_SHIELDS }],
-];
-
-/** Item names in REQUIRED_GEAR that no item has. */
-export const unknownRequiredItems = () => REQUIRED_GEAR.flatMap(([, gear]) => Object.values(gear).flat()).filter((n) => !representativeByName(n));
-
-/** The gear a monster is known to demand, which a newly added monster starts with. */
-export const knownRequiredGear = (key: string): RequiredGear | undefined => {
-  const name = monsterByKey.get(key)?.name;
-  const gear = REQUIRED_GEAR.find(([monsters]) => name && monsters.includes(name))?.[1];
-  return gear && Object.fromEntries(Object.entries(gear).map(([slot, names]) => [slot, names.flatMap((n) => representativeByName(n)?.id ?? [])]));
-};

@@ -8,7 +8,7 @@ import {
 } from '../engine/types';
 import { monsterImage, plural } from '../lib/format';
 import {
-  type Fight, FIGHTS, findMonsterKey, knownRequiredGear, type MonsterRef, PRESETS, type Raid, RAIDS, raidByKey, taskOnly,
+  type Fight, FIGHTS, findMonsterKey, type MonsterRef, PRESETS, type Raid, RAIDS, raidByKey, taskOnly,
 } from '../lib/monster-presets';
 import { InfoTip } from './info-tip';
 import { MonsterLink } from './monster-link';
@@ -22,7 +22,7 @@ interface Props {
 }
 
 const newSpec = (key: string): MonsterSpec => ({
-  key, weight: 1, families: [...FAMILIES], onTask: taskOnly(key), scaling: raidByKey.get(key)?.scaling, required: knownRequiredGear(key),
+  key, weight: 1, families: [...FAMILIES], onTask: taskOnly(key), scaling: raidByKey.get(key)?.scaling,
 });
 
 export const MonstersStep = ({ monsters, onMonsters }: Props) => {
@@ -191,8 +191,8 @@ export const MonstersStep = ({ monsters, onMonsters }: Props) => {
             <InfoTip label="required gear">
               Gear a monster&apos;s mechanics demand, like Aranea boots at Sarachnis. Every setup there wears it, and if you
               don&apos;t own it the path gets it early on. Add several items for one slot when any of them will do, like
-              boots of stone or granite boots in the Karuulm dungeon. Known ones are filled in when you add a monster; a
-              fight&apos;s gear counts for all its phases.
+              boots of stone or granite boots in the Karuulm dungeon. A fight&apos;s gear counts for all its
+              phases.
             </InfoTip>
           </span>
           <span>
