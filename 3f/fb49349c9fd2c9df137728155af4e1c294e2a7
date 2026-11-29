@@ -1,0 +1,26 @@
+runelite/dps-calc/bench/results.jsonl
+  h_7743ecf5462a7a 11-12
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/AttackDistribution.java
+  h_7743ecf5462a7a 8,78,81
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/HitDistribution.java
+  h_7743ecf5462a7a 9,100,107,109,151,160,162
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/PlayerVsNPCCalc.java
+  h_7743ecf5462a7a 21,1724,1726,1741,1779
+runelite/dps-calc/src/main/java/com/roadtobis/dpscalc/runtime/JsNumberMap.java
+  h_7743ecf5462a7a 1-218
+tools/ts-to-java/__tests__/fixtures/builtins.ts
+  h_7743ecf5462a7a 170-193
+tools/ts-to-java/converter.ts
+  h_7743ecf5462a7a 590-597,735,1724-1733,2320-2321,2326-2327,2597,2827-2835
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3ffb49349c9fd2c9df137728155af4e1c294e2a7",
+  "prompts": {},
+  "humans": {
+    "h_7743ecf5462a7a": {
+      "author": "bert.degeyter <787914+TheHolyWaffle@users.noreply.github.com>"
+    }
+  }
+}
