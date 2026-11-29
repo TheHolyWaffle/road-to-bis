@@ -79,7 +79,7 @@ public final class Bench {
                 bosses.add(c);
             }
         }
-        time(out, "bossTtk", bosses, 3, c -> sink += new PlayerVsNPCCalc(c.player, c.monster).getTtkDistribution().size());
+        time(out, "bossTtk", bosses, 5, c -> sink += new PlayerVsNPCCalc(c.player, c.monster).getTtkDistribution().size());
         time(out, "npc", npc, rounds, c -> sink += new NPCVsPlayerCalc(c.player, c.monster).getDps());
         System.err.println("checksum " + sink);
         out.put("java", '"' + System.getProperty("java.version") + '"');
