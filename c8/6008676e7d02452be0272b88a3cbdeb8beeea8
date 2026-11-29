@@ -1,0 +1,18 @@
+runelite/dps-calc/bench/results.jsonl
+  h_7743ecf5462a7a 13
+runelite/dps-calc/src/main/java/com/roadtobis/dpscalc/runtime/D3.java
+  h_7743ecf5462a7a 80
+runelite/dps-calc/src/main/java/com/roadtobis/dpscalc/runtime/JsArray.java
+  h_7743ecf5462a7a 150-153
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c86008676e7d02452be0272b88a3cbdeb8beeea8",
+  "prompts": {},
+  "humans": {
+    "h_7743ecf5462a7a": {
+      "author": "bert.degeyter <787914+TheHolyWaffle@users.noreply.github.com>"
+    }
+  }
+}
