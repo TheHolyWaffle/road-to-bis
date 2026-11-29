@@ -33,8 +33,7 @@ From `runelite/dps-calc/bench/results.jsonl`, on the golden cases' loadouts:
 ## Status
 
 - Running workers:
-  - `dps-java-perf/numlist`: [number arrays over double[]](mcp:launch:40a37ea2d9c3f484d705a8b246a8218abf9554efd191246bd486a859ee484d7d),
-    for primitive-backed `number[]` with primitive `includes` and reads.
+  - none
 - Coordinator thread: `mcp:launch:3fe7fe51389b379ec3362a05ae74fb0daf63e021f8e5c26a997763ba4c6ac5e6`. Workers notify it via
   `t3_thread_send` (mode queue). Heartbeat `scheduled-task:9df302ec-2c01-4222-91ad-7e6e54c2c1a1` every 10 min is the fallback.
 - The main thread works on `dpsUs`/`dpsKb` (the optimizer step).
@@ -55,6 +54,7 @@ From `runelite/dps-calc/bench/results.jsonl`, on the golden cases' loadouts:
 | Merge `dps-java-perf/data` (settled): shared `JsData` layouts, faster JSON reader | 63 | 66 | ~22 | Data heap 32.3 → 4.58 MB, load 175 → ~100 ms |
 | Constant array literals that are only read become shared unmodifiable lists; runtime list loops by index | ~63 | 63 | ~21 | A/B time neutral; iterator loops had let the JIT keep allocating once two list classes met |
 | `JsMap` as insertion-ordered arrays, scanned while ≤ 8 keys, then an open-addressed `int[]` index with Fibonacci hashing | ~64 | 56 | ~21 | Time neutral (A/B), bytes −11%. Iteration is now live, as in JS. Masking low bits made `Double` keys collide (TTK 2×) |
+| Merge `dps-java-perf/numlist` (settled): `JsNumList` over `double[]` for number arrays, primitive `includes`/`indexOf`/reads/callbacks | 55 | ~57 | 15.5 | A/B step −12%; TTK neutral. Bytes ±3 KB vary with escape analysis between JVMs |
 | Merge `dps-java-perf/prim` (settled): register-promoted `a[i] += x` on private typed arrays, number tuple elements as doubles, int locals | ~61 | 56 | ~21 | TTK 1.63 → 1.11 ms; boss TTK 62 → 44 ms (A/B −27%) |
 | Merge `dps-java-perf/ttk` (settled): zero-skipping typed-array for-of, per-view segment storage, `JsNumberMap`, typed-array `+=` as one add, live array for-of | 58 | 56 | 20 | TTK 1.88 → 1.63 ms, 1560 → 636 KB; boss TTK 72.6 → 61.8 ms, 20.4 → 6.1 MB |
 
@@ -101,6 +101,15 @@ than the original; TTK is where most is left.
   so judge small changes by `*Kb` (deterministic) and repeat timing runs.
 
 ## Experiments
+
+- `dps-java-perf/numlist` (merged): `JsNumList` (holes as one NaN payload, every write canonicalising NaN) for literals,
+  `new Array(n)`, concat, filter and JSON (step −12%, npc −17%); double-returning `mapNum`; small inlinable `includes`
+  entry points; `D3.range` kept boxed (unboxed added a box per read); `numAt` reads; converter-routed callback methods,
+  as runtime dispatch in `JsArray`'s generic methods had made lambdas escape for every caller. Trimming JSON number
+  arrays saved nothing (reverted). What's left of the step: `JsNumList.includes` in the alias scan (~21%) and
+  `JsArray.find` over `availableEquipment` (~19%).
+- Twice a worker's gate failed with a bare `execFileSync` status 1 and passed on a rerun with no change, probably a
+  Gradle daemon that another worktree's build stopped. The main thread's gates on the merged branches never failed.
 
 - `dps-java-perf/prim` (merged): register promotion of `a[i] += x` on const local typed arrays that nothing else can
   reach (TTK −25%, boss −27%), number tuple elements as `double` fields in converter-made `TupleOD`/`TupleDD`/... classes
