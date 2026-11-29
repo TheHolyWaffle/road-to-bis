@@ -1,0 +1,42 @@
+runelite/dps-calc/bench/results.jsonl
+  h_7743ecf5462a7a 2
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/UtilsModule.java
+  h_7743ecf5462a7a 9,48
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/enums/PrayerModule.java
+  h_7743ecf5462a7a 7,27
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/AttackDistributionAsHistogram.java
+  h_7743ecf5462a7a 5,11
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/BaseCalc.java
+  h_7743ecf5462a7a 13,435
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/ConstantsModule.java
+  h_7743ecf5462a7a 7,158,165,232
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/EquipmentAliasesModule.java
+  h_7743ecf5462a7a 6,15
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/EquipmentModule.java
+  h_7743ecf5462a7a 12,37,60,285
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/PlayerVsNPCCalc.java
+  h_7743ecf5462a7a 23,1082,1279,1408,1421
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/scaling/TheatreOfBloodModule.java
+  h_7743ecf5462a7a 8,20
+runelite/dps-calc/src/main/java/com/roadtobis/dpscalc/runtime/Js.java
+  h_7743ecf5462a7a 456-460,463-477,479-482,484-485,488-489,491,493,495-497,499,501,509-511,555-565,567-571,573
+runelite/dps-calc/src/main/java/com/roadtobis/dpscalc/runtime/JsJson.java
+  h_7743ecf5462a7a 184
+runelite/dps-calc/src/main/java/com/roadtobis/dpscalc/runtime/JsRecord.java
+  h_7743ecf5462a7a 1-109
+tools/ts-to-java/bench.ts
+  h_7743ecf5462a7a 8-11,67-86
+tools/ts-to-java/converter.ts
+  h_7743ecf5462a7a 869,2332,2383
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "03e995a3b62d704b2c21ba9dafbd7970bfbc5e46",
+  "prompts": {},
+  "humans": {
+    "h_7743ecf5462a7a": {
+      "author": "bert.degeyter <787914+TheHolyWaffle@users.noreply.github.com>"
+    }
+  }
+}
