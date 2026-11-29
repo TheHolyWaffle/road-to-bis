@@ -35,16 +35,32 @@ public final class Float64Array {
     private int segHi;
     private int segShift;
 
-    /** The segment cached before it, for a band of indices that straddles two blocks. */
-    private double[] prevSeg;
-    private int prevLo;
-    private int prevHi;
-    private int prevShift;
+    /** What only the slow paths read, allocated on the first, as most views of a grid are never touched. */
+    private Slow slow;
 
-    /** View indices [gapLo, gapHi) held no storage when the storage's version was gapVersion. */
-    private int gapLo;
-    private int gapHi;
-    private int gapVersion = -1;
+    private static final class Slow {
+        /** The segment cached before the current one, for a band of indices that straddles two blocks. */
+        double[] prevSeg;
+        int prevLo;
+        int prevHi;
+        int prevShift;
+
+        /** View indices [gapLo, gapHi) held no storage when the storage's version was gapVersion. */
+        int gapLo;
+        int gapHi;
+        int gapVersion = -1;
+
+        boolean inGap(int idx, Storage storage) {
+            return gapVersion == storage.version && idx >= gapLo && idx < gapHi;
+        }
+    }
+
+    private Slow slow() {
+        if (slow == null) {
+            slow = new Slow();
+        }
+        return slow;
+    }
 
     public Float64Array(double length) {
         double n = Double.isNaN(length) ? 0 : Js.trunc(length);
@@ -106,14 +122,15 @@ public final class Float64Array {
     }
 
     private double slowGet(int idx) {
-        if (gapVersion == storage.version && idx >= gapLo && idx < gapHi) {
+        if (slow().inGap(idx, storage)) {
             return 0;
         }
         return resolve(idx) ? seg[idx + segShift] : 0;
     }
 
     private void slowSet(int idx, double v) {
-        if (!(gapVersion == storage.version && idx >= gapLo && idx < gapHi) && resolve(idx)) {
+        Slow sl = slow();
+        if (!sl.inGap(idx, storage) && resolve(idx)) {
             seg[idx + segShift] = v;
             return;
         }
@@ -121,8 +138,8 @@ public final class Float64Array {
             return;
         }
         int at = offset + idx;
-        int lo = offset + gapLo;
-        int hi = offset + gapHi;
+        int lo = offset + sl.gapLo;
+        int hi = offset + sl.gapHi;
         if (hi - lo > MAX_SEGMENT) {
             int block = at & -BLOCK;
             lo = Math.max(lo, block);
@@ -131,14 +148,15 @@ public final class Float64Array {
         double[] s = new double[hi - lo];
         storage.segments.put(lo, s);
         storage.version++;
-        cache(lo, s);
+        use(lo, s);
         s[at - lo] = v;
     }
 
-    /** Caches the segment or gap holding view index idx, and whether it is a segment. */
+    /** Uses the segment holding view index idx, or caches the gap holding it, and whether it is a segment. */
     private boolean resolve(int idx) {
-        if (idx >= prevLo && idx < prevHi) {
-            cache(offset - prevShift, prevSeg);
+        Slow sl = slow();
+        if (idx >= sl.prevLo && idx < sl.prevHi) {
+            use(offset - sl.prevShift, sl.prevSeg);
             return true;
         }
         int at = offset + idx;
@@ -147,24 +165,25 @@ public final class Float64Array {
         if (floor != null) {
             int end = floor.getKey() + floor.getValue().length;
             if (at < end) {
-                cache(floor.getKey(), floor.getValue());
+                use(floor.getKey(), floor.getValue());
                 return true;
             }
             gapStart = end;
         }
         Integer next = storage.segments.higherKey(at);
         int gapEnd = next == null ? storage.length : next;
-        gapLo = Math.max(gapStart - offset, 0);
-        gapHi = Math.min(gapEnd - offset, length);
-        gapVersion = storage.version;
+        sl.gapLo = Math.max(gapStart - offset, 0);
+        sl.gapHi = Math.min(gapEnd - offset, length);
+        sl.gapVersion = storage.version;
         return false;
     }
 
-    private void cache(int start, double[] s) {
-        prevSeg = seg;
-        prevLo = segLo;
-        prevHi = segHi;
-        prevShift = segShift;
+    private void use(int start, double[] s) {
+        Slow sl = slow();
+        sl.prevSeg = seg;
+        sl.prevLo = segLo;
+        sl.prevHi = segHi;
+        sl.prevShift = segShift;
         seg = s;
         segLo = Math.max(start - offset, 0);
         segHi = Math.min(start + s.length - offset, length);
@@ -176,7 +195,7 @@ public final class Float64Array {
         int idx = Math.max(from, 0);
         while (idx < length) {
             if (!(idx >= segLo && idx < segHi) && !resolve(idx)) {
-                idx = gapHi;
+                idx = slow.gapHi;
                 continue;
             }
             double[] s = seg;
