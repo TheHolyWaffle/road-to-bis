@@ -46,13 +46,26 @@ From `runelite/dps-calc/bench/results.jsonl`, on the golden cases' loadouts:
 | Baseline (2026-11-29) | 1324 | 605 | 644 | 95% of a step sorted the alias table's keys in `getCanonicalItemId` |
 | `JsRecord`: records keep JS key order until their keys change | 111 | 266 | 36 | |
 | For-of over `Object.keys/entries` shares the record's cached list; `parseInt` without BigInteger | 85 | 116 | 26 | |
+| `JsBigInt`: bigints as longs until they overflow | 81 | 99 | 25 | Times are CPU time from here on |
+| Indexed `find`/`includes`, single-copy `JsArray.of` | 77 | 88 | 23 | |
 
 Runs before "Bench each workload in its own JVM" shared one JVM, so their `ttk`/`bossTtk` numbers are not comparable.
 
 ## Ideas
 
-- The calc constructor's `scaleMonster` copy, `canonicalizeEquipment` and `allEquippedItems` per step.
-- `JsArray.includes` / `find` over boxed lists in the alias lookup.
-- `track*` helpers build detail strings even when detailed output is off.
+- **Number arrays backed by `double[]`** (a `List<Double>` view, with `includes`/`indexOf`/sums on the primitive array,
+  and primitive reads where the converter can prove the index is in range). The alias scan in `getCanonicalItemId`, at
+  about 30% of a step, is mostly pointer-chasing through boxed `Double`s, and it would also cut data heap. This overlaps
+  the TTK and data workers' scopes, so it's best started after one of them lands.
+- `JsData.keys()` rebuilds a `LinkedHashSet` on every call, about 9% of a step. The data worker owns this.
+- `track*` helpers build detail strings even when detailed output is off (as the TS does). The converter could pass
+  them lazily when the callee only reads them under `_details != null`.
+- What's left of a step is mostly upstream's own algorithm: alias scans in both `calculateEquipmentBonusesFromGear`
+  and the calc constructor, and many small hit-distribution objects.
+
+## Measuring
+
+- The workers' gates and golden runs keep the machine at a load of 16–25 on 12 cores. Even CPU time then swings ±20%,
+  so judge small changes by `*Kb` (deterministic) and repeat timing runs.
 
 ## Experiments
