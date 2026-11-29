@@ -431,6 +431,8 @@ public final class JsJson {
         }
     }
 
+    private static final double[] POWERS_OF_TEN = {1e0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14, 1e15};
+
     private static final class Parser {
         final String s;
         final String where;
@@ -578,17 +580,44 @@ public final class JsJson {
             return number();
         }
 
-        /** JSON's number grammar is a subset of Java's, and both round the decimal to the nearest double. */
+        /**
+         * JSON's number grammar is a subset of Java's, and both round the decimal to the nearest double. A number of at
+         * most 15 digits and no exponent is its digits, exact as a double, divided by an exact power of ten, which
+         * IEEE division rounds the same way.
+         */
         double number() {
             int start = i;
-            if (i < s.length() && s.charAt(i) == '-') {
+            int n = s.length();
+            boolean negative = i < n && s.charAt(i) == '-';
+            if (negative) {
                 i++;
             }
-            while (i < s.length() && "0123456789.eE+-".indexOf(s.charAt(i)) >= 0) {
-                i++;
+            long digits = 0;
+            int count = 0;
+            int decimals = -1;
+            boolean simple = true;
+            for (; i < n; i++) {
+                char c = s.charAt(i);
+                if (c >= '0' && c <= '9') {
+                    digits = digits * 10 + (c - '0');
+                    count++;
+                    if (decimals >= 0) {
+                        decimals++;
+                    }
+                } else if (c == '.' && decimals < 0) {
+                    decimals = 0;
+                } else if (c == '.' || c == 'e' || c == 'E' || c == '+' || c == '-') {
+                    simple = false;
+                } else {
+                    break;
+                }
             }
             if (start == i) {
                 throw error("expected a value");
+            }
+            if (simple && count > 0 && count <= 15 && decimals != 0) {
+                double v = decimals < 0 ? digits : digits / POWERS_OF_TEN[decimals];
+                return negative ? -v : v;
             }
             try {
                 return Double.parseDouble(s.substring(start, i));
