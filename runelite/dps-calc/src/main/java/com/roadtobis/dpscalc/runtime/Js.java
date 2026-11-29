@@ -202,6 +202,9 @@ public final class Js {
         if (x instanceof String) {
             return toNumber((String) x);
         }
+        if (x instanceof JsBigInt) {
+            return ((JsBigInt) x).doubleValue();
+        }
         throw error("Can't convert " + x + " to a number");
     }
 
@@ -376,7 +379,7 @@ public final class Js {
         if (x instanceof Boolean) {
             return "boolean";
         }
-        if (x instanceof java.math.BigInteger) {
+        if (x instanceof JsBigInt) {
             return "bigint";
         }
         if (x instanceof Fn0 || x instanceof Fn1 || x instanceof Fn2 || x instanceof Fn3 || x instanceof Fn4

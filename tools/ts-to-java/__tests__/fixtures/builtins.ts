@@ -167,3 +167,24 @@ export function caseEntriesLoopSnapshot(): string {
   }
   return out.join(' ');
 }
+
+export function caseBigInts(): string {
+  const out: string[] = [];
+  let acc = 0n;
+  // Packs past 64 bits, so values move from the long form to the big one and back.
+  for (const d of [255, 1, 0, 200, 7, 99, 3, 128, 64]) {
+    acc <<= 8n;
+    acc |= BigInt(d);
+    acc = acc << 1n;
+    out.push(`${acc}`);
+  }
+  const seen = new Map<bigint, number>();
+  const a = (acc >> 40n) - 5n;
+  const b = (acc >> 40n) - 5n;
+  seen.set(a, 1);
+  seen.set(b, (seen.get(b) ?? 0) + 1);
+  const big = 9223372036854775807n;
+  out.push(`${seen.size}:${seen.get(a)} ${a === b} ${big + 1n} ${(big + 1n) - 1n === big} ${-big - 1n} ${big * 3n} ${(big * 3n) & 255n} ${-(-big - 1n)}`);
+  out.push(`${typeof acc} ${(acc ^ (acc >> 3n)) >> 60n} ${Number(acc >> 50n)}`);
+  return out.join(' ');
+}

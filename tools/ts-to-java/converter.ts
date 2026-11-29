@@ -706,7 +706,7 @@ export class Converter {
     if (this.isNum(t)) return b ? 'Double' : 'double';
     if (this.isBool(t)) return b ? 'Boolean' : 'boolean';
     if (this.isStr(t)) return 'String';
-    if (this.isBigInt(t)) return this.use('java.math.BigInteger');
+    if (this.isBigInt(t)) return this.rt('JsBigInt');
     const ps = this.parts(t);
     if (ps.length === 0) return (t.flags & ts.TypeFlags.Void) ? 'void' : 'Object';
     const tuple = this.tupleElements(t);
@@ -1722,7 +1722,7 @@ export class Converter {
     }
     if (ts.isTypeOfExpression(e)) return `${this.rt('Js')}.typeOf(${this.expr(e.expression)})`;
     if (ts.isNumericLiteral(e)) return javaNumber(Number(e.text));
-    if (ts.isBigIntLiteral(e)) return `${this.use('java.math.BigInteger')}.valueOf(${e.text.replace(/n$/, '')}L)`;
+    if (ts.isBigIntLiteral(e)) return `${this.rt('JsBigInt')}.valueOf(${e.text.replace(/n$/, '')}L)`;
     if (ts.isStringLiteralLike(e)) return javaString(e.text);
     if (ts.isTemplateExpression(e)) return this.template(e);
     if (e.kind === ts.SyntaxKind.TrueKeyword) return 'true';
@@ -2607,7 +2607,7 @@ export class Converter {
       return `${this.rt('D3')}.${callee.text}(${this.args(a, sig)})`;
     }
     switch (callee.text) {
-      case 'BigInt': return `${this.use('java.math.BigInteger')}.valueOf((long) ${this.paren(a[0])})`;
+      case 'BigInt': return `${this.rt('JsBigInt')}.valueOf((long) ${this.paren(a[0])})`;
       case 'Number': return this.isNum(this.typeOf(a[0])) ? this.expr(a[0]) : `${this.rt('Js')}.toNumber(${this.expr(a[0])})`;
       case 'String': return this.toStr(a[0]);
       case 'isNaN': return `Double.isNaN(${this.mayBeNull(a[0]) ? `${this.rt('Js')}.num(${this.expr(a[0])})` : this.expr(a[0])})`;

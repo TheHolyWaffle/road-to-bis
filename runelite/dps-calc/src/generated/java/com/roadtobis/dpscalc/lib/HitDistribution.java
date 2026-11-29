@@ -5,9 +5,9 @@ import com.roadtobis.dpscalc.runtime.D3;
 import com.roadtobis.dpscalc.runtime.Fn1;
 import com.roadtobis.dpscalc.runtime.Js;
 import com.roadtobis.dpscalc.runtime.JsArray;
+import com.roadtobis.dpscalc.runtime.JsBigInt;
 import com.roadtobis.dpscalc.runtime.JsMap;
 import com.roadtobis.dpscalc.runtime.Tuple2;
-import java.math.BigInteger;
 import java.util.List;
 import java.util.Map;
 
@@ -65,10 +65,10 @@ public class HitDistribution {
     }
 
     public HitDistribution flatten() {
-        JsMap<BigInteger, Double> acc = new JsMap<>();
-        JsMap<BigInteger, List<Hitsplat>> hitLists = new JsMap<>();
+        JsMap<JsBigInt, Double> acc = new JsMap<>();
+        JsMap<JsBigInt, List<Hitsplat>> hitLists = new JsMap<>();
         for (WeightedHit hit : this.hits) {
-            BigInteger hash = hit.getHash();
+            JsBigInt hash = hit.getHash();
             Double prev = acc.get(hash);
             if (prev == null) {
                 acc.put(hash, hit.probability);
@@ -78,8 +78,8 @@ public class HitDistribution {
             }
         }
         HitDistribution d = new HitDistribution(JsArray.<WeightedHit>of());
-        for (Map.Entry<BigInteger, Double> $e0 : acc.entrySet()) {
-            BigInteger hash = $e0.getKey();
+        for (Map.Entry<JsBigInt, Double> $e0 : acc.entrySet()) {
+            JsBigInt hash = $e0.getKey();
             double prob = $e0.getValue();
             if (prob > 0.0) {
                 d.addHit(new WeightedHit(prob, hitLists.get(hash)));
