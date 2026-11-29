@@ -1,0 +1,16 @@
+src/app.tsx
+  h_7743ecf5462a7a 305
+src/components/encounters-panel.tsx
+  h_7743ecf5462a7a 3-6,16-17,20-32,34,46
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4c313a6a2c1f50a73da71f6b47ad21149db945dc",
+  "prompts": {},
+  "humans": {
+    "h_7743ecf5462a7a": {
+      "author": "bert.degeyter <787914+TheHolyWaffle@users.noreply.github.com>"
+    }
+  }
+}
