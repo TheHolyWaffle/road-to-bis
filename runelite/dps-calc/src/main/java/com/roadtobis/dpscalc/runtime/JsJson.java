@@ -12,7 +12,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -182,7 +181,7 @@ public final class JsJson {
                 }
                 boolean numberKeys = typeArg(type, 0) == Double.class;
                 Type v = typeArg(type, 1);
-                Map<Object, Object> out = new LinkedHashMap<>();
+                Map<Object, Object> out = new JsRecord<>();
                 object(name -> out.put(numberKeys ? (Object) Js.key(Double.parseDouble(name)) : name, value(v, at + "." + name)));
                 return out;
             }

@@ -4,8 +4,8 @@ package com.roadtobis.dpscalc.enums;
 import com.roadtobis.dpscalc.runtime.Fn0;
 import com.roadtobis.dpscalc.runtime.Js;
 import com.roadtobis.dpscalc.runtime.JsArray;
+import com.roadtobis.dpscalc.runtime.JsRecord;
 import com.roadtobis.dpscalc.runtime.Tuple2;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -24,7 +24,7 @@ public final class PrayerModule {
     public static final List<Double> OVERHEAD_PRAYERS = JsArray.<Double>of();
 
     public static final Map<Double, PrayerData> PrayerMap = ((Fn0<Map<Double, PrayerData>>) () -> {
-        Map<Double, PrayerData> m = new LinkedHashMap<>();
+        Map<Double, PrayerData> m = new JsRecord<>();
         m.put(Js.key(Prayer.BURST_OF_STRENGTH), new PrayerData().setRenderOrder(1.0).setName("Burst of Strength").setImage("@/public/img/prayers/Burst_of_Strength.png").setDrainRate(1.0).setCombatStyle("melee").setFactorStrength(new Tuple2<>(105.0, 100.0)));
         m.put(Js.key(Prayer.CLARITY_OF_THOUGHT), new PrayerData().setRenderOrder(2.0).setName("Clarity of Thought").setImage("@/public/img/prayers/Clarity_of_Thought.png").setDrainRate(1.0).setCombatStyle("melee").setFactorAccuracy(new Tuple2<>(105.0, 100.0)));
         m.put(Js.key(Prayer.SHARP_EYE), new PrayerData().setRenderOrder(3.0).setName("Sharp Eye").setImage("@/public/img/prayers/Sharp_Eye.png").setDrainRate(1.0).setCombatStyle("ranged").setFactorAccuracy(new Tuple2<>(105.0, 100.0)).setFactorStrength(new Tuple2<>(105.0, 100.0)));

@@ -20,6 +20,7 @@ import com.roadtobis.dpscalc.runtime.Js;
 import com.roadtobis.dpscalc.runtime.JsArray;
 import com.roadtobis.dpscalc.runtime.JsMap;
 import com.roadtobis.dpscalc.runtime.JsObject;
+import com.roadtobis.dpscalc.runtime.JsRecord;
 import com.roadtobis.dpscalc.runtime.Tuple2;
 import com.roadtobis.dpscalc.types.Monster;
 import com.roadtobis.dpscalc.types.MonsterInputs;
@@ -32,7 +33,6 @@ import com.roadtobis.dpscalc.types.PlayerCombatStyleModule;
 import com.roadtobis.dpscalc.types.Spell;
 import com.roadtobis.dpscalc.types.SpellMaxModule;
 import com.roadtobis.dpscalc.types.SpellModule;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -1079,7 +1079,7 @@ public class PlayerVsNPCCalc extends BaseCalc {
                 boolean fractionalDamage = D3.some(hitDist.hits, wh -> D3.some(wh.hitsplats, h -> !Js.isInteger(h.damage)));
                 if (Math.abs(sumAccuracy - 1.0) > 0.00001 || fractionalDamage) {
                     Js.console("warn", "Post-NPC hit dist [" + this.opts.loadoutName + "#" + Js.str(ix) + "] failed sanity check!", ((Fn0<Map<String, Object>>) () -> {
-                        Map<String, Object> m = new LinkedHashMap<>();
+                        Map<String, Object> m = new JsRecord<>();
                         m.put("sumAccuracy", sumAccuracy);
                         m.put("fractionalDamage", fractionalDamage);
                         m.put("hitDist", hitDist);
@@ -1276,7 +1276,7 @@ public class PlayerVsNPCCalc extends BaseCalc {
         }
         if (this.isUsingMeleeStyle() && JsArray.includes(ConstantsModule.GUARDIAN_IDS, this.monster.id) && Objects.equals((this.player.equipment.weapon == null ? null : this.player.equipment.weapon.category), EquipmentCategory.PICKAXE)) {
             Map<String, Double> pickBonuses = ((Fn0<Map<String, Double>>) () -> {
-                Map<String, Double> m = new LinkedHashMap<>();
+                Map<String, Double> m = new JsRecord<>();
                 m.put("Bronze pickaxe", 1.0);
                 m.put("Iron pickaxe", 1.0);
                 m.put("Steel pickaxe", 6.0);
@@ -1405,7 +1405,7 @@ public class PlayerVsNPCCalc extends BaseCalc {
                 boolean fractionalDamage = D3.some(hitDist.hits, wh -> D3.some(wh.hitsplats, h -> !Js.isInteger(h.damage)));
                 if (Math.abs(sumAccuracy - 1.0) > 0.00001 || fractionalDamage) {
                     Js.console("warn", "Hit dist [" + this.opts.loadoutName + "#" + Js.str(ix) + "] failed sanity check!", ((Fn0<Map<String, Object>>) () -> {
-                        Map<String, Object> m = new LinkedHashMap<>();
+                        Map<String, Object> m = new JsRecord<>();
                         m.put("sumAccuracy", sumAccuracy);
                         m.put("fractionalDamage", fractionalDamage);
                         m.put("hitDist", hitDist);
@@ -1418,7 +1418,7 @@ public class PlayerVsNPCCalc extends BaseCalc {
     }
 
     private Map<String, Fn1<Hitsplat, HitDistribution>> npcTransformCache = ((Fn0<Map<String, Fn1<Hitsplat, HitDistribution>>>) () -> {
-        Map<String, Fn1<Hitsplat, HitDistribution>> m = new LinkedHashMap<>();
+        Map<String, Fn1<Hitsplat, HitDistribution>> m = new JsRecord<>();
         return m;
     }).apply();
 

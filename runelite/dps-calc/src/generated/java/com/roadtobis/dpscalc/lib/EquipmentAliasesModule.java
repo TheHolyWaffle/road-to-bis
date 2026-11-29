@@ -3,7 +3,7 @@ package com.roadtobis.dpscalc.lib;
 
 import com.roadtobis.dpscalc.runtime.Fn0;
 import com.roadtobis.dpscalc.runtime.JsArray;
-import java.util.LinkedHashMap;
+import com.roadtobis.dpscalc.runtime.JsRecord;
 import java.util.List;
 import java.util.Map;
 
@@ -12,7 +12,7 @@ public final class EquipmentAliasesModule {
     }
 
     public static final Map<Double, List<Double>> equipmentAliases = ((Fn0<Map<Double, List<Double>>>) () -> {
-        Map<Double, List<Double>> m = new LinkedHashMap<>();
+        Map<Double, List<Double>> m = new JsRecord<>();
         m.put(12006.0, JsArray.<Double>of(34619.0, 26484.0));
         m.put(4151.0, JsArray.<Double>of(26482.0, 12774.0, 12773.0));
         m.put(8849.0, JsArray.<Double>of(24141.0));

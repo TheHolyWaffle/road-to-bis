@@ -5,11 +5,11 @@ import com.roadtobis.dpscalc.lib.ConstantsModule;
 import com.roadtobis.dpscalc.runtime.Fn0;
 import com.roadtobis.dpscalc.runtime.Js;
 import com.roadtobis.dpscalc.runtime.JsArray;
+import com.roadtobis.dpscalc.runtime.JsRecord;
 import com.roadtobis.dpscalc.runtime.Tuple2;
 import com.roadtobis.dpscalc.types.Monster;
 import com.roadtobis.dpscalc.types.MonsterInputs;
 import com.roadtobis.dpscalc.types.MonsterSkills;
-import java.util.LinkedHashMap;
 import java.util.Map;
 
 public final class TheatreOfBloodModule {
@@ -17,7 +17,7 @@ public final class TheatreOfBloodModule {
     }
 
     public static final Map<Double, Tuple2<Double, Double>> ENTRY_MODE_SCALING = ((Fn0<Map<Double, Tuple2<Double, Double>>>) () -> {
-        Map<Double, Tuple2<Double, Double>> m = new LinkedHashMap<>();
+        Map<Double, Tuple2<Double, Double>> m = new JsRecord<>();
         m.put(1.0, new Tuple2<>(10.0, 40.0));
         m.put(2.0, new Tuple2<>(19.0, 40.0));
         m.put(3.0, new Tuple2<>(27.0, 40.0));

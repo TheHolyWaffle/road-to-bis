@@ -866,7 +866,7 @@ export class Converter {
   /** `index` is the Java value type of a string index signature, whose other keys are kept in a map. */
   private dataClassBody(name: string, ext: string, fields: Field[], inherited: Field[], all: Field[], index: string | null) {
     const out: string[] = fields.map((fl) => `public ${fl.type} ${fl.name};`);
-    if (index) out.push(`public final ${this.use('java.util.Map')}<String, ${index}> $rest = new ${this.use('java.util.LinkedHashMap')}<>();`);
+    if (index) out.push(`public final ${this.use('java.util.Map')}<String, ${index}> $rest = new ${this.rt('JsRecord')}<>();`);
     const copyBody = [`${name} c = new ${name}();`, ...all.map((fl) => `c.${fl.name} = this.${fl.name};`), ...(index ? ['c.$rest.putAll(this.$rest);'] : []),
       'c.copyOwn(this);', 'return c;'];
     out.push('', `public ${name} copy() {\n${indent(copyBody.join('\n'))}\n}`);
@@ -2329,7 +2329,7 @@ export class Converter {
         return `m.put(${key}, ${this.expr(pa.initializer, mt.value)});`;
       });
       const kv = `${this.mapKeyType(mt.key, e)}, ${this.jtype(mt.value, e, true)}`;
-      return `((${this.rt('Fn0')}<${map}<${kv}>>) () -> {\n${indent([`${map}<${kv}> m = new ${this.use('java.util.LinkedHashMap')}<>();`, ...puts, 'return m;'].join('\n'))}\n}).apply()`;
+      return `((${this.rt('Fn0')}<${map}<${kv}>>) () -> {\n${indent([`${map}<${kv}> m = new ${this.rt('JsRecord')}<>();`, ...puts, 'return m;'].join('\n'))}\n}).apply()`;
     }
     const cls = this.jtype(target, e);
     let out = `new ${cls}()`;
@@ -2380,7 +2380,7 @@ export class Converter {
       }
       return this.fail(p, 'Untyped object literal member');
     });
-    return `((${this.rt('Fn0')}<${map}<String, Object>>) () -> {\n${indent([`${map}<String, Object> m = new ${this.use('java.util.LinkedHashMap')}<>();`, ...puts, 'return m;'].join('\n'))}\n}).apply()`;
+    return `((${this.rt('Fn0')}<${map}<String, Object>>) () -> {\n${indent([`${map}<String, Object> m = new ${this.rt('JsRecord')}<>();`, ...puts, 'return m;'].join('\n'))}\n}).apply()`;
   }
 
   /**

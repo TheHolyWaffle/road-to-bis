@@ -4,7 +4,7 @@ package com.roadtobis.dpscalc.lib;
 import com.roadtobis.dpscalc.runtime.Fn0;
 import com.roadtobis.dpscalc.runtime.Js;
 import com.roadtobis.dpscalc.runtime.JsArray;
-import java.util.LinkedHashMap;
+import com.roadtobis.dpscalc.runtime.JsRecord;
 import java.util.List;
 import java.util.Map;
 
@@ -155,14 +155,14 @@ public final class ConstantsModule {
     public static final double TTK_DIST_EPSILON = 0.0001;
 
     public static final Map<Double, Double> NPC_HARDCODED_MAX_HIT = ((Fn0<Map<Double, Double>>) () -> {
-        Map<Double, Double> m = new LinkedHashMap<>();
+        Map<Double, Double> m = new JsRecord<>();
         m.put(5947.0, 10.0);
         m.put(5961.0, 10.0);
         return m;
     }).apply();
 
     public static final Map<Double, List<String>> MONSTER_PHASES_BY_ID = ((Fn0<Map<Double, List<String>>>) () -> {
-        Map<Double, List<String>> m = new LinkedHashMap<>();
+        Map<Double, List<String>> m = new JsRecord<>();
         return m;
     }).apply();
 
@@ -229,7 +229,7 @@ public final class ConstantsModule {
     public static final double XARTH_CORPSE_ID = 16687.0;
 
     public static final Map<Double, Double> FREEZE_THRESHOLD_NPCS = ((Fn0<Map<Double, Double>>) () -> {
-        Map<Double, Double> m = new LinkedHashMap<>();
+        Map<Double, Double> m = new JsRecord<>();
         m.put(10820.0, 140.0);
         m.put(8366.0, 140.0);
         m.put(10828.0, 140.0);

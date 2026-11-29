@@ -10,6 +10,7 @@ import com.roadtobis.dpscalc.runtime.Fn2;
 import com.roadtobis.dpscalc.runtime.Js;
 import com.roadtobis.dpscalc.runtime.JsArray;
 import com.roadtobis.dpscalc.runtime.JsObject;
+import com.roadtobis.dpscalc.runtime.JsRecord;
 import com.roadtobis.dpscalc.runtime.Ref;
 import com.roadtobis.dpscalc.runtime.Tuple2;
 import com.roadtobis.dpscalc.state.UserIssue;
@@ -21,7 +22,6 @@ import com.roadtobis.dpscalc.types.Player;
 import com.roadtobis.dpscalc.types.PlayerCombatStyleModule;
 import com.roadtobis.dpscalc.types.PlayerEquipment;
 import com.roadtobis.dpscalc.types.SpellModule;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -432,7 +432,7 @@ public class BaseCalc {
             return true;
         }
         Map<String, String> amuletByElement = ((Fn0<Map<String, String>>) () -> {
-            Map<String, String> m = new LinkedHashMap<>();
+            Map<String, String> m = new JsRecord<>();
             m.put("air", "Amulet of air");
             m.put("water", "Amulet of water");
             m.put("earth", "Amulet of earth");

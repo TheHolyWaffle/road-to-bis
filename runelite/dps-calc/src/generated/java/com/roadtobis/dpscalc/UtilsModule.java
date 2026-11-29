@@ -6,10 +6,10 @@ import com.roadtobis.dpscalc.enums.Potion;
 import com.roadtobis.dpscalc.runtime.Fn0;
 import com.roadtobis.dpscalc.runtime.Js;
 import com.roadtobis.dpscalc.runtime.JsArray;
+import com.roadtobis.dpscalc.runtime.JsRecord;
 import com.roadtobis.dpscalc.types.PartialPlayerSkills;
 import com.roadtobis.dpscalc.types.PlayerCombatStyle;
 import com.roadtobis.dpscalc.types.PlayerSkills;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -45,7 +45,7 @@ public final class UtilsModule {
     }
 
     public static final Map<Double, PotionMapValue> PotionMap = ((Fn0<Map<Double, PotionMapValue>>) () -> {
-        Map<Double, PotionMapValue> m = new LinkedHashMap<>();
+        Map<Double, PotionMapValue> m = new JsRecord<>();
         m.put(Js.key(Potion.OVERLOAD_PLUS), new PotionMapValue().setName("Overload (+)").setOrder(0.0).setImage("@/public/img/potions/Overload.png").setCalculateFn(skills -> (new PartialPlayerSkills().setAtk(Math.floor(6.0 + (skills.atk * 0.16))).setStr(Math.floor(6.0 + (skills.str * 0.16))).setDef(Math.floor(6.0 + (skills.def * 0.16))).setMagic(Math.floor(6.0 + (skills.magic * 0.16))).setRanged(Math.floor(6.0 + (skills.ranged * 0.16))))));
         m.put(Js.key(Potion.SMELLING_SALTS), new PotionMapValue().setName("Smelling salts").setOrder(1.0).setImage("@/public/img/potions/Smelling salts.png").setCalculateFn(skills -> (new PartialPlayerSkills().setAtk(Math.floor(11.0 + (skills.atk * 0.16))).setStr(Math.floor(11.0 + (skills.str * 0.16))).setDef(Math.floor(11.0 + (skills.def * 0.16))).setMagic(Math.floor(11.0 + (skills.magic * 0.16))).setRanged(Math.floor(11.0 + (skills.ranged * 0.16))))));
         m.put(Js.key(Potion.SUPER_COMBAT), new PotionMapValue().setName("Super combat").setOrder(2.0).setImage("@/public/img/potions/Super combat.png").setCalculateFn(skills -> (new PartialPlayerSkills().setAtk(Math.floor(5.0 + (skills.atk * 0.15))).setStr(Math.floor(5.0 + (skills.str * 0.15))).setDef(Math.floor(5.0 + (skills.def * 0.15))))));

@@ -9,6 +9,7 @@ import com.roadtobis.dpscalc.runtime.Js;
 import com.roadtobis.dpscalc.runtime.JsArray;
 import com.roadtobis.dpscalc.runtime.JsJson;
 import com.roadtobis.dpscalc.runtime.JsObject;
+import com.roadtobis.dpscalc.runtime.JsRecord;
 import com.roadtobis.dpscalc.runtime.Tuple2;
 import com.roadtobis.dpscalc.types.EquipmentPiece;
 import com.roadtobis.dpscalc.types.EquipmentPieceItemVars;
@@ -18,7 +19,6 @@ import com.roadtobis.dpscalc.types.PlayerBonuses;
 import com.roadtobis.dpscalc.types.PlayerDefensive;
 import com.roadtobis.dpscalc.types.PlayerEquipment;
 import com.roadtobis.dpscalc.types.PlayerOffensive;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -34,7 +34,7 @@ public final class EquipmentModule {
 
     public static Map<String, List<Double>> commonAmmoCategories() {
         Map<String, List<Double>> ret = ((Fn0<Map<String, List<Double>>>) () -> {
-            Map<String, List<Double>> m = new LinkedHashMap<>();
+            Map<String, List<Double>> m = new JsRecord<>();
             m.put("bow_t1", JsArray.<Double>of(882.0, 883.0, 5616.0, 5622.0, 598.0, 942.0, 33553.0, 884.0, 885.0, 5617.0, 5623.0, 2532.0, 2533.0, 33559.0, 22227.0, 22228.0, 22229.0, 22230.0));
             m.put("cb_t1", JsArray.<Double>of(877.0, 878.0, 6061.0, 6062.0, 879.0, 9236.0));
             m.put("javelin", JsArray.<Double>of(825.0, 831.0, 5642.0, 5648.0, 826.0, 832.0, 5643.0, 5649.0, 827.0, 833.0, 5644.0, 5650.0, 828.0, 834.0, 5645.0, 5651.0, 829.0, 835.0, 5646.0, 5652.0, 830.0, 836.0, 5647.0, 5653.0, 21318.0, 21320.0, 21322.0, 21324.0, 19484.0, 19486.0, 19488.0, 19490.0));
@@ -57,7 +57,7 @@ public final class EquipmentModule {
     }
 
     public static final Map<Double, List<Double>> ammoForRangedWeapons = ((Fn0<Map<Double, List<Double>>>) () -> {
-        Map<Double, List<Double>> m = new LinkedHashMap<>();
+        Map<Double, List<Double>> m = new JsRecord<>();
         m.put(11708.0, EquipmentModule.commonAmmoCategories().get("bow_t1"));
         m.put(23357.0, EquipmentModule.commonAmmoCategories().get("bow_t1"));
         m.put(9705.0, JsArray.<Double>of(9706.0));
@@ -282,7 +282,7 @@ public final class EquipmentModule {
     }
 
     public static final Map<String, Double> WEAPON_SPEC_COSTS = ((Fn0<Map<String, Double>>) () -> {
-        Map<String, Double> m = new LinkedHashMap<>();
+        Map<String, Double> m = new JsRecord<>();
         m.put("Abyssal dagger", 25.0);
         m.put("Dragon dagger", 25.0);
         m.put("Dragon longsword", 25.0);

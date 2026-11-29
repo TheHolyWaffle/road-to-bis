@@ -453,39 +453,61 @@ public final class Js {
 
     /** Integer-like keys first, ascending, then the rest in their order, as JavaScript orders an object's keys. */
     public static List<String> orderKeys(List<String> keys) {
-        return orderBy(keys, k -> k);
+        List<String> r = new ArrayList<>(keys.size());
+        for (int i : keyOrder(keys)) {
+            r.add(keys.get(i));
+        }
+        return r;
     }
 
-    private static <T> List<T> orderBy(List<T> items, java.util.function.Function<T, String> key) {
-        List<T> ints = new ArrayList<>();
-        List<T> rest = new ArrayList<>();
-        for (T x : items) {
-            (isArrayIndex(key.apply(x)) ? ints : rest).add(x);
-        }
-        if (ints.isEmpty()) {
-            return items;
-        }
-        ints.sort((a, b) -> Long.compare(Long.parseLong(key.apply(a)), Long.parseLong(key.apply(b))));
-        ints.addAll(rest);
-        return ints;
-    }
-
-    private static boolean isArrayIndex(String k) {
-        if (k.isEmpty() || k.length() > 10 || (k.length() > 1 && k.charAt(0) == '0')) {
-            return false;
-        }
-        for (int i = 0; i < k.length(); i++) {
-            if (k.charAt(i) < '0' || k.charAt(i) > '9') {
-                return false;
+    /** The positions of the keys in {@link #orderKeys} order. */
+    static int[] keyOrder(List<String> keys) {
+        int n = keys.size();
+        long[] ints = new long[n];
+        int[] rest = new int[n];
+        int ni = 0;
+        int nr = 0;
+        for (int i = 0; i < n; i++) {
+            long index = arrayIndex(keys.get(i));
+            if (index >= 0) {
+                // The index in the high bits and the position in the low ones, so a plain sort orders by index.
+                ints[ni++] = index << 31 | i;
+            } else {
+                rest[nr++] = i;
             }
         }
-        return Long.parseLong(k) < 4294967295L;
+        java.util.Arrays.sort(ints, 0, ni);
+        int[] order = new int[n];
+        for (int i = 0; i < ni; i++) {
+            order[i] = (int) (ints[i] & Integer.MAX_VALUE);
+        }
+        System.arraycopy(rest, 0, order, ni, nr);
+        return order;
+    }
+
+    /** The key as an array index, or -1 if it isn't one. */
+    private static long arrayIndex(String k) {
+        if (k.isEmpty() || k.length() > 10 || (k.length() > 1 && k.charAt(0) == '0')) {
+            return -1;
+        }
+        long v = 0;
+        for (int i = 0; i < k.length(); i++) {
+            char c = k.charAt(i);
+            if (c < '0' || c > '9') {
+                return -1;
+            }
+            v = v * 10 + (c - '0');
+        }
+        return v < 4294967295L ? v : -1;
     }
 
     /** {@code Object.keys(o)}. */
     public static List<String> keys(Object o) {
         if (o instanceof JsObject) {
             return ((JsObject) o).keys();
+        }
+        if (o instanceof JsRecord) {
+            return new ArrayList<>(((JsRecord<?, ?>) o).keys());
         }
         if (o instanceof Map) {
             List<String> r = new ArrayList<>();
@@ -530,10 +552,25 @@ public final class Js {
     @SuppressWarnings("unchecked")
     private static <V> List<Tuple2<String, V>> mapEntries(Map<?, ?> m) {
         List<Tuple2<String, V>> entries = new ArrayList<>(m.size());
-        for (Map.Entry<?, ?> e : m.entrySet()) {
-            entries.add(new Tuple2<>(str(e.getKey()), (V) e.getValue()));
+        if (m instanceof JsRecord) {
+            JsRecord<?, ?> r = (JsRecord<?, ?>) m;
+            List<String> keys = r.keys();
+            List<? extends Map.Entry<?, ?>> ordered = r.ordered();
+            for (int i = 0; i < keys.size(); i++) {
+                entries.add(new Tuple2<>(keys.get(i), (V) ordered.get(i).getValue()));
+            }
+            return entries;
         }
-        return orderBy(entries, e -> e.e0);
+        List<String> keys = new ArrayList<>(m.size());
+        List<Object> values = new ArrayList<>(m.size());
+        for (Map.Entry<?, ?> e : m.entrySet()) {
+            keys.add(str(e.getKey()));
+            values.add(e.getValue());
+        }
+        for (int i : keyOrder(keys)) {
+            entries.add(new Tuple2<>(keys.get(i), (V) values.get(i)));
+        }
+        return entries;
     }
 
     /** {@code Object.values(o)}. */

@@ -2,13 +2,13 @@
 package com.roadtobis.dpscalc.lib;
 
 import com.roadtobis.dpscalc.runtime.JsData;
-import java.util.LinkedHashMap;
+import com.roadtobis.dpscalc.runtime.JsRecord;
 import java.util.Map;
 
 public class AttackDistributionAsHistogram extends JsData {
     public String name;
     public double value;
-    public final Map<String, Object> $rest = new LinkedHashMap<>();
+    public final Map<String, Object> $rest = new JsRecord<>();
 
     public AttackDistributionAsHistogram copy() {
         AttackDistributionAsHistogram c = new AttackDistributionAsHistogram();
