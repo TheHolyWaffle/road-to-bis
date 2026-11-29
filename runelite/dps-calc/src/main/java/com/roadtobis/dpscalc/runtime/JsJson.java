@@ -1,6 +1,5 @@
 package com.roadtobis.dpscalc.runtime;
 
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.reflect.Constructor;
@@ -57,7 +56,7 @@ public final class JsJson {
     /** JSON text read into {@code as}'s classes, as an imported file is. */
     @SuppressWarnings("unchecked")
     public static <T> T parse(String text, As<T> as) {
-        return (T) parse(text, as.type, "JSON text");
+        return (T) parse(text.getBytes(StandardCharsets.UTF_8), as.type, "JSON text");
     }
 
     private static Object read(String resource, Type type) {
@@ -65,22 +64,17 @@ public final class JsJson {
             if (in == null) {
                 throw new IllegalStateException("Missing resource " + resource);
             }
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            byte[] buf = new byte[1 << 16];
-            for (int n; (n = in.read(buf)) > 0;) {
-                out.write(buf, 0, n);
-            }
-            return parse(new String(out.toByteArray(), StandardCharsets.UTF_8), type, resource);
+            return parse(in.readAllBytes(), type, resource);
         } catch (IOException e) {
             throw new IllegalStateException("Could not read " + resource, e);
         }
     }
 
-    private static Object parse(String text, Type type, String where) {
+    private static Object parse(byte[] text, Type type, String where) {
         Parser p = new Parser(text, where);
         Object v = readerOf(type).read(p);
         p.ws();
-        if (p.i != text.length()) {
+        if (p.i != text.length) {
             throw p.error("text after the value");
         }
         return v;
@@ -444,21 +438,24 @@ public final class JsJson {
 
     private static final double[] POWERS_OF_TEN = {1e0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14, 1e15};
 
+    /** Reads UTF-8 JSON, whose syntax is ASCII, from its bytes, decoding only the strings. */
     private static final class Parser {
-        final String s;
+        final byte[] s;
+        final int n;
         final String where;
         int i;
         /** Where the value being read is, as keys and array indices, for error messages. */
         private Object[] path = new Object[16];
         private int depth;
 
-        Parser(String s, String where) {
+        Parser(byte[] s, String where) {
             this.s = s;
+            n = s.length;
             this.where = where;
         }
 
         IllegalStateException error(String message) {
-            return new IllegalStateException(where + " at offset " + i + ": " + message);
+            return new IllegalStateException(where + " at byte " + i + ": " + message);
         }
 
         void push(Object k) {
@@ -486,8 +483,8 @@ public final class JsJson {
         }
 
         void ws() {
-            while (i < s.length()) {
-                char c = s.charAt(i);
+            while (i < n) {
+                byte c = s[i];
                 if (c != ' ' && c != '\t' && c != '\n' && c != '\r') {
                     break;
                 }
@@ -497,10 +494,10 @@ public final class JsJson {
 
         char peek() {
             ws();
-            if (i >= s.length()) {
+            if (i >= n) {
                 throw error("unexpected end");
             }
-            return s.charAt(i);
+            return (char) (s[i] & 0xff);
         }
 
         void expect(char c) {
@@ -531,18 +528,18 @@ public final class JsJson {
             }
             int start = ++i;
             int h = 0;
-            for (int n = s.length(); i < n; i++) {
-                char c = s.charAt(i);
+            for (; i < n; i++) {
+                byte c = s[i];
                 if (c == '"') {
                     break;
                 }
-                if (c == '\\') {
+                if (c == '\\' || c < 0) {
                     i = start - 1;
                     return slotOf(table, key());
                 }
                 h = 31 * h + c;
             }
-            if (i >= s.length()) {
+            if (i >= n) {
                 i = start - 1;
                 return slotOf(table, key());
             }
@@ -551,12 +548,12 @@ public final class JsJson {
             int mask = table.length - 1;
             for (int j = h & mask; table[j] != null; j = (j + 1) & mask) {
                 String k = table[j].key;
-                if (k.length() == len && s.regionMatches(start, k, 0, len)) {
+                if (k.length() == len && matches(start, k)) {
                     expect(':');
                     return table[j];
                 }
             }
-            lastKey = s.substring(start, end);
+            lastKey = ascii(start, end);
             expect(':');
             return null;
         }
@@ -582,11 +579,35 @@ public final class JsJson {
         }
 
         boolean literal(String word) {
-            if (s.startsWith(word, i)) {
-                i += word.length();
-                return true;
+            int len = word.length();
+            if (i + len > n || !matches(i, word)) {
+                return false;
             }
-            return false;
+            i += len;
+            return true;
+        }
+
+        /** Whether the bytes from start are the ASCII string k. */
+        private boolean matches(int start, String k) {
+            for (int j = 0; j < k.length(); j++) {
+                if (s[start + j] != k.charAt(j)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        private String ascii(int start, int end) {
+            return new String(s, start, end - start, StandardCharsets.ISO_8859_1);
+        }
+
+        private String text(int start, int end) {
+            for (int j = start; j < end; j++) {
+                if (s[j] < 0) {
+                    return new String(s, start, end - start, StandardCharsets.UTF_8);
+                }
+            }
+            return ascii(start, end);
         }
 
         /** A value whose Java type is Object: a number, string, boolean or array as JavaScript has them. */
@@ -648,8 +669,7 @@ public final class JsJson {
          */
         double number() {
             int start = i;
-            int n = s.length();
-            boolean negative = i < n && s.charAt(i) == '-';
+            boolean negative = i < n && s[i] == '-';
             if (negative) {
                 i++;
             }
@@ -658,7 +678,7 @@ public final class JsJson {
             int decimals = -1;
             boolean simple = true;
             for (; i < n; i++) {
-                char c = s.charAt(i);
+                byte c = s[i];
                 if (c >= '0' && c <= '9') {
                     digits = digits * 10 + (c - '0');
                     count++;
@@ -681,9 +701,9 @@ public final class JsJson {
                 return negative ? -v : v;
             }
             try {
-                return Double.parseDouble(s.substring(start, i));
+                return Double.parseDouble(ascii(start, i));
             } catch (NumberFormatException e) {
-                throw error("bad number " + s.substring(start, i));
+                throw error("bad number " + ascii(start, i));
             }
         }
 
@@ -691,25 +711,21 @@ public final class JsJson {
         private String[] strings = new String[4096];
         private int stringCount;
 
-        /** The text from start to end, as the string read before if one had the same text. */
-        String shared(int start, int end) {
-            int h = 0;
-            for (int j = start; j < end; j++) {
-                h = 31 * h + s.charAt(j);
-            }
+        /** The ASCII text from start to end, as the string read before if one had the same text. */
+        String shared(int start, int end, int h) {
             int mask = strings.length - 1;
-            int n = end - start;
+            int len = end - start;
             for (int slot = h & mask;; slot = (slot + 1) & mask) {
                 String t = strings[slot];
                 if (t == null) {
-                    t = s.substring(start, end);
+                    t = ascii(start, end);
                     strings[slot] = t;
                     if (++stringCount * 2 > strings.length) {
                         rehash();
                     }
                     return t;
                 }
-                if (t.length() == n && t.hashCode() == h && s.regionMatches(start, t, 0, n)) {
+                if (t.length() == len && t.hashCode() == h && matches(start, t)) {
                     return t;
                 }
             }
@@ -739,25 +755,36 @@ public final class JsJson {
             expect('"');
             StringBuilder sb = null;
             int start = i;
+            int h = 0;
+            boolean ascii = true;
             for (;;) {
-                if (i >= s.length()) {
+                if (i >= n) {
                     throw error("unterminated string");
                 }
-                char c = s.charAt(i);
+                byte c = s[i];
                 if (c == '"') {
-                    String r = sb == null ? share && i - start <= 12 ? shared(start, i) : s.substring(start, i) : sb.append(s, start, i).toString();
+                    String r;
+                    if (sb != null) {
+                        r = sb.append(text(start, i)).toString();
+                    } else if (!ascii) {
+                        r = new String(s, start, i - start, StandardCharsets.UTF_8);
+                    } else {
+                        r = share && i - start <= 12 ? shared(start, i, h) : ascii(start, i);
+                    }
                     i++;
                     return r;
                 }
                 if (c != '\\') {
+                    h = 31 * h + c;
+                    ascii &= c >= 0;
                     i++;
                     continue;
                 }
                 if (sb == null) {
                     sb = new StringBuilder();
                 }
-                sb.append(s, start, i);
-                char e = s.charAt(i + 1);
+                sb.append(text(start, i));
+                char e = (char) (s[i + 1] & 0xff);
                 i += 2;
                 switch (e) {
                     case 'b':
@@ -776,7 +803,7 @@ public final class JsJson {
                         sb.append('\t');
                         break;
                     case 'u':
-                        sb.append((char) Integer.parseInt(s.substring(i, i + 4), 16));
+                        sb.append((char) Integer.parseInt(ascii(i, i + 4), 16));
                         i += 4;
                         break;
                     default:

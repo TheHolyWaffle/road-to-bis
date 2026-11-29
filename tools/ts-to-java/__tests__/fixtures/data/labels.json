@@ -1,0 +1,5 @@
+{
+  "names": ["Café", "naïve \"quoted\" é☃ tab\tend", "Ahrim's", "Café", "日本語", "", "a\\b"],
+  "byKey": { "ünïcode": "ok", "plain": "Café", "éé": "both" },
+  "ignored ключ": { "deep": [1, "ж"] }
+}
