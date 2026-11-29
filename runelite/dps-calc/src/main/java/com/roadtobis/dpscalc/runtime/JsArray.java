@@ -147,9 +147,10 @@ public final class JsArray {
     }
 
     public static <T, R> List<R> map(List<T> a, Fn1<? super T, ? extends R> f) {
-        List<R> r = new ArrayList<>(a.size());
-        for (T x : a) {
-            r.add(f.apply(x));
+        int n = a.size();
+        List<R> r = new ArrayList<>(n);
+        for (int i = 0; i < n; i++) {
+            r.add(f.apply(a.get(i)));
         }
         return r;
     }
