@@ -106,8 +106,13 @@ public final class JsArray {
 
     /** Array spread: {@code [...a, ...b]}. */
     @SafeVarargs
+    @SuppressWarnings("unchecked")
     public static <T> List<T> concat(List<? extends T>... lists) {
-        List<T> r = new ArrayList<>();
+        boolean nums = true;
+        for (List<? extends T> l : lists) {
+            nums &= l instanceof JsNumList;
+        }
+        List<T> r = nums ? (List<T>) new JsNumList() : new ArrayList<>();
         for (List<? extends T> l : lists) {
             r.addAll(l);
         }
@@ -118,6 +123,22 @@ public final class JsArray {
     public static <T> T get(List<T> a, double i) {
         int idx = (int) i;
         return idx == i && idx >= 0 && idx < a.size() ? a.get(idx) : null;
+    }
+
+    /** {@code a[i]} of a number array, which keeps number arrays out of {@link #get}'s profile. */
+    public static Double numAt(List<Double> a, double i) {
+        if (a instanceof JsNumList) {
+            return ((JsNumList) a).at(i);
+        }
+        int idx = (int) i;
+        return idx == i && idx >= 0 && idx < a.size() ? a.get(idx) : null;
+    }
+
+    public static Double numAt(List<Double> a, int i) {
+        if (a instanceof JsNumList) {
+            return ((JsNumList) a).at(i);
+        }
+        return i >= 0 && i < a.size() ? a.get(i) : null;
     }
 
     public static <T> T get(List<T> a, int i) {
@@ -155,6 +176,42 @@ public final class JsArray {
     public static <T> double pushAll(List<T> a, List<? extends T> vs) {
         a.addAll(vs);
         return a.size();
+    }
+
+    /** {@code a.map(f)} where f always returns a number. */
+    public static <T> List<Double> mapNum(List<T> a, NumFn1<? super T> f) {
+        JsNumList r = new JsNumList(a.size());
+        for (int i = 0, n = a.size(); i < n && i < a.size(); i++) {
+            T x = a.get(i);
+            r.push(f.apply(x));
+        }
+        return r;
+    }
+
+    /** {@code a.map(f)} where f returns a number or undefined. */
+    public static <T> List<Double> mapNumBoxed(List<T> a, Fn0<Double> f) {
+        JsNumList r = new JsNumList(a.size());
+        for (int i = 0; i < a.size(); i++) {
+            r.add(f.apply());
+        }
+        return r;
+    }
+
+    public static <T> List<Double> mapNumBoxed(List<T> a, Fn1<? super T, Double> f) {
+        JsNumList r = new JsNumList(a.size());
+        for (int i = 0, n = a.size(); i < n && i < a.size(); i++) {
+            T x = a.get(i);
+            r.add(f.apply(x));
+        }
+        return r;
+    }
+
+    public static <T> List<Double> mapNumBoxed(List<T> a, Fn2<? super T, Double, Double> f) {
+        JsNumList r = new JsNumList(a.size());
+        for (int i = 0; i < a.size(); i++) {
+            r.add(f.apply(a.get(i), (double) i));
+        }
+        return r;
     }
 
     public static <T, R> List<R> map(List<T> a, Fn0<? extends R> f) {
@@ -248,6 +305,10 @@ public final class JsArray {
     }
 
     public static boolean includes(List<?> a, double v) {
+        return a instanceof JsNumList ? ((JsNumList) a).includes(v) : includesBoxed(a, v);
+    }
+
+    private static boolean includesBoxed(List<?> a, double v) {
         if (Double.isNaN(v)) {
             for (int i = 0, n = a.size(); i < n && i < a.size(); i++) {
                 Object x = a.get(i);
@@ -268,6 +329,10 @@ public final class JsArray {
 
     /** SameValueZero, as Array.prototype.includes compares. */
     public static boolean includes(List<?> a, Object v) {
+        return a instanceof JsNumList ? ((JsNumList) a).includes(v) : includesBoxed(a, v);
+    }
+
+    private static boolean includesBoxed(List<?> a, Object v) {
         for (int i = 0, n = a.size(); i < n && i < a.size(); i++) {
             Object x = a.get(i);
             if (Js.same(x, v) || (x instanceof Double && v instanceof Double && ((Double) x).isNaN() && ((Double) v).isNaN())) {
@@ -277,7 +342,18 @@ public final class JsArray {
         return false;
     }
 
+    public static double indexOf(List<?> a, double v) {
+        if (a instanceof JsNumList) {
+            return ((JsNumList) a).indexOf(v);
+        }
+        return indexOf(a, (Object) v);
+    }
+
     public static double indexOf(List<?> a, Object v) {
+        if (a instanceof JsNumList) {
+            JsNumList l = (JsNumList) a;
+            return v == null ? l.indexOfHole() : v instanceof Double ? l.indexOf((Double) v) : -1;
+        }
         for (int i = 0; i < a.size(); i++) {
             if (Js.same(a.get(i), v)) {
                 return i;
@@ -294,6 +370,11 @@ public final class JsArray {
         int n = a.size();
         int s = clampIndex(start, n);
         int e = clampIndex(end, n);
+        if (a instanceof JsNumList) {
+            @SuppressWarnings("unchecked")
+            List<T> r = (List<T>) ((JsNumList) a).slice(s, e);
+            return r;
+        }
         return s >= e ? new ArrayList<>() : new ArrayList<>(a.subList(s, e));
     }
 

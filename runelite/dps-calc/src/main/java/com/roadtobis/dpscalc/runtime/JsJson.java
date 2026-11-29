@@ -198,10 +198,12 @@ public final class JsJson {
 
     private static final class ListReader extends Reader {
         final Lazy elem;
+        final boolean numbers;
 
         ListReader(Type type) {
             super(type);
             elem = new Lazy(typeArg(type, 0));
+            numbers = typeArg(type, 0) == Double.class;
         }
 
         @Override
@@ -210,7 +212,8 @@ public final class JsJson {
                 throw mismatch(p);
             }
             Reader r = elem.get();
-            List<Object> out = new ArrayList<>();
+            @SuppressWarnings("unchecked")
+            List<Object> out = numbers ? (List<Object>) (List<?>) new JsNumList() : new ArrayList<>();
             p.i++;
             if (p.peek() == ']') {
                 p.i++;

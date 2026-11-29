@@ -4,6 +4,7 @@ package com.roadtobis.dpscalc.enums;
 import com.roadtobis.dpscalc.runtime.Fn0;
 import com.roadtobis.dpscalc.runtime.Js;
 import com.roadtobis.dpscalc.runtime.JsArray;
+import com.roadtobis.dpscalc.runtime.JsNumList;
 import com.roadtobis.dpscalc.runtime.JsRecord;
 import com.roadtobis.dpscalc.runtime.Tuple2;
 import com.roadtobis.dpscalc.tuple.TupleDD;
@@ -14,15 +15,15 @@ public final class PrayerModule {
     private PrayerModule() {
     }
 
-    public static final List<Double> DEFENSIVE_PRAYERS = JsArray.<Double>of(Prayer.THICK_SKIN, Prayer.ROCK_SKIN, Prayer.STEEL_SKIN, Prayer.CHIVALRY, Prayer.PIETY, Prayer.ZEAL, Prayer.RIGOUR, Prayer.AUGURY);
+    public static final List<Double> DEFENSIVE_PRAYERS = JsNumList.of(Prayer.THICK_SKIN, Prayer.ROCK_SKIN, Prayer.STEEL_SKIN, Prayer.CHIVALRY, Prayer.PIETY, Prayer.ZEAL, Prayer.RIGOUR, Prayer.AUGURY);
 
-    public static final List<Double> OFFENSIVE_PRAYERS = JsArray.<Double>of(Prayer.BURST_OF_STRENGTH, Prayer.CLARITY_OF_THOUGHT, Prayer.SHARP_EYE, Prayer.MYSTIC_WILL, Prayer.SUPERHUMAN_STRENGTH, Prayer.IMPROVED_REFLEXES, Prayer.HAWK_EYE, Prayer.MYSTIC_LORE, Prayer.ULTIMATE_STRENGTH, Prayer.INCREDIBLE_REFLEXES, Prayer.EAGLE_EYE, Prayer.MYSTIC_MIGHT, Prayer.DEADEYE, Prayer.MYSTIC_VIGOUR, Prayer.CHIVALRY, Prayer.PIETY, Prayer.ZEAL, Prayer.RIGOUR, Prayer.AUGURY);
+    public static final List<Double> OFFENSIVE_PRAYERS = JsNumList.of(Prayer.BURST_OF_STRENGTH, Prayer.CLARITY_OF_THOUGHT, Prayer.SHARP_EYE, Prayer.MYSTIC_WILL, Prayer.SUPERHUMAN_STRENGTH, Prayer.IMPROVED_REFLEXES, Prayer.HAWK_EYE, Prayer.MYSTIC_LORE, Prayer.ULTIMATE_STRENGTH, Prayer.INCREDIBLE_REFLEXES, Prayer.EAGLE_EYE, Prayer.MYSTIC_MIGHT, Prayer.DEADEYE, Prayer.MYSTIC_VIGOUR, Prayer.CHIVALRY, Prayer.PIETY, Prayer.ZEAL, Prayer.RIGOUR, Prayer.AUGURY);
 
-    public static final List<Double> BRAIN_PRAYERS = JsArray.<Double>of(Prayer.CLARITY_OF_THOUGHT, Prayer.IMPROVED_REFLEXES, Prayer.INCREDIBLE_REFLEXES);
+    public static final List<Double> BRAIN_PRAYERS = JsNumList.of(Prayer.CLARITY_OF_THOUGHT, Prayer.IMPROVED_REFLEXES, Prayer.INCREDIBLE_REFLEXES);
 
-    public static final List<Double> ARM_PRAYERS = JsArray.<Double>of(Prayer.BURST_OF_STRENGTH, Prayer.SUPERHUMAN_STRENGTH, Prayer.ULTIMATE_STRENGTH);
+    public static final List<Double> ARM_PRAYERS = JsNumList.of(Prayer.BURST_OF_STRENGTH, Prayer.SUPERHUMAN_STRENGTH, Prayer.ULTIMATE_STRENGTH);
 
-    public static final List<Double> OVERHEAD_PRAYERS = JsArray.<Double>of();
+    public static final List<Double> OVERHEAD_PRAYERS = new JsNumList();
 
     public static final Map<Double, PrayerData> PrayerMap = ((Fn0<Map<Double, PrayerData>>) () -> {
         Map<Double, PrayerData> m = new JsRecord<>();

@@ -6,6 +6,7 @@ import com.roadtobis.dpscalc.enums.PrayerModule;
 import com.roadtobis.dpscalc.runtime.D3;
 import com.roadtobis.dpscalc.runtime.Js;
 import com.roadtobis.dpscalc.runtime.JsArray;
+import com.roadtobis.dpscalc.runtime.JsNumList;
 import com.roadtobis.dpscalc.tuple.TupleDD;
 import com.roadtobis.dpscalc.types.Monster;
 import com.roadtobis.dpscalc.types.MonsterOffensive;
@@ -98,7 +99,7 @@ public class NPCVsPlayerCalc extends BaseCalc {
         String style = Js.or(this.monster.style, "");
         PlayerSkills skills = this.player.skills;
         PlayerSkills boosts = this.player.boosts;
-        List<PrayerData> prayers = JsArray.map(this.player.prayers, p -> PrayerModule.PrayerMap.get(Js.key(p)));
+        List<PrayerData> prayers = JsNumList.map(this.player.prayers, p -> PrayerModule.PrayerMap.get(Js.key(p)));
         double stanceBonus = 0.0;
         if ("Defensive".equals(stance)) {
             stanceBonus += 3.0;

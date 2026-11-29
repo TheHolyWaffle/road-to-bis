@@ -9,6 +9,9 @@ public final class D3 {
     }
 
     public static double sum(List<Double> a) {
+        if (a instanceof JsNumList) {
+            return ((JsNumList) a).sum();
+        }
         return sum(a, x -> x);
     }
 
@@ -25,6 +28,9 @@ public final class D3 {
     }
 
     public static Double max(List<Double> a) {
+        if (a instanceof JsNumList) {
+            return ((JsNumList) a).max();
+        }
         return max(a, x -> x);
     }
 
@@ -41,6 +47,9 @@ public final class D3 {
     }
 
     public static Double min(List<Double> a) {
+        if (a instanceof JsNumList) {
+            return ((JsNumList) a).min();
+        }
         return min(a, x -> x);
     }
 

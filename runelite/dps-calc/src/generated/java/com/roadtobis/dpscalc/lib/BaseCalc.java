@@ -19,6 +19,7 @@ import com.roadtobis.dpscalc.types.EquipmentPiece;
 import com.roadtobis.dpscalc.types.Monster;
 import com.roadtobis.dpscalc.types.MonsterInputs;
 import com.roadtobis.dpscalc.types.Player;
+import com.roadtobis.dpscalc.types.PlayerCombatStyle;
 import com.roadtobis.dpscalc.types.PlayerCombatStyleModule;
 import com.roadtobis.dpscalc.types.PlayerEquipment;
 import com.roadtobis.dpscalc.types.SpellModule;

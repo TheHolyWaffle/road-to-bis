@@ -244,6 +244,9 @@ touched: the time-to-kill distribution allocates a ticks × HP grid, 2.8 GB for 
 small part. A write allocates a segment spanning the view it goes through (or a block of a large view), so each grid
 row's subarray gets its own dense storage.
 
+A `number[]` is a `JsNumList`, a `List<Double>` over a `double[]`: `includes`, `indexOf` and d3's `sum`, `min` and `max`
+scan it unboxed, and a hole or `undefined` element is stored as a NaN with a payload that no stored value can produce.
+
 Known differences from JavaScript: `null` and `undefined` are both `null` (so `typeof null` is `"undefined"`, and a
 spread skips an optional field that is `null` or explicitly `undefined` rather than copying it), an object literal with
 spreads keeps only the fields of its type, or of its first spread's type where that is a subtype, an array index out of

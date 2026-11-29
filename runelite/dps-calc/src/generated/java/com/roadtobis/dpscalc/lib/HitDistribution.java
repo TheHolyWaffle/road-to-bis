@@ -8,6 +8,7 @@ import com.roadtobis.dpscalc.runtime.JsArray;
 import com.roadtobis.dpscalc.runtime.JsBigInt;
 import com.roadtobis.dpscalc.runtime.JsMap;
 import com.roadtobis.dpscalc.runtime.JsNumberMap;
+import com.roadtobis.dpscalc.runtime.Tuple2;
 import com.roadtobis.dpscalc.tuple.TupleDD;
 import com.roadtobis.dpscalc.tuple.TupleOD;
 import java.util.List;
@@ -123,7 +124,7 @@ public class HitDistribution {
     }
 
     public double expectedHit() {
-        return D3.sum(JsArray.map(this.hits, h -> h.getExpectedValue()));
+        return D3.sum(JsArray.mapNum(this.hits, h -> h.getExpectedValue()));
     }
 
     public double size() {
@@ -131,11 +132,11 @@ public class HitDistribution {
     }
 
     public double getMin() {
-        return Js.num(D3.min(JsArray.map(this.hits, h -> h.getSum())));
+        return Js.num(D3.min(JsArray.mapNum(this.hits, h -> h.getSum())));
     }
 
     public double getMax() {
-        return Js.num(D3.max(JsArray.map(this.hits, h -> h.getSum())));
+        return Js.num(D3.max(JsArray.mapNum(this.hits, h -> h.getSum())));
     }
 
     public List<TupleOD<WeightedHit>> withProbabilisticDelays(Fn1<WeightedHit, List<TupleDD>> delayProvider) {

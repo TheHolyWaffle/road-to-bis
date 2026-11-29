@@ -8,13 +8,12 @@ import com.roadtobis.dpscalc.lib.WeightedHit;
 import com.roadtobis.dpscalc.runtime.D3;
 import com.roadtobis.dpscalc.runtime.Js;
 import com.roadtobis.dpscalc.runtime.JsArray;
+import com.roadtobis.dpscalc.runtime.JsNumList;
 import com.roadtobis.dpscalc.tuple.TupleDDD;
-import java.util.Arrays;
-import java.util.Collections;
 import java.util.List;
 
 public final class ClawsModule {
-    private static final List<Double> $CONST0 = Collections.unmodifiableList(Arrays.asList(0.0, 1.0, 2.0));
+    private static final List<Double> $CONST0 = JsNumList.constant(0.0, 1.0, 2.0);
 
     private ClawsModule() {
     }
@@ -83,16 +82,16 @@ public final class ClawsModule {
         return new AttackDistribution(JsArray.<HitDistribution>of(dist));
     }
 
-    public static final List<List<Double>> BURN_MATRIX = JsArray.<List<Double>>of(JsArray.<Double>of(0.0, 0.0, 0.0), JsArray.<Double>of(0.0, 0.0, 1.0), JsArray.<Double>of(0.0, 1.0, 0.0), JsArray.<Double>of(0.0, 1.0, 1.0), JsArray.<Double>of(1.0, 0.0, 0.0), JsArray.<Double>of(1.0, 0.0, 1.0), JsArray.<Double>of(1.0, 1.0, 0.0), JsArray.<Double>of(1.0, 1.0, 1.0));
+    public static final List<List<Double>> BURN_MATRIX = JsArray.<List<Double>>of(JsNumList.of(0.0, 0.0, 0.0), JsNumList.of(0.0, 0.0, 1.0), JsNumList.of(0.0, 1.0, 0.0), JsNumList.of(0.0, 1.0, 1.0), JsNumList.of(1.0, 0.0, 0.0), JsNumList.of(1.0, 0.0, 1.0), JsNumList.of(1.0, 1.0, 0.0), JsNumList.of(1.0, 1.0, 1.0));
 
-    public static final List<Double> BURN_EXPECTED = JsArray.map($CONST0, accRoll -> D3.sum(ClawsModule.BURN_MATRIX, row -> {
+    public static final List<Double> BURN_EXPECTED = JsNumList.mapNum($CONST0, accRoll -> D3.sum(ClawsModule.BURN_MATRIX, row -> {
         double burnChance = 0.15 * (accRoll + 1.0);
-        double burn1 = (Js.same(JsArray.get(row, 0), 1.0) ? burnChance : (1.0 - burnChance));
-        double burn2 = (Js.same(JsArray.get(row, 1), 1.0) ? burnChance : (1.0 - burnChance));
-        double burn3 = (Js.same(JsArray.get(row, 2), 1.0) ? burnChance : (1.0 - burnChance));
+        double burn1 = (Js.same(JsArray.numAt(row, 0), 1.0) ? burnChance : (1.0 - burnChance));
+        double burn2 = (Js.same(JsArray.numAt(row, 1), 1.0) ? burnChance : (1.0 - burnChance));
+        double burn3 = (Js.same(JsArray.numAt(row, 2), 1.0) ? burnChance : (1.0 - burnChance));
         double chanceOfRow = burn1 * burn2 * burn3;
         double damage = D3.sum(row, entry -> entry * 10.0);
-        if (Js.same(JsArray.get(row, 0), 1.0) && Js.same(JsArray.get(row, 1), 1.0)) {
+        if (Js.same(JsArray.numAt(row, 0), 1.0) && Js.same(JsArray.numAt(row, 1), 1.0)) {
             damage -= 1.0;
         }
         return chanceOfRow * damage;
@@ -103,7 +102,7 @@ public final class ClawsModule {
         for (int accRoll = 0; accRoll < 3; accRoll++) {
             double prevRollsFail = Js.pow((1.0 - acc), (double) accRoll);
             double thisRollHits = prevRollsFail * acc;
-            accumulator += thisRollHits * Js.num(JsArray.get(ClawsModule.BURN_EXPECTED, accRoll));
+            accumulator += thisRollHits * Js.num(JsArray.numAt(ClawsModule.BURN_EXPECTED, accRoll));
         }
         return accumulator;
     }

@@ -62,15 +62,15 @@ public class AttackDistribution {
     }
 
     public double getMin() {
-        return Js.or(D3.sum(JsArray.map(this.dists, d -> d.getMin())), 0.0);
+        return Js.or(D3.sum(JsArray.mapNum(this.dists, d -> d.getMin())), 0.0);
     }
 
     public double getMax() {
-        return Js.or(D3.sum(JsArray.map(this.dists, d -> d.getMax())), 0.0);
+        return Js.or(D3.sum(JsArray.mapNum(this.dists, d -> d.getMax())), 0.0);
     }
 
     public double getExpectedDamage() {
-        return Js.or(D3.sum(JsArray.map(this.dists, d -> d.expectedHit())), 0.0);
+        return Js.or(D3.sum(JsArray.mapNum(this.dists, d -> d.expectedHit())), 0.0);
     }
 
     public List<AttackDistributionAsHistogram> asHistogram(boolean hideMisses) {
@@ -102,7 +102,7 @@ public class AttackDistribution {
             return this;
         }
         HitDistribution firstDist = JsArray.get(this.dists, 0);
-        double firstMax = Js.coalesce(D3.max(JsArray.map(JsArray.filter(firstDist.hits, h -> Js.truthy((JsArray.get(h.hitsplats, 0) == null ? null : JsArray.get(h.hitsplats, 0).accurate))), h -> JsArray.get(h.hitsplats, 0).damage)), 0.0);
+        double firstMax = Js.coalesce(D3.max(JsArray.mapNum(JsArray.filter(firstDist.hits, h -> Js.truthy((JsArray.get(h.hitsplats, 0) == null ? null : JsArray.get(h.hitsplats, 0).accurate))), h -> JsArray.get(h.hitsplats, 0).damage)), 0.0);
         HitDistribution maxedFirstDist = new HitDistribution(JsArray.map(firstDist.hits, h -> {
             if (!(Js.truthy((JsArray.get(h.hitsplats, 0) == null ? null : JsArray.get(h.hitsplats, 0).accurate)))) {
                 return h;

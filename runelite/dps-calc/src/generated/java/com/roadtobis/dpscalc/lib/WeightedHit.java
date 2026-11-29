@@ -76,6 +76,6 @@ public class WeightedHit {
 
     @Override
     public String toString() {
-        return "WeightedHit(p: " + Js.str(this.probability) + ", h: [" + JsArray.join(JsArray.map(this.hitsplats, h -> h.damage), ",") + "], s: " + Js.str(this.getSum()) + ")";
+        return "WeightedHit(p: " + Js.str(this.probability) + ", h: [" + JsArray.join(JsArray.mapNum(this.hitsplats, h -> h.damage), ",") + "], s: " + Js.str(this.getSum()) + ")";
     }
 }
