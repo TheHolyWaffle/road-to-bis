@@ -68,6 +68,12 @@ Runs before "Bench each workload in its own JVM" shared one JVM, so their `ttk`/
 - What's left of a step is mostly upstream's own algorithm: alias scans in both `calculateEquipmentBonusesFromGear`
   and the calc constructor, and many small hit-distribution objects.
 
+## Against the TypeScript calc
+
+Same golden cases in Node 26, through the web app's build of the calc (wall time, busy machine, 2026-11-29): optimizer
+step 547 µs, TTK 3.1 ms, boss TTK 96 ms. Java at the time: 63 µs, 1.9 ms, 75 ms. The step is already about 9× faster
+than the original; TTK is where most is left.
+
 ## Measuring
 
 - `node tools/ts-to-java/bench-ab.ts <ref> [workloads] [pairs]` times another commit against the working tree,
