@@ -1,31 +1,63 @@
 package com.roadtobis.dpscalc.runtime;
 
+import java.util.Map;
+import java.util.TreeMap;
+
 /**
- * A JavaScript Float64Array. A subarray is a view that shares its parent's storage. Storage is allocated a page at a
- * time on first write, as an engine's zeroed memory is only committed when touched, so a large mostly-unwritten array
- * (the TTK distribution's ticks × HP grid) costs what is written rather than its full length.
+ * A JavaScript Float64Array. A subarray is a view that shares its parent's storage. Storage is allocated on first
+ * write, as an engine's zeroed memory is only committed when touched, so a large mostly-unwritten array (the TTK
+ * distribution's ticks × HP grid) costs what is written rather than its full length. A write allocates a segment
+ * spanning the writing view (or an aligned block of a large one), so each row of a grid gets dense storage that the
+ * view caches.
  */
 public final class Float64Array {
-    private static final int PAGE_BITS = 12;
-    private static final int PAGE_SIZE = 1 << PAGE_BITS;
-    private static final int PAGE_MASK = PAGE_SIZE - 1;
+    private static final int MAX_SEGMENT = 1 << 14;
+    private static final int BLOCK = 1 << 12;
 
-    private final double[][] pages;
+    private static final class Storage {
+        final int length;
+        /** Disjoint segments by absolute start. */
+        final TreeMap<Integer, double[]> segments = new TreeMap<>();
+        int version;
+
+        Storage(int length) {
+            this.length = length;
+        }
+    }
+
+    private final Storage storage;
     private final int offset;
     private final int length;
+
+    /** The cached segment covers view indices [segLo, segHi), at {@code seg[i + segShift]}. */
+    private double[] seg;
+    private int segLo;
+    private int segHi;
+    private int segShift;
+
+    /** The segment cached before it, for a band of indices that straddles two blocks. */
+    private double[] prevSeg;
+    private int prevLo;
+    private int prevHi;
+    private int prevShift;
+
+    /** View indices [gapLo, gapHi) held no storage when the storage's version was gapVersion. */
+    private int gapLo;
+    private int gapHi;
+    private int gapVersion = -1;
 
     public Float64Array(double length) {
         double n = Double.isNaN(length) ? 0 : Js.trunc(length);
         if (n < 0 || n > Integer.MAX_VALUE - 8) {
             throw Js.error("Invalid typed array length: " + Js.str(length));
         }
-        this.pages = new double[(int) ((n + PAGE_SIZE - 1) / PAGE_SIZE)][];
+        this.storage = new Storage((int) n);
         this.offset = 0;
         this.length = (int) n;
     }
 
-    private Float64Array(double[][] pages, int offset, int length) {
-        this.pages = pages;
+    private Float64Array(Storage storage, int offset, int length) {
+        this.storage = storage;
         this.offset = offset;
         this.length = length;
     }
@@ -40,44 +72,106 @@ public final class Float64Array {
         if (idx != i || idx < 0 || idx >= length) {
             return Double.NaN;
         }
-        int at = offset + idx;
-        double[] page = pages[at >>> PAGE_BITS];
-        return page == null ? 0 : page[at & PAGE_MASK];
+        if (idx >= segLo && idx < segHi) {
+            return seg[idx + segShift];
+        }
+        return slowGet(idx);
     }
 
     /** {@code a[i] = v}, which does nothing out of range. */
     public double set(double i, double v) {
         int idx = (int) i;
         if (idx == i && idx >= 0 && idx < length) {
-            int at = offset + idx;
-            double[] page = pages[at >>> PAGE_BITS];
-            if (page == null) {
-                if (v == 0 && Double.doubleToRawLongBits(v) == 0) {
-                    return v;
-                }
-                page = new double[PAGE_SIZE];
-                pages[at >>> PAGE_BITS] = page;
+            if (idx >= segLo && idx < segHi) {
+                seg[idx + segShift] = v;
+            } else {
+                slowSet(idx, v);
             }
-            page[at & PAGE_MASK] = v;
         }
         return v;
     }
 
+    private double slowGet(int idx) {
+        if (gapVersion == storage.version && idx >= gapLo && idx < gapHi) {
+            return 0;
+        }
+        return resolve(idx) ? seg[idx + segShift] : 0;
+    }
+
+    private void slowSet(int idx, double v) {
+        if (!(gapVersion == storage.version && idx >= gapLo && idx < gapHi) && resolve(idx)) {
+            seg[idx + segShift] = v;
+            return;
+        }
+        if (v == 0 && Double.doubleToRawLongBits(v) == 0) {
+            return;
+        }
+        int at = offset + idx;
+        int lo = offset + gapLo;
+        int hi = offset + gapHi;
+        if (hi - lo > MAX_SEGMENT) {
+            int block = at & -BLOCK;
+            lo = Math.max(lo, block);
+            hi = Math.min(hi, block + BLOCK);
+        }
+        double[] s = new double[hi - lo];
+        storage.segments.put(lo, s);
+        storage.version++;
+        cache(lo, s);
+        s[at - lo] = v;
+    }
+
+    /** Caches the segment or gap holding view index idx, and whether it is a segment. */
+    private boolean resolve(int idx) {
+        if (idx >= prevLo && idx < prevHi) {
+            cache(offset - prevShift, prevSeg);
+            return true;
+        }
+        int at = offset + idx;
+        Map.Entry<Integer, double[]> floor = storage.segments.floorEntry(at);
+        int gapStart = 0;
+        if (floor != null) {
+            int end = floor.getKey() + floor.getValue().length;
+            if (at < end) {
+                cache(floor.getKey(), floor.getValue());
+                return true;
+            }
+            gapStart = end;
+        }
+        Integer next = storage.segments.higherKey(at);
+        int gapEnd = next == null ? storage.length : next;
+        gapLo = Math.max(gapStart - offset, 0);
+        gapHi = Math.min(gapEnd - offset, length);
+        gapVersion = storage.version;
+        return false;
+    }
+
+    private void cache(int start, double[] s) {
+        prevSeg = seg;
+        prevLo = segLo;
+        prevHi = segHi;
+        prevShift = segShift;
+        seg = s;
+        segLo = Math.max(start - offset, 0);
+        segHi = Math.min(start + s.length - offset, length);
+        segShift = offset - start;
+    }
+
     /** The first index from {@code from} whose element is not ±0, or the length if there is none. */
     public int nextNonZero(int from) {
-        int at = offset + Math.max(from, 0);
-        int end = offset + length;
-        while (at < end) {
-            double[] page = pages[at >>> PAGE_BITS];
-            int pageEnd = Math.min(end, (at | PAGE_MASK) + 1);
-            if (page != null) {
-                for (int j = at & PAGE_MASK, last = j + pageEnd - at; j < last; j++) {
-                    if (page[j] != 0) {
-                        return at + (j - (at & PAGE_MASK)) - offset;
-                    }
+        int idx = Math.max(from, 0);
+        while (idx < length) {
+            if (!(idx >= segLo && idx < segHi) && !resolve(idx)) {
+                idx = gapHi;
+                continue;
+            }
+            double[] s = seg;
+            int shift = segShift;
+            for (int end = segHi; idx < end; idx++) {
+                if (s[idx + shift] != 0) {
+                    return idx;
                 }
             }
-            at = pageEnd;
         }
         return length;
     }
@@ -89,7 +183,7 @@ public final class Float64Array {
     public Float64Array subarray(double begin, double end) {
         int b = relative(begin);
         int e = Math.max(relative(end), b);
-        return new Float64Array(pages, offset + b, e - b);
+        return new Float64Array(storage, offset + b, e - b);
     }
 
     private int relative(double x) {

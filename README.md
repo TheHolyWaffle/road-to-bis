@@ -239,9 +239,10 @@ The rest of the calc's API has golden cases too, built the same way:
 
 The Java tests take about a minute and a half, most of it the time-to-kill distributions.
 
-A `Float64Array` allocates its storage a page at a time when first written, as an engine's zeroed memory is only
-committed when touched: the time-to-kill distribution allocates a ticks × HP grid, 2.8 GB for a 50,000 HP monster, of
-which it writes a small part.
+A `Float64Array` allocates its storage when first written, as an engine's zeroed memory is only committed when
+touched: the time-to-kill distribution allocates a ticks × HP grid, 2.8 GB for a 50,000 HP monster, of which it writes a
+small part. A write allocates a segment spanning the view it goes through (or a block of a large view), so each grid
+row's subarray gets its own dense storage.
 
 Known differences from JavaScript: `null` and `undefined` are both `null` (so `typeof null` is `"undefined"`, and a
 spread skips an optional field that is `null` or explicitly `undefined` rather than copying it), an object literal with

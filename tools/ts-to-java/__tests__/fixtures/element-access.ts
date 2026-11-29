@@ -230,3 +230,26 @@ export function caseTypedArraySkipsZeros(): string {
   }
   return `${parts.join(',')} ${visited} ${nonZero}`;
 }
+
+export function caseOverlappingViews(): string {
+  const root = new Float64Array(200_000);
+  const a = root.subarray(10, 30);
+  const b = root.subarray(20, 100_000);
+  const c = root.subarray(5, 25);
+  b[2] = 1;
+  a[5] = 2;
+  a[15] = 3;
+  c[1] = 4;
+  root[50_000] = 5;
+  b[99_000] = 6;
+  root.subarray(0, 0)[0] = 7;
+  const reads = [root[22], c[17], b[0], root[15], root[6], c[0], b[49_980], root[99_020], a[15]];
+  let sum = 0;
+  let count = 0;
+  for (const v of root) {
+    if (v === 0) continue;
+    sum += v;
+    count++;
+  }
+  return `${reads.join(',')} ${sum} ${count} ${b.length}`;
+}
