@@ -1,0 +1,24 @@
+runelite/dps-calc/src/main/java/com/roadtobis/dpscalc/runtime/JsNumList.java
+  h_7743ecf5462a7a 4,305-374
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/dists/ClawsModule.java
+  h_7743ecf5462a7a 89-91,94,105
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/BaseCalc.java
+  h_7743ecf5462a7a 22
+runelite/dps-calc/src/main/java/com/roadtobis/dpscalc/runtime/JsArray.java
+  h_7743ecf5462a7a 128-131,133-134,203,205-207,216,218-220,230-233,244,246-249,256,258-261,268,270-272,282,284-286,296,298-301,311,313-315,420,422-424
+tools/ts-to-java/converter.ts
+  h_7743ecf5462a7a 2049-2051
+runelite/dps-calc/bench/results.jsonl
+  h_7743ecf5462a7a 38
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "48999e3fc92ac21f08ee4417617b07858cfdb63b",
+  "prompts": {},
+  "humans": {
+    "h_7743ecf5462a7a": {
+      "author": "bert.degeyter <787914+TheHolyWaffle@users.noreply.github.com>"
+    }
+  }
+}
