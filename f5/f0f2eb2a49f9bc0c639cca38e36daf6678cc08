@@ -1,0 +1,32 @@
+runelite/dps-calc/bench/results.jsonl
+  h_7743ecf5462a7a 10
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/EquipmentModule.java
+  h_7743ecf5462a7a 154-158,180-182
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/HitDistribution.java
+  h_7743ecf5462a7a 35-40,74-76,87-89,100-102,111-113,151-155,164-166
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/MonsterScalingModule.java
+  h_7743ecf5462a7a 22-24
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/NPCVsPlayerCalc.java
+  h_7743ecf5462a7a 117-119
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/PlayerVsNPCCalc.java
+  h_7743ecf5462a7a 91-93,219-221,245-247,379-381,494-496,514-516,591-593,607-609,785-787,828-830,1540-1542,1709-1711,1721,1766-1770,1782-1785
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/WeightedHit.java
+  h_7743ecf5462a7a 66-68
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/scaling/ChambersOfXericModule.java
+  h_7743ecf5462a7a 57-59,62-64,111-113,116-118
+tools/ts-to-java/__tests__/fixtures/element-access.ts
+  h_7743ecf5462a7a 256-271
+tools/ts-to-java/converter.ts
+  h_7743ecf5462a7a 1305,1396-1412
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f5f0f2eb2a49f9bc0c639cca38e36daf6678cc08",
+  "prompts": {},
+  "humans": {
+    "h_7743ecf5462a7a": {
+      "author": "bert.degeyter <787914+TheHolyWaffle@users.noreply.github.com>"
+    }
+  }
+}
