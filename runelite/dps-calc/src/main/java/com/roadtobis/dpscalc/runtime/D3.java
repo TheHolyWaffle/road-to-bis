@@ -90,9 +90,9 @@ public final class D3 {
 
     public static List<Double> range(double start, double stop, double step) {
         int n = (int) Math.max(0, Math.ceil((stop - start) / step));
-        JsNumList r = new JsNumList(n);
+        List<Double> r = new ArrayList<>(n);
         for (int i = 0; i < n; i++) {
-            r.push(start + i * step);
+            r.add(start + i * step);
         }
         return r;
     }
