@@ -1,0 +1,48 @@
+README.md
+  h_7743ecf5462a7a 132-136
+src/app.tsx
+  h_7743ecf5462a7a 23,134-136,139,141,145,230
+src/components/bank-step.tsx
+  h_7743ecf5462a7a 3-4,89
+src/components/budget-step.tsx
+  h_7743ecf5462a7a 19
+src/components/loadout-icons.tsx
+  h_7743ecf5462a7a 2,5,14,16
+src/components/monsters-step.tsx
+  h_7743ecf5462a7a 11,15,25,135-137,189-197,237-241
+src/components/required-gear.tsx
+  h_7743ecf5462a7a 1-83
+src/components/search-picker.tsx
+  h_7743ecf5462a7a 15-17,23,59,66-69
+src/engine/__tests__/required-gear.test.ts
+  h_7743ecf5462a7a 1-51
+src/engine/candidates.ts
+  h_7743ecf5462a7a 17-18,118,121-124,126-127,137
+src/engine/items.ts
+  h_7743ecf5462a7a 65-66
+src/engine/optimizer.ts
+  h_7743ecf5462a7a 31-32,35-37,90-104,109,111-117,121,123,125,197-198,228-229,233-237,260-273,276,282,321
+src/engine/task-runner.ts
+  h_7743ecf5462a7a 6,80-81,89-99,101-103,122-123,132-134,136-142,146,151,162,166,228-230,241,263,278,300-307,311-312,330-331,340-341,343-346
+src/engine/types.ts
+  h_7743ecf5462a7a 29-33,49
+src/lib/__tests__/monster-presets.test.ts
+  h_7743ecf5462a7a 3,12-16
+src/lib/format.ts
+  h_7743ecf5462a7a 1-7
+src/lib/monster-presets.ts
+  h_7743ecf5462a7a 2-3,107-126
+src/styles.css
+  h_7743ecf5462a7a 454-466,630-639
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c8f0645548cbf9720e35f707c1bad92e12d81f27",
+  "prompts": {},
+  "humans": {
+    "h_7743ecf5462a7a": {
+      "author": "bert.degeyter <787914+TheHolyWaffle@users.noreply.github.com>"
+    }
+  }
+}
