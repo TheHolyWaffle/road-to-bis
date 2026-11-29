@@ -5,7 +5,7 @@ import {
 import {
   type OwnedQuantities, partCost, priceFor, type PriceIndex, type PriceQuote, UNTRADEABLE_COST,
 } from './prices';
-import type { Family, Upgrade } from './types';
+import type { Family, RequiredGear, Upgrade } from './types';
 
 export interface CandidateOptions {
   families: Family[];
@@ -14,6 +14,8 @@ export interface CandidateOptions {
   includeEarned: boolean;
   /** Everything in the bank, including non-equipment such as crafting materials. */
   ownedQuantities: OwnedQuantities;
+  /** Items a monster demands, which are always candidates, whatever their stats, price or exclusion. */
+  required?: Set<number>;
 }
 
 const geq = (a: number[], b: number[]) => a.every((v, i) => v >= b[i]);
@@ -55,6 +57,31 @@ export const buyBackCosts = (ownedIds: number[], prices: PriceIndex): [id: numbe
   const q = geQuote(id, prices);
   return q ? [[id, q.cost] as [number, number]] : [];
 });
+
+/**
+ * The required items you don't own yet, each with its cost: for every required slot you own none of the items for, the
+ * cheapest of them. The path gets these before anything else, so setups are planned as if you wore them already.
+ */
+export const requiredPurchases = (
+  required: RequiredGear[],
+  ownedIds: number[],
+  prices: PriceIndex,
+  quantities: OwnedQuantities,
+): [id: number, cost: number][] => {
+  const owned = new Set(ownedIds);
+  const all = withOwnedEquipment(ownedIds, quantities);
+  const costOf = (id: number) => {
+    const piece = itemById(id);
+    return (piece && priceFor(piece, prices, all)?.cost) ?? UNTRADEABLE_COST;
+  };
+  const picks = new Map<number, number>();
+  for (const ids of required.flatMap((r) => Object.values(r))) {
+    if (!ids.length || ids.some((id) => owned.has(id) || picks.has(id))) continue;
+    const cheapest = ids.reduce((a, b) => (costOf(b) < costOf(a) ? b : a));
+    picks.set(cheapest, costOf(cheapest));
+  }
+  return [...picks];
+};
 
 /** An owned item or material that making an upgrade uses up, like an imbue's ring or a faceguard's helm. */
 export interface PartUse {
@@ -113,14 +140,16 @@ export const buildCandidates = (ownedIds: number[], prices: PriceIndex, opts: Ca
   const upgrades: Upgrade[] = [];
   const ownedQuantities = withOwnedEquipment(ownedIds, opts.ownedQuantities);
 
+  const required = opts.required ?? new Set();
   for (const piece of representatives) {
     // Ammo is a consumable, governed by the "any ammo" setting rather than treated as an upgrade.
-    if (piece.slot === 'ammo' || ownedSet.has(piece.id) || opts.excluded.has(piece.id)) continue;
-    const families = opts.families.filter((f) => isRelevant(piece, f));
-    if (!families.length || dominatedByOwned(piece, owned, families)) continue;
+    if (piece.slot === 'ammo' || ownedSet.has(piece.id)) continue;
+    const req = required.has(piece.id);
+    const families = req ? opts.families : opts.families.filter((f) => isRelevant(piece, f));
+    if (!req && (opts.excluded.has(piece.id) || !families.length || dominatedByOwned(piece, owned, families))) continue;
     const q: PriceQuote = priceFor(piece, prices, ownedQuantities) ?? { cost: UNTRADEABLE_COST, via: 'untradeable' };
-    if (q.via === 'untradeable' && MINIGAME_ITEM_NAMES.has(piece.name)) continue;
-    if (!opts.includeEarned && needsEarning(q)) continue;
+    if (!req && q.via === 'untradeable' && MINIGAME_ITEM_NAMES.has(piece.name)) continue;
+    if (!req && !opts.includeEarned && needsEarning(q)) continue;
     upgrades.push({
       key: `item:${piece.id}`, label: piece.name, itemIds: [piece.id], cost: q.cost, priceVia: q.via, parts: q.parts, families,
     });
@@ -130,7 +159,7 @@ export const buildCandidates = (ownedIds: number[], prices: PriceIndex, opts: Ca
   const cheapestByStats = new Map<string, Upgrade>();
   for (const u of upgrades) {
     const piece = itemById(u.itemIds[0])!;
-    const key = isSpecial(piece) ? u.key : `${piece.slot}|${piece.speed}|${piece.isTwoHanded}|${piece.category}|${allStats(piece).join(',')}`;
+    const key = isSpecial(piece) || required.has(piece.id) ? u.key : `${piece.slot}|${piece.speed}|${piece.isTwoHanded}|${piece.category}|${allStats(piece).join(',')}`;
     const prev = cheapestByStats.get(key);
     if (!prev || u.cost < prev.cost) cheapestByStats.set(key, u);
   }

@@ -17,7 +17,6 @@ export const maxedSettings: CombatSettings = {
   potions: { melee: [Potion.SUPER_COMBAT], ranged: [Potion.RANGING], magic: [Potion.SATURATED_HEART] },
   spellbooks: ['standard', 'ancient', 'arceuus'],
   anyAmmo: true,
-  exactKillTime: false,
 };
 
 /** Levels that go with the sample bank. Which prayers are unlocked is assumed. */

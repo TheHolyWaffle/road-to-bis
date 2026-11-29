@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  FIGHTS, findMonsterKey, PRESETS, RAIDS,
-} from '../monster-presets';
+import { FIGHTS, findMonsterKey, PRESETS, RAIDS } from '../monster-presets';
 
 describe('monster presets', () => {
   it.each([

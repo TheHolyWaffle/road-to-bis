@@ -12,6 +12,7 @@ import {
 } from '../lib/monster-presets';
 import { InfoTip } from './info-tip';
 import { MonsterLink } from './monster-link';
+import { RequiredGear } from './required-gear';
 import { SearchPicker } from './search-picker';
 import { Step } from './step';
 
@@ -131,6 +132,9 @@ export const MonstersStep = ({ monsters, onMonsters }: Props) => {
               </label>
             )}
           </div>
+          {!inFight && (
+            <RequiredGear required={spec.required} onRequired={(required) => update(spec.key, { required })} label={monsterLabel(spec.key)} />
+          )}
         </div>
         <button type="button" className="icon-button" aria-label={`Remove ${monsterLabel(spec.key)}`} onClick={() => onMonsters(monsters.filter((x) => x.key !== spec.key))}>×</button>
       </li>
@@ -183,6 +187,15 @@ export const MonstersStep = ({ monsters, onMonsters }: Props) => {
             </span>
           )}
           <span>
+            Required gear
+            <InfoTip label="required gear">
+              Gear a monster&apos;s mechanics demand, like Aranea boots at Sarachnis. Every setup there wears it, and if you
+              don&apos;t own it the path gets it early on. Add several items for one slot when any of them will do, like
+              boots of stone or granite boots in the Karuulm dungeon. A fight&apos;s gear counts for all its
+              phases.
+            </InfoTip>
+          </span>
+          <span>
             On slayer task
             <InfoTip label="on slayer task">
               Whether you fight this monster on a slayer task, which turns on the slayer helmet and black mask bonus.
@@ -221,6 +234,11 @@ export const MonstersStep = ({ monsters, onMonsters }: Props) => {
                 </button>
                 <button type="button" className="icon-button" aria-label={`Remove ${encounter}`} onClick={() => onMonsters(monsters.filter((x) => x.encounter !== encounter))}>×</button>
               </div>
+              <RequiredGear
+                required={group.specs[0].required}
+                onRequired={(required) => updateFight(encounter, { required })}
+                label={encounter}
+              />
               <ul className="monster-list">{group.specs.map((spec) => row(spec, true))}</ul>
             </li>
           );

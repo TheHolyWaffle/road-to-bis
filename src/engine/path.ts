@@ -1,7 +1,7 @@
 import { fullHp } from './build-player';
 import type { PartUse } from './candidates';
 import {
-  type Family, fightsOf, type Frontier, gearIds, type LoadoutRef, type MonsterSpec, type OptimizedLoadout,
+  type Family, fightsOf, type Frontier, gearIds, type LoadoutRef, type MonsterSpec, type OptimizedLoadout, requiredIds,
 } from './types';
 
 export interface PathInput {
@@ -19,6 +19,11 @@ export interface PathInput {
   stock: Map<string, number>;
   /** Sell gear once no style at any monster uses it any more. */
   sell: boolean;
+  /**
+   * Required items you don't own yet, with their cost. They're among `ownedIds`, so setups are planned as if you wore
+   * them, and the path gets them in a first step of their own.
+   */
+  required?: [id: number, cost: number][];
   /**
    * Search several paths at once instead of always taking the best step: from each of the `width` best paths so far,
    * try its `branching` best steps, finishing each greedily to score it.
@@ -58,6 +63,8 @@ export interface PathStep {
   gain: number;
   /** The monster and style whose next loadout this step buys. */
   target: { monster: string; family: Family };
+  /** For the first step that gets required items you don't own: the monsters that require them. */
+  requiredFor?: string[];
   states: EncounterState[];
 }
 
@@ -386,6 +393,30 @@ export const buildPath = (input: PathInput): Path => {
     return top;
   };
 
+  const required = input.required ?? [];
+  const upfront = required.reduce((sum, [, cost]) => sum + cost, 0);
+  /** The steps after a first one that gets the required items, which every other step builds on. */
+  const withRequired = (rest: PathStep[]): PathStep[] => {
+    if (!required.length) return rest;
+    const ids = new Set(required.map(([id]) => id));
+    const requiredFor = monsters.filter((m) => requiredIds(m.required).some((id) => ids.has(id)));
+    const i = monsters.indexOf(requiredFor[0]);
+    const first: PathStep = {
+      buy: [...ids],
+      costs: required.map(([, cost]) => cost),
+      sell: [],
+      consumed: [],
+      spent: upfront,
+      refunded: 0,
+      totalSpent: upfront,
+      gain: 0,
+      target: { monster: monsters[i].key, family: start[i].family ?? monsters[i].families[0] },
+      requiredFor: requiredFor.map((m) => m.key),
+      states: start,
+    };
+    return [first, ...rest.map((s) => ({ ...s, totalSpent: s.totalSpent + upfront }))];
+  };
+
   let steps: PathStep[];
   let everyBudget: PathStep[] | undefined;
   if (!input.beam) steps = complete(begin).steps;
@@ -401,7 +432,7 @@ export const buildPath = (input: PathInput): Path => {
 
     // The plan for every budget at once rarely fits a given budget best: its cheap early steps can use up gp that one
     // bigger step would have used better.
-    const { budget } = input;
+    const budget = input.budget == null ? input.budget : input.budget - upfront;
     if (budget != null) {
       const top = beamSearch(
         width,
@@ -417,7 +448,7 @@ export const buildPath = (input: PathInput): Path => {
 
   const everything = new Set(options.flat(2).flatMap((o) => o.items));
   return {
-    ...timing, start, steps, bis: monsters.map((_, i) => strip(bestOverall(i, bestWith(i, everything)))), everyBudget,
+    ...timing, start, steps: withRequired(steps), bis: monsters.map((_, i) => strip(bestOverall(i, bestWith(i, everything)))), everyBudget,
   };
 };
 
