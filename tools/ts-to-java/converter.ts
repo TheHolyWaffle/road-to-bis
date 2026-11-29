@@ -1334,8 +1334,63 @@ export class Converter {
       const name = this.declareLocal(this.checker.getSymbolAtLocation(d.name)!, (d.name as T.Identifier).text);
       binds = [`double ${name} = ${value};`];
     }
-    out.push(`for (int ${i} = 0; ${i} < ${arr}.length(); ${i}++) {\n${indent([...binds, ...this.loopBody(s.statement)].join('\n'))}\n}`);
+    const valueName = kind === 'keys' ? undefined
+      : kind === 'entries' ? (d.name as T.ArrayBindingPattern).elements[1] : d;
+    const skipZeros = valueName && !ts.isOmittedExpression(valueName) && ts.isIdentifier(valueName.name)
+      && this.skipsZeros(s.statement, this.checker.getSymbolAtLocation(valueName.name)!);
+    const loop = skipZeros
+      ? `for (int ${i} = ${arr}.nextNonZero(0); ${i} < ${arr}.length(); ${i} = ${arr}.nextNonZero(${i} + 1))`
+      : `for (int ${i} = 0; ${i} < ${arr}.length(); ${i}++)`;
+    out.push(`${loop} {\n${indent([...binds, ...this.loopBody(s.statement)].join('\n'))}\n}`);
     return out.join('\n');
+  }
+
+  /** Whether a loop body does nothing when `v` is ±0: pure declarations, then `if (v === 0) continue;`. */
+  private skipsZeros(body: T.Statement, v: T.Symbol): boolean {
+    if (!ts.isBlock(body)) return false;
+    for (const st of body.statements) {
+      if (ts.isVariableStatement(st)) {
+        if (!st.declarationList.declarations.every((dd) => ts.isIdentifier(dd.name) && (!dd.initializer || this.isSideEffectFree(dd.initializer)))) return false;
+        continue;
+      }
+      if (!ts.isIfStatement(st) || st.elseStatement) return false;
+      const then = ts.isBlock(st.thenStatement) && st.thenStatement.statements.length === 1
+        ? st.thenStatement.statements[0] : st.thenStatement;
+      if (!ts.isContinueStatement(then) || then.label) return false;
+      const c = st.expression;
+      if (!ts.isBinaryExpression(c) || c.operatorToken.kind !== ts.SyntaxKind.EqualsEqualsEqualsToken) return false;
+      const isV = (x: T.Expression) => ts.isIdentifier(x) && this.checker.getSymbolAtLocation(x) === v;
+      const isZero = (x: T.Expression) => ts.isNumericLiteral(x) && Number(x.text) === 0;
+      return (isV(c.left) && isZero(c.right)) || (isZero(c.left) && isV(c.right));
+    }
+    return false;
+  }
+
+  /** Pure reads that cannot throw: no calls, getters, or property reads of possibly-nullish values. */
+  private isSideEffectFree(e: T.Expression): boolean {
+    if (ts.isIdentifier(e) || e.kind === ts.SyntaxKind.ThisKeyword || ts.isLiteralExpression(e)
+      || e.kind === ts.SyntaxKind.TrueKeyword || e.kind === ts.SyntaxKind.FalseKeyword) return true;
+    if (ts.isParenthesizedExpression(e)) return this.isSideEffectFree(e.expression);
+    if (ts.isConditionalExpression(e)) {
+      return this.isSideEffectFree(e.condition) && this.isSideEffectFree(e.whenTrue) && this.isSideEffectFree(e.whenFalse);
+    }
+    if (ts.isBinaryExpression(e)) {
+      const op = e.operatorToken.kind;
+      const primitive = (x: T.Expression) => (this.typeOf(x).flags & (ts.TypeFlags.NumberLike | ts.TypeFlags.BooleanLike)) !== 0;
+      return op >= ts.SyntaxKind.FirstBinaryOperator && op <= ts.SyntaxKind.LastBinaryOperator
+        && !(op >= ts.SyntaxKind.FirstAssignment && op <= ts.SyntaxKind.LastAssignment)
+        && op !== ts.SyntaxKind.CommaToken && op !== ts.SyntaxKind.InKeyword && op !== ts.SyntaxKind.InstanceOfKeyword
+        && primitive(e.left) && primitive(e.right) && this.isSideEffectFree(e.left) && this.isSideEffectFree(e.right);
+    }
+    const definite = (x: T.Expression) => !this.typeOf(x).isUnion() || this.nonNullable(this.typeOf(x)) === this.typeOf(x);
+    if (ts.isPropertyAccessExpression(e)) {
+      return !e.questionDotToken && !this.isGetter(e) && definite(e.expression) && this.isSideEffectFree(e.expression);
+    }
+    if (ts.isElementAccessExpression(e)) {
+      return !e.questionDotToken && this.isArray(this.typeOf(e.expression)) && definite(e.expression)
+        && this.isSideEffectFree(e.expression) && this.isSideEffectFree(e.argumentExpression);
+    }
+    return false;
   }
 
   private simpleForOf(d: T.VariableDeclaration, et: T.Type, src: string, s: T.ForOfStatement) {

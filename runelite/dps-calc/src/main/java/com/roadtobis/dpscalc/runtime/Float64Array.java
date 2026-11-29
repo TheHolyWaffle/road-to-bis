@@ -63,6 +63,25 @@ public final class Float64Array {
         return v;
     }
 
+    /** The first index from {@code from} whose element is not ±0, or the length if there is none. */
+    public int nextNonZero(int from) {
+        int at = offset + Math.max(from, 0);
+        int end = offset + length;
+        while (at < end) {
+            double[] page = pages[at >>> PAGE_BITS];
+            int pageEnd = Math.min(end, (at | PAGE_MASK) + 1);
+            if (page != null) {
+                for (int j = at & PAGE_MASK, last = j + pageEnd - at; j < last; j++) {
+                    if (page[j] != 0) {
+                        return at + (j - (at & PAGE_MASK)) - offset;
+                    }
+                }
+            }
+            at = pageEnd;
+        }
+        return length;
+    }
+
     public Float64Array subarray(double begin) {
         return subarray(begin, length);
     }

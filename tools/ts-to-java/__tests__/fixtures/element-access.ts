@@ -199,3 +199,34 @@ export function caseElementOperators(): string {
   const pre = ++flags[1];
   return `${flags.join(',')} ${words.a} ${words.b} ${t[0]} ${pre}`;
 }
+
+export function caseTypedArraySkipsZeros(): string {
+  const root = new Float64Array(20_000);
+  const row = root.subarray(3, 19_000);
+  const weights = [2, 3];
+  row[0] = 1;
+  row[5] = -0;
+  row[4095] = NaN;
+  row[9000] = 0.5;
+  row[18_996] = 4;
+  const parts: string[] = [];
+  for (const [i, v] of row.entries()) {
+    const w = i > 9000 ? weights[1] : weights[0];
+    if (v === 0) continue;
+    if (i === 0) row[12_000] = 3;
+    parts.push(`${i}:${v * w}`);
+  }
+  let visited = 0;
+  for (const v of row) {
+    visited++;
+    if (v === 0) continue;
+  }
+  let nonZero = 0;
+  for (const v of root.subarray(19_000)) {
+    if (0 === v) {
+      continue;
+    }
+    nonZero++;
+  }
+  return `${parts.join(',')} ${visited} ${nonZero}`;
+}

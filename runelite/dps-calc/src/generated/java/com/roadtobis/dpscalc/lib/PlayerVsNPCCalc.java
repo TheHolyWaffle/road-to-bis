@@ -1740,7 +1740,7 @@ public class PlayerVsNPCCalc extends BaseCalc {
                 }
                 List<Tuple2<WeightedHit, Double>> dist = JsArray.get(dists, distIx);
                 Float64Array hps = JsArray.get(tickHps, tick);
-                for (int $i0 = 0; $i0 < hps.length(); $i0++) {
+                for (int $i0 = hps.nextNonZero(0); $i0 < hps.length(); $i0 = hps.nextNonZero($i0 + 1)) {
                     double hp = (double) $i0;
                     double hpProb = hps.get($i0);
                     List<Tuple2<WeightedHit, Double>> currDist = recalcDistOnHp ? JsArray.get(hpHitDists, hp) : dist;
