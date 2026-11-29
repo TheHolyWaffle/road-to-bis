@@ -241,7 +241,11 @@ public final class JsNumList extends AbstractList<Double> implements RandomAcces
         return false;
     }
 
-    public boolean includesHole() {
+    public boolean includes(Object v) {
+        return v == null ? includesHole() : v instanceof Double && includes((double) (Double) v);
+    }
+
+    private boolean includesHole() {
         for (int i = 0; i < n; i++) {
             if (isHole(a[i])) {
                 return true;

@@ -284,9 +284,10 @@ public final class JsArray {
     }
 
     public static boolean includes(List<?> a, double v) {
-        if (a instanceof JsNumList) {
-            return ((JsNumList) a).includes(v);
-        }
+        return a instanceof JsNumList ? ((JsNumList) a).includes(v) : includesBoxed(a, v);
+    }
+
+    private static boolean includesBoxed(List<?> a, double v) {
         if (Double.isNaN(v)) {
             for (int i = 0, n = a.size(); i < n && i < a.size(); i++) {
                 Object x = a.get(i);
@@ -307,10 +308,10 @@ public final class JsArray {
 
     /** SameValueZero, as Array.prototype.includes compares. */
     public static boolean includes(List<?> a, Object v) {
-        if (a instanceof JsNumList) {
-            JsNumList l = (JsNumList) a;
-            return v == null ? l.includesHole() : v instanceof Double && l.includes((Double) v);
-        }
+        return a instanceof JsNumList ? ((JsNumList) a).includes(v) : includesBoxed(a, v);
+    }
+
+    private static boolean includesBoxed(List<?> a, Object v) {
         for (int i = 0, n = a.size(); i < n && i < a.size(); i++) {
             Object x = a.get(i);
             if (Js.same(x, v) || (x instanceof Double && v instanceof Double && ((Double) x).isNaN() && ((Double) v).isNaN())) {
