@@ -1,0 +1,14 @@
+runelite/dps-calc/bench/results.jsonl
+  h_7743ecf5462a7a 36
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a05d4755ccb7f6271a3749cb52461d1a24be51d8",
+  "prompts": {},
+  "humans": {
+    "h_7743ecf5462a7a": {
+      "author": "bert.degeyter <787914+TheHolyWaffle@users.noreply.github.com>"
+    }
+  }
+}
