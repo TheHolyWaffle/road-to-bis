@@ -607,6 +607,9 @@ public final class Js {
 
     /** {@code Object.keys(o)} for a for-of, which only reads the list. */
     public static List<String> keysView(Object o) {
+        if (o instanceof JsData) {
+            return ((JsData) o).keysView();
+        }
         return o instanceof JsRecord ? ((JsRecord<?, ?>) o).keys() : keys(o);
     }
 
