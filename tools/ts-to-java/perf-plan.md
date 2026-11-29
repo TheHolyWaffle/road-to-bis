@@ -34,7 +34,6 @@ From `runelite/dps-calc/bench/results.jsonl`, on the golden cases' loadouts:
 
 - Running workers:
   - `dps-java-perf/ttk`: [TTK distribution](mcp:launch:efad69033edd420cae955952ace0244290910f9e7393e6c40744aa3e9f600764)
-  - `dps-java-perf/data`: [data load and heap](mcp:launch:43f5c57605adbd8c5d34aec7dafbc166cd5efdc44b38814cca6be066ad9668a9)
 - Coordinator thread: `mcp:launch:3fe7fe51389b379ec3362a05ae74fb0daf63e021f8e5c26a997763ba4c6ac5e6`. Workers notify it via
   `t3_thread_send` (mode queue). Heartbeat `scheduled-task:9df302ec-2c01-4222-91ad-7e6e54c2c1a1` every 10 min is the fallback.
 - The main thread works on `dpsUs`/`dpsKb` (the optimizer step).
@@ -48,6 +47,7 @@ From `runelite/dps-calc/bench/results.jsonl`, on the golden cases' loadouts:
 | For-of over `Object.keys/entries` shares the record's cached list; `parseInt` without BigInteger | 85 | 116 | 26 | |
 | `JsBigInt`: bigints as longs until they overflow | 81 | 99 | 25 | Times are CPU time from here on |
 | Indexed `find`/`includes`, single-copy `JsArray.of` | 77 | 88 | 23 | |
+| Merge `dps-java-perf/data` (settled): shared `JsData` layouts, faster JSON reader | 63 | 66 | ~22 | Data heap 32.3 → 4.58 MB, load 175 → ~100 ms |
 
 Runs before "Bench each workload in its own JVM" shared one JVM, so their `ttk`/`bossTtk` numbers are not comparable.
 
@@ -57,7 +57,10 @@ Runs before "Bench each workload in its own JVM" shared one JVM, so their `ttk`/
   and primitive reads where the converter can prove the index is in range). The alias scan in `getCanonicalItemId`, at
   about 30% of a step, is mostly pointer-chasing through boxed `Double`s, and it would also cut data heap. This overlaps
   the TTK and data workers' scopes, so it's best started after one of them lands.
-- `JsData.keys()` rebuilds a `LinkedHashSet` on every call, about 9% of a step. The data worker owns this.
+- Typed JSON setters (`setDouble(k, double)`), so numbers aren't boxed only to be unboxed in `set`: about 150k
+  temporary `Double`s at load. Needs the converter.
+- `trimToSize` on lists read from JSON (about 150 KB). `getMonsters()` keeps the raw `MonstersJson` list next to the
+  `Monster`s it maps to.
 - `track*` helpers build detail strings even when detailed output is off (as the TS does). The converter could pass
   them lazily when the callee only reads them under `_details != null`.
 - What's left of a step is mostly upstream's own algorithm: alias scans in both `calculateEquipmentBonusesFromGear`
@@ -69,3 +72,10 @@ Runs before "Bench each workload in its own JVM" shared one JVM, so their `ttk`/
   so judge small changes by `*Kb` (deterministic) and repeat timing runs.
 
 ## Experiments
+
+- `dps-java-perf/data` (merged): 6 experiments, all kept. Shared key-order layouts in `JsData` (heap 32 → 5.8 MB), JSON
+  bound once per type (load −35%), exact ≤15-digit decimals, shared ≤12-char strings (heap → 4.58 MB; sharing every
+  string, keys included, cost 19 ms of load), key matching in the text, UTF-8 parsed directly. Load changes were judged
+  with an A/B harness of 15 fresh JVMs per build, interleaved.
+- Merged-branch A/B for `npcUs`: pre-merge 23.1/22.1/26.0 µs against head 20.5/19.8/30.1 µs, so neutral, with noise
+  at a load of about 22.
