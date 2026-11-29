@@ -150,6 +150,8 @@ export class Converter {
 
   private readonly shapeQueue: Shape[] = [];
 
+  private readonly extraFiles: JavaFile[] = [];
+
   constructor(program: T.Program, engineSrc: string, basePackage: string, skip: string[], collect: boolean) {
     this.program = program;
     this.checker = program.getTypeChecker();
@@ -207,6 +209,7 @@ export class Converter {
       if (drain()) changed = true;
       if (!changed) break;
     }
+    this.extraFiles.forEach(add);
     return [...files.values()].sort((a, b) => `${a.pkg}.${a.name}`.localeCompare(`${b.pkg}.${b.name}`));
   }
 
@@ -578,6 +581,57 @@ export class Converter {
     return lists.every((l) => l.every((x, i) => x === longest[i])) ? longest : null;
   }
 
+  /** For each element of a tuple type, whether it is a number in every member of the union, so held as a double. */
+  private tupleDoubles(t: T.Type): boolean[] {
+    const els = this.tupleElements(t)!;
+    const shortest = Math.min(...this.parts(t).map((p) => this.typeArgs(p).length));
+    return els.map((e, i) => i < shortest && this.isNum(e) && !this.isNullable(e));
+  }
+
+  private readonly tupleClasses = new Map<string, JavaFile>();
+
+  /** The class for tuples whose elements are doubles where `mask` says, and type parameters elsewhere, made on first use. */
+  private primitiveTuple(mask: boolean[]): string {
+    const name = `Tuple${mask.map((d) => (d ? 'D' : 'O')).join('')}`;
+    const pkg = `${this.basePackage}.tuple`;
+    if (!this.tupleClasses.has(name)) {
+      const f = this.newFile(pkg, name);
+      const tps = 'ABCD'.slice(0, mask.length).split('');
+      const typeOf = (i: number) => (mask[i] ? 'double' : tps[i]);
+      const generics = tps.filter((_, i) => !mask[i]);
+      const cls = `${name}${generics.length ? `<${generics.join(', ')}>` : ''}`;
+      f.imports.add(`${RUNTIME}.JsTuple`);
+      const fields = mask.map((_, i) => `public ${typeOf(i)} e${i};`);
+      const ctors: string[] = [];
+      for (let n = mask.length; n > 0 && (n === mask.length || !mask.slice(n).some((d) => d)); n--) {
+        const params = mask.slice(0, n).map((_, i) => `${typeOf(i)} e${i}`).join(', ');
+        const sets = [...mask.slice(0, n).map((_, i) => `this.e${i} = e${i};`), `this.length = ${n};`];
+        ctors.push(`public ${name}(${params}) {\n${indent(sets.join('\n'))}\n}`);
+      }
+      const cases = mask.map((_, i) => `case ${i}:\n    return e${i};`).join('\n');
+      const get = `@Override\npublic Object get(int i) {\n${indent(`switch (i) {\n${indent(`${cases}\ndefault:\n    throw new IndexOutOfBoundsException();`)}\n}`)}\n}`;
+      const len = '@Override\npublic int length() {\n    return length;\n}';
+      const members = [...fields, 'public final int length;', '', ctors.join('\n\n'), '', len, '', get].join('\n');
+      f.body = `/** A tuple that holds its number elements as doubles. */\npublic final class ${cls} implements JsTuple {\n${indent(members)}\n}\n`;
+      this.tupleClasses.set(name, f);
+      this.extraFiles.push(f);
+    }
+    this.importClass(pkg, name);
+    return name;
+  }
+
+  /** A list of tuples that the runtime made as Tuple2s, copied into the class the converter uses for `listType`. */
+  private retuple(code: string, listType: T.Type, at: T.Node): string {
+    if (!this.isArray(listType)) return code;
+    const et = this.typeArgs(this.nonNullable(listType))[0];
+    if (!this.isTuple(et) || !this.tupleDoubles(et).includes(true)) return code;
+    const cls = this.jtype(et, at).replace(/<.*$/, '');
+    const x = this.temp('r');
+    const n = this.tupleElements(et)!.length;
+    const diamond = cls.length !== this.jtype(et, at).length ? '<>' : '';
+    return `${this.rt('JsArray')}.map(${code}, ${x} -> new ${cls}${diamond}(${[...Array(n).keys()].map((i) => `${x}.e${i}`).join(', ')}))`;
+  }
+
   /** Whether the Java type is Object: unknown, any, never, or a union of types with nothing in common in Java. */
   private isOpaque(t: T.Type): boolean {
     if (t.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown | ts.TypeFlags.Never | ts.TypeFlags.NonPrimitive)) return true;
@@ -733,6 +787,11 @@ export class Converter {
     const tuple = this.tupleElements(t);
     if (tuple) {
       if (tuple.length < 2 || tuple.length > 4) this.fail(at, 'Tuple size');
+      const mask = this.tupleDoubles(t);
+      if (mask.includes(true)) {
+        const objs = tuple.filter((_, i) => !mask[i]).map((e) => this.jtype(e, at, true));
+        return `${this.primitiveTuple(mask)}${objs.length ? `<${objs.join(', ')}>` : ''}`;
+      }
       return `${this.rt(`Tuple${tuple.length}`)}<${tuple.map((e) => this.jtype(e, at, true)).join(', ')}>`;
     }
     const json = this.jsonUnionJtype(t, at);
@@ -2637,11 +2696,12 @@ export class Converter {
     const t = this.typeOf(e);
     if (this.isTuple(ctx) || (!this.isArray(ctx) && this.isTuple(t))) {
       const tt = this.isTuple(ctx) ? ctx : t;
-      const longest = this.tupleElements(tt)!;
       const member = this.parts(tt).find((p) => this.typeArgs(p).length === e.elements.length);
       if (!member) this.fail(e, 'Tuple literal of the wrong length');
       const els = this.typeArgs(member!);
-      return `new ${this.rt(`Tuple${longest.length}`)}<>(${e.elements.map((x, i) => this.expr(x, els[i])).join(', ')})`;
+      const jt = this.jtype(tt, e);
+      const cls = jt.replace(/<.*$/, '');
+      return `new ${cls}${cls.length !== jt.length ? '<>' : ''}(${e.elements.map((x, i) => this.expr(x, els[i])).join(', ')})`;
     }
     const at = this.isArray(ctx) ? this.nonNullable(ctx) : t;
     const et = this.isArray(at) ? this.typeArgs(at)[0] : undefined;
@@ -3047,7 +3107,7 @@ export class Converter {
     if (file.includes('d3-array')) {
       const fns = ['sum', 'max', 'min', 'some', 'cross', 'range'];
       if (!fns.includes(callee.text)) this.fail(e, `d3.${callee.text}`);
-      return `${this.rt('D3')}.${callee.text}(${this.args(a, sig)})`;
+      return this.retuple(`${this.rt('D3')}.${callee.text}(${this.args(a, sig)})`, this.typeOf(e), e);
     }
     switch (callee.text) {
       case 'BigInt': return `${this.rt('JsBigInt')}.valueOf((long) ${this.paren(a[0])})`;
@@ -3105,7 +3165,7 @@ export class Converter {
           if (jt !== 'Object') targ = `<${jt}>`;
         }
         const fn = name !== 'values' && this.consumedOnly.has(e) ? `${name}View` : name;
-        return `${Js()}.${targ}${fn}(${this.expr(a[0])})`;
+        return this.retuple(`${Js()}.${targ}${fn}(${this.expr(a[0])})`, rt, e);
       }
       if (g === 'console' && ['log', 'warn', 'error', 'info', 'debug'].includes(name)) {
         if (a.some(ts.isSpreadElement)) this.fail(e, 'Spread argument');
@@ -3192,7 +3252,7 @@ export class Converter {
         // Iterators become lists, read when the call is made.
         case 'keys': return `${JsArray()}.from(${obj()}.keySet())`;
         case 'values': return `${JsArray()}.from(${obj()}.values())`;
-        case 'entries': return `${JsArray()}.entries(${obj()})`;
+        case 'entries': return this.retuple(`${JsArray()}.entries(${obj()})`, this.typeOf(e), e);
         default: return this.fail(e, `Map.prototype.${name}`);
       }
     }

@@ -8,7 +8,7 @@ import com.roadtobis.dpscalc.lib.WeightedHit;
 import com.roadtobis.dpscalc.runtime.D3;
 import com.roadtobis.dpscalc.runtime.Js;
 import com.roadtobis.dpscalc.runtime.JsArray;
-import com.roadtobis.dpscalc.runtime.Tuple3;
+import com.roadtobis.dpscalc.tuple.TupleDDD;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -19,19 +19,19 @@ public final class ClawsModule {
     private ClawsModule() {
     }
 
-    public static Tuple3<Double, Double, Double> generateTotals(double accRoll, double totalRolls, double acc, double max, double highOffset) {
+    public static TupleDDD generateTotals(double accRoll, double totalRolls, double acc, double max, double highOffset) {
         double low = Js.trunc(max * (totalRolls - accRoll) / 4.0);
         double high = max + low + highOffset;
         double chancePreviousRollsFail = Js.pow((1.0 - acc), accRoll);
         double chanceThisRollPasses = chancePreviousRollsFail * acc;
         double chancePerDmg = chanceThisRollPasses / (high - low + 1.0);
-        return new Tuple3<>(chancePerDmg, low, high);
+        return new TupleDDD(chancePerDmg, low, high);
     }
 
     public static AttackDistribution dClawDist(double acc, double max) {
         HitDistribution dist = new HitDistribution(JsArray.<WeightedHit>of());
         for (double accRoll = 0.0; accRoll < 4.0; accRoll++) {
-            Tuple3<Double, Double, Double> $d0 = ClawsModule.generateTotals(accRoll, 4.0, acc, max, -(1.0));
+            TupleDDD $d0 = ClawsModule.generateTotals(accRoll, 4.0, acc, max, -(1.0));
             double chancePerDmg = $d0.e0;
             double low = $d0.e1;
             double high = $d0.e2;
@@ -59,7 +59,7 @@ public final class ClawsModule {
     public static AttackDistribution burningClawSpec(double acc, double max) {
         HitDistribution dist = new HitDistribution(JsArray.<WeightedHit>of());
         for (double accRoll = 0.0; accRoll < 3.0; accRoll++) {
-            Tuple3<Double, Double, Double> $d0 = ClawsModule.generateTotals(accRoll, 3.0, acc, max, 0.0);
+            TupleDDD $d0 = ClawsModule.generateTotals(accRoll, 3.0, acc, max, 0.0);
             double chancePerDmg = $d0.e0;
             double low = $d0.e1;
             double high = $d0.e2;

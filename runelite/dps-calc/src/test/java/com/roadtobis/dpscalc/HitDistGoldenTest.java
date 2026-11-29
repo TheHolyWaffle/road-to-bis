@@ -14,7 +14,8 @@ import com.roadtobis.dpscalc.lib.TransformOpts;
 import com.roadtobis.dpscalc.lib.WeightedHit;
 import com.roadtobis.dpscalc.runtime.Fn1;
 import com.roadtobis.dpscalc.runtime.JsArray;
-import com.roadtobis.dpscalc.runtime.Tuple2;
+import com.roadtobis.dpscalc.tuple.TupleDD;
+import com.roadtobis.dpscalc.tuple.TupleOD;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -90,10 +91,10 @@ class HitDistGoldenTest {
         }
     }
 
-    private static List<Tuple2<Double, Double>> delays(WeightedHit wh) {
+    private static List<TupleDD> delays(WeightedHit wh) {
         return wh.getSum() % 2 == 0
-            ? JsArray.of(new Tuple2<>(1.0, 4.0))
-            : JsArray.of(new Tuple2<>(0.25, 3.0), new Tuple2<>(0.75, 5.0));
+            ? JsArray.of(new TupleDD(1.0, 4.0))
+            : JsArray.of(new TupleDD(0.25, 3.0), new TupleDD(0.75, 5.0));
     }
 
     @Test
@@ -127,12 +128,12 @@ class HitDistGoldenTest {
                 assertEquals(e.get(2).getAsBoolean(), w.anyAccurate(), at + "singleHitsplat[" + h + "] accurate");
             }
 
-            List<Tuple2<WeightedHit, Double>> delayed = single.withProbabilisticDelays(HitDistGoldenTest::delays);
+            List<TupleOD<WeightedHit>> delayed = single.withProbabilisticDelays(HitDistGoldenTest::delays);
             JsonArray ed = x.getAsJsonArray("delays");
             assertEquals(ed.size(), delayed.size(), at + "delays size");
             for (int h = 0; h < ed.size(); h++) {
                 JsonArray e = ed.get(h).getAsJsonArray();
-                Tuple2<WeightedHit, Double> d = delayed.get(h);
+                TupleOD<WeightedHit> d = delayed.get(h);
                 assertNum(e.get(0), d.e0.probability, at + "delays[" + h + "] probability");
                 assertNum(e.get(1), d.e0.getSum(), at + "delays[" + h + "] damage");
                 assertNum(e.get(2), d.e1, at + "delays[" + h + "] delay");

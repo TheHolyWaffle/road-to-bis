@@ -22,6 +22,8 @@ import com.roadtobis.dpscalc.runtime.JsNumberMap;
 import com.roadtobis.dpscalc.runtime.JsObject;
 import com.roadtobis.dpscalc.runtime.JsRecord;
 import com.roadtobis.dpscalc.runtime.Tuple2;
+import com.roadtobis.dpscalc.tuple.TupleDD;
+import com.roadtobis.dpscalc.tuple.TupleOD;
 import com.roadtobis.dpscalc.types.Monster;
 import com.roadtobis.dpscalc.types.MonsterInputs;
 import com.roadtobis.dpscalc.types.MonsterInputsDefenceReductions;
@@ -119,10 +121,10 @@ public class PlayerVsNPCCalc extends BaseCalc {
             bonus = ((Double) this.monster.defensive.get(Js.or(defenceStyle, "crush")));
         }
         double statBonus = this.trackAdd(DetailKey.NPC_DEFENCE_STAT_BONUS, Js.truthy(defenceStyle) ? bonus : 0.0, 64.0);
-        double defenceRoll = this.trackFactor(DetailKey.NPC_DEFENCE_ROLL_BASE, effectiveLevel, new Tuple2<>(statBonus, 1.0));
+        double defenceRoll = this.trackFactor(DetailKey.NPC_DEFENCE_ROLL_BASE, effectiveLevel, new TupleDD(statBonus, 1.0));
         boolean isCustomMonster = this.monster.id == -(1.0);
         if (((JsArray.includes(ConstantsModule.TOMBS_OF_AMASCUT_MONSTER_IDS, this.monster.id) && !(JsArray.includes(ConstantsModule.KEPHRI_OVERLORD_IDS, this.monster.id))) || isCustomMonster) && Js.truthy(this.monster.inputs.toaInvocationLevel)) {
-            defenceRoll = this.trackFactor(DetailKey.NPC_DEFENCE_ROLL_TOA, defenceRoll, new Tuple2<>(250.0 + this.monster.inputs.toaInvocationLevel, 250.0));
+            defenceRoll = this.trackFactor(DetailKey.NPC_DEFENCE_ROLL_TOA, defenceRoll, new TupleDD(250.0 + this.monster.inputs.toaInvocationLevel, 250.0));
         }
         return this.track(DetailKey.NPC_DEFENCE_ROLL_FINAL, defenceRoll);
     }
@@ -144,29 +146,29 @@ public class PlayerVsNPCCalc extends BaseCalc {
         effectiveLevel = this.trackAdd(DetailKey.PLAYER_ACCURACY_EFFECTIVE_LEVEL, effectiveLevel, stanceBonus);
         boolean isWearingVoid = this.isWearingMeleeVoid();
         if (isWearingVoid) {
-            effectiveLevel = this.trackFactor(DetailKey.PLAYER_ACCURACY_EFFECTIVE_LEVEL_VOID, effectiveLevel, new Tuple2<>(11.0, 10.0));
+            effectiveLevel = this.trackFactor(DetailKey.PLAYER_ACCURACY_EFFECTIVE_LEVEL_VOID, effectiveLevel, new TupleDD(11.0, 10.0));
         }
         double gearBonus = this.trackAdd(DetailKey.PLAYER_ACCURACY_GEAR_BONUS, Js.truthy(style.type) ? ((Double) this.player.offensive.get(style.type)) : 0.0, 64.0);
-        double baseRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_ROLL_BASE, effectiveLevel, new Tuple2<>(gearBonus, 1.0));
+        double baseRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_ROLL_BASE, effectiveLevel, new TupleDD(gearBonus, 1.0));
         double attackRoll = baseRoll;
         List<String> mattrs = this.monster.attributes;
         PlayerBuffs buffs = this.player.buffs;
         if (this.wearing("Amulet of avarice") && this.monster.name.startsWith("Revenant")) {
-            Tuple2<Double, Double> factor = new Tuple2<>(buffs.forinthrySurge ? 27.0 : 24.0, 20.0);
+            TupleDD factor = new TupleDD(buffs.forinthrySurge ? 27.0 : 24.0, 20.0);
             attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_FORINTHRY_SURGE, attackRoll, factor);
         } else if (this.wearing($CONST4) && JsArray.includes(mattrs, MonsterAttribute.UNDEAD)) {
-            attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_SALVE, attackRoll, new Tuple2<>(6.0, 5.0));
+            attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_SALVE, attackRoll, new TupleDD(6.0, 5.0));
         } else if (this.wearing($CONST5) && JsArray.includes(mattrs, MonsterAttribute.UNDEAD)) {
-            attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_SALVE, attackRoll, new Tuple2<>(7.0, 6.0));
+            attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_SALVE, attackRoll, new TupleDD(7.0, 6.0));
         } else if (this.isWearingBlackMask() && this.isSlayerMonster() && buffs.onSlayerTask) {
-            attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_BLACK_MASK, attackRoll, new Tuple2<>(7.0, 6.0));
+            attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_BLACK_MASK, attackRoll, new TupleDD(7.0, 6.0));
         }
         if (this.isWearingTzhaarWeapon() && this.isWearingObsidian()) {
-            double obsidianBonus = this.trackFactor(DetailKey.PLAYER_ACCURACY_OBSIDIAN, baseRoll, new Tuple2<>(1.0, 10.0));
+            double obsidianBonus = this.trackFactor(DetailKey.PLAYER_ACCURACY_OBSIDIAN, baseRoll, new TupleDD(1.0, 10.0));
             attackRoll = this.trackAdd(DetailKey.PLAYER_ACCURACY_OBSIDIAN, attackRoll, obsidianBonus);
         }
         if (this.isRevWeaponBuffApplicable()) {
-            attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_REV_WEAPON, attackRoll, new Tuple2<>(3.0, 2.0));
+            attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_REV_WEAPON, attackRoll, new TupleDD(3.0, 2.0));
         }
         if (this.wearing($CONST6) && JsArray.includes(mattrs, MonsterAttribute.DEMON)) {
             attackRoll = this.trackAddFactor(DetailKey.PLAYER_ACCURACY_DEMONBANE, attackRoll, this.demonbaneFactor(70.0));
@@ -179,28 +181,28 @@ public class PlayerVsNPCCalc extends BaseCalc {
         }
         if (JsArray.includes(mattrs, MonsterAttribute.DRAGON)) {
             if (this.wearing("Dragon hunter lance")) {
-                attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_DRAGONHUNTER, attackRoll, new Tuple2<>(6.0, 5.0));
+                attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_DRAGONHUNTER, attackRoll, new TupleDD(6.0, 5.0));
             } else if (this.wearing("Dragon hunter wand")) {
-                attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_DRAGONHUNTER, attackRoll, new Tuple2<>(7.0, 4.0));
+                attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_DRAGONHUNTER, attackRoll, new TupleDD(7.0, 4.0));
             }
         }
         if (this.wearing("Keris partisan of breaching") && JsArray.includes(mattrs, MonsterAttribute.KALPHITE)) {
-            attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_KERIS, attackRoll, new Tuple2<>(133.0, 100.0));
+            attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_KERIS, attackRoll, new TupleDD(133.0, 100.0));
         }
         if (this.wearing("Keris partisan of the sun") && JsArray.includes(ConstantsModule.TOMBS_OF_AMASCUT_MONSTER_IDS, this.monster.id) && this.monster.inputs.monsterCurrentHp < Js.trunc(this.monster.skills.hp / 4.0)) {
-            attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_KERIS, attackRoll, new Tuple2<>(5.0, 4.0));
+            attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_KERIS, attackRoll, new TupleDD(5.0, 4.0));
         }
         if (this.wearing($CONST9) && MonsterAttributeModule.isVampyre(mattrs)) {
-            attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_VAMPYREBANE, attackRoll, new Tuple2<>(105.0, 100.0));
+            attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_VAMPYREBANE, attackRoll, new TupleDD(105.0, 100.0));
         }
         if (this.wearing($CONST10) && MonsterAttributeModule.isVampyre(mattrs)) {
-            attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_VAMPYREBANE, attackRoll, new Tuple2<>(125.0, 100.0));
+            attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_VAMPYREBANE, attackRoll, new TupleDD(125.0, 100.0));
         }
         if (this.isWearingSilverWeapon() && this.wearing("Efaritay's aid") && MonsterAttributeModule.isVampyre(mattrs)) {
-            attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_EFARITAY, attackRoll, new Tuple2<>(23.0, 20.0));
+            attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_EFARITAY, attackRoll, new TupleDD(23.0, 20.0));
         }
         if (this.wearing("Granite hammer") && JsArray.includes(mattrs, MonsterAttribute.GOLEM)) {
-            attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_GOLEMBANE, attackRoll, new Tuple2<>(13.0, 10.0));
+            attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_GOLEMBANE, attackRoll, new TupleDD(13.0, 10.0));
         }
         if ("crush".equals(style.type)) {
             double inqBonus = 0.0;
@@ -214,37 +216,37 @@ public class PlayerVsNPCCalc extends BaseCalc {
                 inqBonus += 2.0;
             }
             if (inqBonus > 0.0) {
-                attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_INQ, attackRoll, new Tuple2<>(200.0 + inqBonus, 200.0));
+                attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_INQ, attackRoll, new TupleDD(200.0 + inqBonus, 200.0));
             }
         }
         if (this.opts.usingSpecialAttack) {
             if (this.isWearingGodsword()) {
-                attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_SPEC, attackRoll, new Tuple2<>(2.0, 1.0));
+                attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_SPEC, attackRoll, new TupleDD(2.0, 1.0));
             } else if (this.isWearingFang() || this.wearing("Arkan blade") || this.wearing("Granite hammer")) {
-                attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_SPEC, attackRoll, new Tuple2<>(3.0, 2.0));
+                attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_SPEC, attackRoll, new TupleDD(3.0, 2.0));
             } else if (this.wearing($CONST11)) {
-                attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_SPEC, attackRoll, new Tuple2<>(5.0, 4.0));
+                attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_SPEC, attackRoll, new TupleDD(5.0, 4.0));
             } else if (this.wearing("Dragon dagger")) {
-                attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_SPEC, attackRoll, new Tuple2<>(23.0, 20.0));
+                attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_SPEC, attackRoll, new TupleDD(23.0, 20.0));
             } else if (this.wearing("Abyssal dagger")) {
-                attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_SPEC, attackRoll, new Tuple2<>(5.0, 4.0));
+                attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_SPEC, attackRoll, new TupleDD(5.0, 4.0));
             } else if (this.wearing("Soulreaper axe")) {
                 double stacks = Js.max(0.0, Js.min(5.0, this.player.buffs.soulreaperStacks));
-                attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_SPEC, attackRoll, new Tuple2<>(100.0 + 12.0 * stacks, 100.0));
+                attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_SPEC, attackRoll, new TupleDD(100.0 + 12.0 * stacks, 100.0));
             } else if (this.wearing("Brine sabre")) {
-                attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_SPEC, attackRoll, new Tuple2<>(2.0, 1.0));
+                attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_SPEC, attackRoll, new TupleDD(2.0, 1.0));
             } else if (this.wearing("Barrelchest anchor")) {
-                attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_SPEC, attackRoll, new Tuple2<>(2.0, 1.0));
+                attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_SPEC, attackRoll, new TupleDD(2.0, 1.0));
             } else if (this.isSunspearFinisher()) {
-                attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_SPEC, attackRoll, new Tuple2<>(7.0, 10.0));
+                attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_SPEC, attackRoll, new TupleDD(7.0, 10.0));
             } else if (this.isWearingBloodMoonSet()) {
-                attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_SPEC, attackRoll, new Tuple2<>(5.0, 4.0));
+                attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_SPEC, attackRoll, new TupleDD(5.0, 4.0));
             }
         }
         return attackRoll;
     }
 
-    private Tuple2<Double, Double> getPlayerMaxMeleeHit() {
+    private TupleDD getPlayerMaxMeleeHit() {
         PlayerCombatStyle style = this.player.style;
         PlayerBuffs buffs = this.player.buffs;
         double baseLevel = this.trackAdd(DetailKey.DAMAGE_LEVEL, this.player.skills.str, this.player.boosts.str);
@@ -255,7 +257,7 @@ public class PlayerVsNPCCalc extends BaseCalc {
             double farmingGearBonus = this.track(DetailKey.DAMAGE_GEAR_BONUS_FARMING, gearBonus + farmingBonus, Js.str(gearBonus) + " + (" + Js.str(farmingLevel) + " / 5) = " + Js.str(gearBonus + farmingBonus));
             double baseMax = this.trackMaxHitFromEffective(DetailKey.MAX_HIT_BASE, baseLevel, farmingGearBonus);
             double maxHit = this.track(DetailKey.MAX_HIT_TANGLEFOOT, Js.max(0.0, baseMax - 1.0), "max(0, " + Js.str(baseMax) + " - 1) = " + Js.str(Js.max(0.0, baseMax - 1.0)));
-            return new Tuple2<>(0.0, maxHit);
+            return new TupleDD(0.0, maxHit);
         }
         double effectiveLevel = baseLevel;
         var $a0 = this.getCombatPrayers();
@@ -269,7 +271,7 @@ public class PlayerVsNPCCalc extends BaseCalc {
         }
         if (this.wearing("Soulreaper axe") && !this.opts.usingSpecialAttack) {
             double stacks = Js.max(0.0, Js.min(5.0, buffs.soulreaperStacks));
-            double bonus = this.trackFactor(DetailKey.DAMAGE_LEVEL_SOULREAPER_BONUS, baseLevel, new Tuple2<>(stacks * 6.0, 100.0));
+            double bonus = this.trackFactor(DetailKey.DAMAGE_LEVEL_SOULREAPER_BONUS, baseLevel, new TupleDD(stacks * 6.0, 100.0));
             effectiveLevel = this.trackAdd(DetailKey.DAMAGE_LEVEL_SOULREAPER, effectiveLevel, bonus);
         }
         double stanceBonus = 8.0;
@@ -281,10 +283,10 @@ public class PlayerVsNPCCalc extends BaseCalc {
         effectiveLevel = this.trackAdd(DetailKey.DAMAGE_EFFECTIVE_LEVEL, effectiveLevel, stanceBonus);
         boolean isWearingVoid = this.isWearingMeleeVoid();
         if (isWearingVoid) {
-            effectiveLevel = this.trackFactor(DetailKey.DAMAGE_EFFECTIVE_LEVEL_VOID, effectiveLevel, new Tuple2<>(11.0, 10.0));
+            effectiveLevel = this.trackFactor(DetailKey.DAMAGE_EFFECTIVE_LEVEL_VOID, effectiveLevel, new TupleDD(11.0, 10.0));
         }
         double baseMax = this.trackMaxHitFromEffective(DetailKey.MAX_HIT_BASE, effectiveLevel, gearBonus);
-        Tuple2<Double, Double> $d2 = new Tuple2<>(0.0, baseMax);
+        TupleDD $d2 = new TupleDD(0.0, baseMax);
         double minHit = $d2.e0;
         double maxHit = $d2.e1;
         if (this.wearing("Crystal blessing")) {
@@ -293,14 +295,14 @@ public class PlayerVsNPCCalc extends BaseCalc {
         }
         List<String> mattrs = this.monster.attributes;
         if (this.wearing("Amulet of avarice") && this.monster.name.startsWith("Revenant")) {
-            Tuple2<Double, Double> factor = new Tuple2<>(buffs.forinthrySurge ? 27.0 : 24.0, 20.0);
+            TupleDD factor = new TupleDD(buffs.forinthrySurge ? 27.0 : 24.0, 20.0);
             maxHit = this.trackFactor(DetailKey.MAX_HIT_FORINTHRY_SURGE, maxHit, factor);
         } else if (this.wearing($CONST4) && JsArray.includes(mattrs, MonsterAttribute.UNDEAD)) {
-            maxHit = this.trackFactor(DetailKey.MAX_HIT_SALVE, maxHit, new Tuple2<>(6.0, 5.0));
+            maxHit = this.trackFactor(DetailKey.MAX_HIT_SALVE, maxHit, new TupleDD(6.0, 5.0));
         } else if (this.wearing($CONST5) && JsArray.includes(mattrs, MonsterAttribute.UNDEAD)) {
-            maxHit = this.trackFactor(DetailKey.MAX_HIT_SALVE, maxHit, new Tuple2<>(7.0, 6.0));
+            maxHit = this.trackFactor(DetailKey.MAX_HIT_SALVE, maxHit, new TupleDD(7.0, 6.0));
         } else if (this.isWearingBlackMask() && this.isSlayerMonster() && buffs.onSlayerTask) {
-            maxHit = this.trackFactor(DetailKey.MAX_HIT_BLACK_MASK, maxHit, new Tuple2<>(7.0, 6.0));
+            maxHit = this.trackFactor(DetailKey.MAX_HIT_BLACK_MASK, maxHit, new TupleDD(7.0, 6.0));
         }
         if (this.wearing($CONST6) && JsArray.includes(mattrs, MonsterAttribute.DEMON)) {
             maxHit = this.trackAddFactor(DetailKey.MAX_HIT_DEMONBANE, maxHit, this.demonbaneFactor(70.0));
@@ -309,36 +311,36 @@ public class PlayerVsNPCCalc extends BaseCalc {
             maxHit = this.trackAddFactor(DetailKey.MAX_HIT_DEMONBANE, maxHit, this.demonbaneFactor(5.0));
         }
         if (this.isWearingTzhaarWeapon() && this.isWearingObsidian()) {
-            double obsidianBonus = this.trackFactor(DetailKey.MAX_HIT_OBSIDIAN, baseMax, new Tuple2<>(1.0, 10.0));
+            double obsidianBonus = this.trackFactor(DetailKey.MAX_HIT_OBSIDIAN, baseMax, new TupleDD(1.0, 10.0));
             maxHit = this.trackAdd(DetailKey.MAX_HIT_OBSIDIAN, maxHit, obsidianBonus);
         }
         if (this.wearing("Dragon hunter lance") && JsArray.includes(mattrs, MonsterAttribute.DRAGON)) {
-            maxHit = this.trackFactor(DetailKey.MAX_HIT_DRAGONHUNTER, maxHit, new Tuple2<>(6.0, 5.0));
+            maxHit = this.trackFactor(DetailKey.MAX_HIT_DRAGONHUNTER, maxHit, new TupleDD(6.0, 5.0));
         }
         if (this.wearing("Dragon hunter wand") && JsArray.includes(mattrs, MonsterAttribute.DRAGON)) {
-            maxHit = this.trackFactor(DetailKey.MAX_HIT_DRAGONHUNTER, maxHit, new Tuple2<>(7.0, 5.0));
+            maxHit = this.trackFactor(DetailKey.MAX_HIT_DRAGONHUNTER, maxHit, new TupleDD(7.0, 5.0));
         }
         if (this.isWearingKeris() && JsArray.includes(mattrs, MonsterAttribute.KALPHITE)) {
             if (this.wearing("Keris partisan of amascut")) {
-                maxHit = this.trackFactor(DetailKey.MAX_HIT_KERIS, maxHit, new Tuple2<>(115.0, 100.0));
+                maxHit = this.trackFactor(DetailKey.MAX_HIT_KERIS, maxHit, new TupleDD(115.0, 100.0));
             } else {
-                maxHit = this.trackFactor(DetailKey.MAX_HIT_KERIS, maxHit, new Tuple2<>(133.0, 100.0));
+                maxHit = this.trackFactor(DetailKey.MAX_HIT_KERIS, maxHit, new TupleDD(133.0, 100.0));
             }
         }
         if (this.wearing("Barronite mace") && JsArray.includes(mattrs, MonsterAttribute.GOLEM)) {
-            maxHit = this.trackFactor(DetailKey.MAX_HIT_GOLEMBANE, maxHit, new Tuple2<>(23.0, 20.0));
+            maxHit = this.trackFactor(DetailKey.MAX_HIT_GOLEMBANE, maxHit, new TupleDD(23.0, 20.0));
         }
         if (this.wearing("Granite hammer") && JsArray.includes(mattrs, MonsterAttribute.GOLEM)) {
-            maxHit = this.trackFactor(DetailKey.MAX_HIT_GOLEMBANE, maxHit, new Tuple2<>(13.0, 10.0));
+            maxHit = this.trackFactor(DetailKey.MAX_HIT_GOLEMBANE, maxHit, new TupleDD(13.0, 10.0));
         }
         if (this.isRevWeaponBuffApplicable()) {
-            maxHit = this.trackFactor(DetailKey.MAX_HIT_REV_WEAPON, maxHit, new Tuple2<>(3.0, 2.0));
+            maxHit = this.trackFactor(DetailKey.MAX_HIT_REV_WEAPON, maxHit, new TupleDD(3.0, 2.0));
         }
         if (this.wearing($CONST13) && JsArray.includes(mattrs, MonsterAttribute.DEMON)) {
             maxHit = this.trackAddFactor(DetailKey.MAX_HIT_DEMONBANE, maxHit, this.demonbaneFactor(60.0));
         }
         if (this.wearing("Leaf-bladed battleaxe") && JsArray.includes(mattrs, MonsterAttribute.LEAFY)) {
-            maxHit = this.trackFactor(DetailKey.MAX_HIT_LEAFY, maxHit, new Tuple2<>(47.0, 40.0));
+            maxHit = this.trackFactor(DetailKey.MAX_HIT_LEAFY, maxHit, new TupleDD(47.0, 40.0));
         }
         if (this.wearing("Colossal blade")) {
             maxHit = this.trackAdd(DetailKey.MAX_HIT_COLOSSALBLADE, maxHit, Js.min(this.monster.size * 2.0, 10.0));
@@ -358,7 +360,7 @@ public class PlayerVsNPCCalc extends BaseCalc {
                 inqBonus += 2.0;
             }
             if (inqBonus > 0.0) {
-                maxHit = this.trackFactor(DetailKey.MAX_HIT_INQ, maxHit, new Tuple2<>(200.0 + inqBonus, 200.0));
+                maxHit = this.trackFactor(DetailKey.MAX_HIT_INQ, maxHit, new TupleDD(200.0 + inqBonus, 200.0));
             }
         }
         if (this.isWearingFang()) {
@@ -372,38 +374,38 @@ public class PlayerVsNPCCalc extends BaseCalc {
         }
         if (this.getsObligatorPassive() && this.monster.size >= 2.0) {
             double bonus = this.monster.size == 2.0 ? 20.0 : 40.0;
-            maxHit = this.trackFactor(DetailKey.MAX_HIT_OBLIGATOR, maxHit, new Tuple2<>(100.0 + bonus, 100.0));
+            maxHit = this.trackFactor(DetailKey.MAX_HIT_OBLIGATOR, maxHit, new TupleDD(100.0 + bonus, 100.0));
         }
         if (this.opts.usingSpecialAttack) {
             if (this.isWearingGodsword()) {
-                maxHit = this.trackFactor(DetailKey.MAX_HIT_GODSWORD_SPEC, maxHit, new Tuple2<>(11.0, 10.0));
+                maxHit = this.trackFactor(DetailKey.MAX_HIT_GODSWORD_SPEC, maxHit, new TupleDD(11.0, 10.0));
             }
             if (this.wearing($CONST14)) {
-                maxHit = this.trackFactor(DetailKey.MAX_HIT_SPEC, maxHit, new Tuple2<>(11.0, 10.0));
+                maxHit = this.trackFactor(DetailKey.MAX_HIT_SPEC, maxHit, new TupleDD(11.0, 10.0));
             } else if (this.wearing($CONST15)) {
-                maxHit = this.trackFactor(DetailKey.MAX_HIT_SPEC, maxHit, new Tuple2<>(5.0, 4.0));
+                maxHit = this.trackFactor(DetailKey.MAX_HIT_SPEC, maxHit, new TupleDD(5.0, 4.0));
             } else if (this.wearing($CONST16)) {
-                maxHit = this.trackFactor(DetailKey.MAX_HIT_SPEC, maxHit, new Tuple2<>(3.0, 2.0));
+                maxHit = this.trackFactor(DetailKey.MAX_HIT_SPEC, maxHit, new TupleDD(3.0, 2.0));
             } else if (this.wearing("Voidwaker")) {
-                minHit = this.trackFactor(DetailKey.MIN_HIT_SPEC, maxHit, new Tuple2<>(1.0, 2.0));
+                minHit = this.trackFactor(DetailKey.MIN_HIT_SPEC, maxHit, new TupleDD(1.0, 2.0));
                 maxHit = this.trackAdd(DetailKey.MAX_HIT_SPEC, maxHit, minHit);
             } else if (this.wearing($CONST17)) {
-                maxHit = this.trackFactor(DetailKey.MAX_HIT_SPEC, maxHit, new Tuple2<>(11.0, 10.0));
+                maxHit = this.trackFactor(DetailKey.MAX_HIT_SPEC, maxHit, new TupleDD(11.0, 10.0));
             } else if (this.wearing("Dragon dagger")) {
-                maxHit = this.trackFactor(DetailKey.MAX_HIT_SPEC, maxHit, new Tuple2<>(23.0, 20.0));
+                maxHit = this.trackFactor(DetailKey.MAX_HIT_SPEC, maxHit, new TupleDD(23.0, 20.0));
             } else if (this.wearing("Abyssal dagger")) {
-                maxHit = this.trackFactor(DetailKey.MAX_HIT_SPEC, maxHit, new Tuple2<>(17.0, 20.0));
+                maxHit = this.trackFactor(DetailKey.MAX_HIT_SPEC, maxHit, new TupleDD(17.0, 20.0));
             } else if (this.wearing("Abyssal bludgeon")) {
                 double prayerMissing = Js.max(-this.player.boosts.prayer, 0.0);
-                maxHit = this.trackFactor(DetailKey.MAX_HIT_SPEC, maxHit, new Tuple2<>(100.0 + (prayerMissing / 2.0), 100.0));
+                maxHit = this.trackFactor(DetailKey.MAX_HIT_SPEC, maxHit, new TupleDD(100.0 + (prayerMissing / 2.0), 100.0));
             } else if (this.wearing("Barrelchest anchor")) {
-                maxHit = this.trackFactor(DetailKey.MAX_HIT_SPEC, maxHit, new Tuple2<>(110.0, 100.0));
+                maxHit = this.trackFactor(DetailKey.MAX_HIT_SPEC, maxHit, new TupleDD(110.0, 100.0));
             } else if (this.isWearingBloodMoonSet()) {
-                maxHit = this.trackFactor(DetailKey.MAX_HIT_SPEC, maxHit, new Tuple2<>(5.0, 4.0));
+                maxHit = this.trackFactor(DetailKey.MAX_HIT_SPEC, maxHit, new TupleDD(5.0, 4.0));
             } else if (this.wearing("Soulreaper axe")) {
                 double stacks = Js.max(0.0, Js.min(5.0, this.player.buffs.soulreaperStacks));
-                minHit = this.trackFactor(DetailKey.MIN_HIT_SPEC, maxHit, new Tuple2<>(6.0 * stacks, 100.0));
-                maxHit = this.trackFactor(DetailKey.MAX_HIT_SPEC, maxHit, new Tuple2<>(100.0 + 6.0 * stacks, 100.0));
+                minHit = this.trackFactor(DetailKey.MIN_HIT_SPEC, maxHit, new TupleDD(6.0 * stacks, 100.0));
+                maxHit = this.trackFactor(DetailKey.MAX_HIT_SPEC, maxHit, new TupleDD(100.0 + 6.0 * stacks, 100.0));
             }
         }
         if ("Respiratory system".equals(this.monster.name)) {
@@ -412,7 +414,7 @@ public class PlayerVsNPCCalc extends BaseCalc {
         if (Js.truthy((this.monster.version == null ? null : this.monster.version.contains("Glyphic Attenuation")))) {
             maxHit = this.trackFactor(DetailKey.MAX_HIT_GLYPHIC, maxHit, this.getGlyphicAttenuationFactor());
         }
-        return new Tuple2<>(minHit, maxHit);
+        return new TupleDD(minHit, maxHit);
     }
 
     private double getPlayerMaxRangedAttackRoll() {
@@ -421,7 +423,7 @@ public class PlayerVsNPCCalc extends BaseCalc {
         var $a0 = this.getCombatPrayers("factorAccuracy");
         for (int $i1 = 0; $i1 < $a0.size(); $i1++) {
             PrayerData p = $a0.get($i1);
-            Tuple2<Double, Double> factor = p.factorAccuracy;
+            TupleDD factor = p.factorAccuracy;
             effectiveLevel = this.trackFactor(DetailKey.PLAYER_ACCURACY_LEVEL_PRAYER, effectiveLevel, factor);
         }
         if ("Accurate".equals(style.stance)) {
@@ -439,7 +441,7 @@ public class PlayerVsNPCCalc extends BaseCalc {
         List<String> mattrs = this.monster.attributes;
         PlayerBuffs buffs = this.player.buffs;
         if (this.wearing("Amulet of avarice") && this.monster.name.startsWith("Revenant")) {
-            Tuple2<Double, Double> factor = new Tuple2<>(buffs.forinthrySurge ? 27.0 : 24.0, 20.0);
+            TupleDD factor = new TupleDD(buffs.forinthrySurge ? 27.0 : 24.0, 20.0);
             attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_FORINTHRY_SURGE, attackRoll, factor);
         } else if (this.wearing("Salve amulet(ei)") && JsArray.includes(mattrs, MonsterAttribute.UNDEAD)) {
             attackRoll = Js.trunc(attackRoll * 6.0 / 5.0);
@@ -482,29 +484,29 @@ public class PlayerVsNPCCalc extends BaseCalc {
                     numerator = 3.0;
                 }
             }
-            attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_CHINCHOMPA, attackRoll, new Tuple2<>(numerator, 4.0));
+            attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_CHINCHOMPA, attackRoll, new TupleDD(numerator, 4.0));
         }
         if (this.wearing("Scorching bow") && JsArray.includes(mattrs, MonsterAttribute.DEMON)) {
             attackRoll = this.trackAddFactor(DetailKey.PLAYER_ACCURACY_DEMONBANE, attackRoll, this.demonbaneFactor(30.0));
         }
         if (this.opts.usingSpecialAttack) {
             if (this.wearing($CONST18) || this.isWearingBlowpipe()) {
-                attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_SPEC, attackRoll, new Tuple2<>(2.0, 1.0));
+                attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_SPEC, attackRoll, new TupleDD(2.0, 1.0));
             } else if (this.isWearingMsb()) {
-                attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_SPEC, attackRoll, new Tuple2<>(10.0, 7.0));
+                attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_SPEC, attackRoll, new TupleDD(10.0, 7.0));
             } else if (this.wearing($CONST19)) {
-                attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_SPEC, attackRoll, new Tuple2<>(5.0, 4.0));
+                attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_SPEC, attackRoll, new TupleDD(5.0, 4.0));
             } else if (this.wearing("Tonalztics of Ralos")) {
-                attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_SPEC, attackRoll, new Tuple2<>(150.0, 100.0));
+                attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_SPEC, attackRoll, new TupleDD(150.0, 100.0));
             }
         }
         if (JsArray.includes(ConstantsModule.TITAN_BOSS_IDS, this.monster.id) && "Out of Melee Range".equals(this.monster.inputs.phase)) {
-            attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_TITANS_RANGED, attackRoll, new Tuple2<>(6.0, 1.0));
+            attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_TITANS_RANGED, attackRoll, new TupleDD(6.0, 1.0));
         }
         return attackRoll;
     }
 
-    private Tuple2<Double, Double> getPlayerMaxRangedHit() {
+    private TupleDD getPlayerMaxRangedHit() {
         PlayerCombatStyle style = this.player.style;
         double effectiveLevel = this.player.skills.ranged + this.player.boosts.ranged;
         boolean scalesWithStr = this.wearing($CONST20);
@@ -514,7 +516,7 @@ public class PlayerVsNPCCalc extends BaseCalc {
         this.track(DetailKey.DAMAGE_LEVEL, effectiveLevel);
         if (this.wearing("Holy water")) {
             if (!(JsArray.includes(this.monster.attributes, MonsterAttribute.DEMON))) {
-                return new Tuple2<>(0.0, 0.0);
+                return new TupleDD(0.0, 0.0);
             }
             effectiveLevel = this.trackAdd(DetailKey.DAMAGE_EFFECTIVE_LEVEL_HOLY_WATER, effectiveLevel, 10.0);
             double str = 64.0 + this.player.equipment.weapon.bonuses.ranged_str;
@@ -525,13 +527,13 @@ public class PlayerVsNPCCalc extends BaseCalc {
             if ("Nezikchened".equals(this.monster.name)) {
                 maxHit = this.trackAdd(DetailKey.MAX_HIT_NEZIKCHENED, maxHit, 5.0);
             }
-            return new Tuple2<>(0.0, maxHit);
+            return new TupleDD(0.0, maxHit);
         }
         if ((this.opts.usingSpecialAttack && (this.isWearingMsb() || this.isWearingMlb() || this.wearing("Seercull"))) || this.isWearingOgreBow()) {
             effectiveLevel += 10.0;
             double bonusStr = Js.or((this.player.equipment.ammo == null ? null : this.player.equipment.ammo.bonuses.ranged_str), 0.0);
             double maxHit = Js.trunc((effectiveLevel * (bonusStr + 64.0) + 320.0) / 640.0);
-            return new Tuple2<>(0.0, maxHit);
+            return new TupleDD(0.0, maxHit);
         }
         var $a0 = this.getCombatPrayers();
         for (int $i1 = 0; $i1 < $a0.size(); $i1++) {
@@ -553,7 +555,7 @@ public class PlayerVsNPCCalc extends BaseCalc {
         }
         double bonusStr = scalesWithStr ? this.player.bonuses.str : this.player.bonuses.ranged_str;
         double baseMax = this.trackMaxHitFromEffective(DetailKey.MAX_HIT_BASE, effectiveLevel, 64.0 + bonusStr);
-        Tuple2<Double, Double> $d2 = new Tuple2<>(0.0, baseMax);
+        TupleDD $d2 = new TupleDD(0.0, baseMax);
         double minHit = $d2.e0;
         double maxHit = $d2.e1;
         if (this.isWearingCrystalBow()) {
@@ -566,7 +568,7 @@ public class PlayerVsNPCCalc extends BaseCalc {
         boolean needDemonbane = this.wearing("Scorching bow") && JsArray.includes(mattrs, MonsterAttribute.DEMON);
         PlayerBuffs buffs = this.player.buffs;
         if (this.wearing("Amulet of avarice") && this.monster.name.startsWith("Revenant")) {
-            Tuple2<Double, Double> factor = new Tuple2<>(buffs.forinthrySurge ? 27.0 : 24.0, 20.0);
+            TupleDD factor = new TupleDD(buffs.forinthrySurge ? 27.0 : 24.0, 20.0);
             maxHit = this.trackFactor(DetailKey.MAX_HIT_FORINTHRY_SURGE, maxHit, factor);
         } else if ((this.wearing("Salve amulet(ei)") || (scalesWithStr && this.wearing("Salve amulet (e)"))) && JsArray.includes(mattrs, MonsterAttribute.UNDEAD)) {
             maxHit = Js.trunc(maxHit * 6.0 / 5.0);
@@ -588,7 +590,7 @@ public class PlayerVsNPCCalc extends BaseCalc {
                 needDemonbane = false;
                 numerator += 6.0;
             }
-            maxHit = this.trackFactor(DetailKey.MAX_HIT_BLACK_MASK, maxHit, new Tuple2<>(numerator, 20.0));
+            maxHit = this.trackFactor(DetailKey.MAX_HIT_BLACK_MASK, maxHit, new TupleDD(numerator, 20.0));
         }
         if (this.wearing("Twisted bow")) {
             double cap = JsArray.includes(mattrs, MonsterAttribute.XERICIAN) ? 350.0 : 250.0;
@@ -613,12 +615,12 @@ public class PlayerVsNPCCalc extends BaseCalc {
         }
         if (this.opts.usingSpecialAttack) {
             if (this.isWearingBlowpipe()) {
-                maxHit = this.trackFactor(DetailKey.MAX_HIT_SPEC, maxHit, new Tuple2<>(3.0, 2.0));
+                maxHit = this.trackFactor(DetailKey.MAX_HIT_SPEC, maxHit, new TupleDD(3.0, 2.0));
             } else if (this.wearing("Webweaver bow")) {
                 double maxReduction = Js.trunc(maxHit * 6.0 / 10.0);
                 maxHit = this.trackAdd(DetailKey.MAX_HIT_SPEC, maxHit, -maxReduction);
             } else if (this.wearing($CONST19)) {
-                maxHit = this.trackFactor(DetailKey.MAX_HIT_SPEC, maxHit, new Tuple2<>(5.0, 4.0));
+                maxHit = this.trackFactor(DetailKey.MAX_HIT_SPEC, maxHit, new TupleDD(5.0, 4.0));
             }
         }
         if (this.opts.usingSpecialAttack) {
@@ -626,11 +628,11 @@ public class PlayerVsNPCCalc extends BaseCalc {
                 boolean descentOfDragons = this.wearing("Dragon arrow");
                 minHit = this.track(DetailKey.MIN_HIT_SPEC, descentOfDragons ? 8.0 : 5.0);
                 double dmgFactor = descentOfDragons ? 15.0 : 13.0;
-                maxHit = this.trackFactor(DetailKey.MAX_HIT_SPEC, maxHit, new Tuple2<>(dmgFactor, 10.0));
+                maxHit = this.trackFactor(DetailKey.MAX_HIT_SPEC, maxHit, new TupleDD(dmgFactor, 10.0));
             }
         }
         if (JsArray.includes(ConstantsModule.P2_WARDEN_IDS, this.monster.id)) {
-            Tuple2<Double, Double> $d3 = this.applyP2WardensDamageModifier(new Tuple2<>(minHit, maxHit));
+            TupleDD $d3 = this.applyP2WardensDamageModifier(new TupleDD(minHit, maxHit));
             minHit = $d3.e0;
             maxHit = $d3.e1;
         }
@@ -640,7 +642,7 @@ public class PlayerVsNPCCalc extends BaseCalc {
         if (Js.truthy((this.monster.version == null ? null : this.monster.version.contains("Glyphic Attenuation")))) {
             maxHit = this.trackFactor(DetailKey.MAX_HIT_GLYPHIC, maxHit, this.getGlyphicAttenuationFactor());
         }
-        return new Tuple2<>(minHit, maxHit);
+        return new TupleDD(minHit, maxHit);
     }
 
     private double getPlayerMaxMagicAttackRoll() {
@@ -681,19 +683,19 @@ public class PlayerVsNPCCalc extends BaseCalc {
             additiveBonus = this.trackAdd(DetailKey.PLAYER_ACCURACY_SMOKE_BATTLESTAFF, additiveBonus, 10.0);
         }
         if (additiveBonus != 0.0) {
-            attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_ROLL_MAGIC_PERCENT, attackRoll, new Tuple2<>(100.0 + additiveBonus, 100.0));
+            attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_ROLL_MAGIC_PERCENT, attackRoll, new TupleDD(100.0 + additiveBonus, 100.0));
         }
         if (JsArray.includes(mattrs, MonsterAttribute.DRAGON)) {
             if (this.wearing("Dragon hunter crossbow")) {
-                attackRoll = this.trackFactor(DetailKey.MAX_HIT_DRAGONHUNTER, attackRoll, new Tuple2<>(13.0, 10.0));
+                attackRoll = this.trackFactor(DetailKey.MAX_HIT_DRAGONHUNTER, attackRoll, new TupleDD(13.0, 10.0));
             } else if (this.wearing("Dragon hunter lance")) {
-                attackRoll = this.trackFactor(DetailKey.MAX_HIT_DRAGONHUNTER, attackRoll, new Tuple2<>(6.0, 5.0));
+                attackRoll = this.trackFactor(DetailKey.MAX_HIT_DRAGONHUNTER, attackRoll, new TupleDD(6.0, 5.0));
             } else if (this.wearing("Dragon hunter wand")) {
-                attackRoll = this.trackFactor(DetailKey.MAX_HIT_DRAGONHUNTER, attackRoll, new Tuple2<>(7.0, 4.0));
+                attackRoll = this.trackFactor(DetailKey.MAX_HIT_DRAGONHUNTER, attackRoll, new TupleDD(7.0, 4.0));
             }
         }
         if (blackMaskBonus) {
-            attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_BLACK_MASK, attackRoll, new Tuple2<>(23.0, 20.0));
+            attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_BLACK_MASK, attackRoll, new TupleDD(23.0, 20.0));
         }
         if (Js.truthy((this.player.spell == null ? null : this.player.spell.name.contains("Demonbane"))) && JsArray.includes(mattrs, MonsterAttribute.DEMON)) {
             double demonbanePercent = buffs.markOfDarknessSpell ? 40.0 : 20.0;
@@ -703,33 +705,33 @@ public class PlayerVsNPCCalc extends BaseCalc {
             attackRoll = this.trackAddFactor(DetailKey.PLAYER_ACCURACY_DEMONBANE, attackRoll, this.demonbaneFactor(demonbanePercent));
         }
         if (this.isRevWeaponBuffApplicable()) {
-            attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_REV_WEAPON, attackRoll, new Tuple2<>(3.0, 2.0));
+            attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_REV_WEAPON, attackRoll, new TupleDD(3.0, 2.0));
         }
         if (this.wearing("Tome of Water") && ("water".equals(this.getSpellement()) || SpellModule.isBindSpell(this.player.spell))) {
-            attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_TOME, attackRoll, new Tuple2<>(6.0, 5.0));
+            attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_TOME, attackRoll, new TupleDD(6.0, 5.0));
         }
         if (this.opts.usingSpecialAttack) {
             if (this.isWearingAccursedSceptre()) {
-                attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_SPEC, attackRoll, new Tuple2<>(3.0, 2.0));
+                attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_SPEC, attackRoll, new TupleDD(3.0, 2.0));
             } else if (this.wearing("Volatile Nightmare staff")) {
-                attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_SPEC, attackRoll, new Tuple2<>(3.0, 2.0));
+                attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_SPEC, attackRoll, new TupleDD(3.0, 2.0));
             } else if (this.wearing("Eye of Ayak")) {
-                attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_SPEC, attackRoll, new Tuple2<>(2.0, 1.0));
+                attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_SPEC, attackRoll, new TupleDD(2.0, 1.0));
             } else if (this.wearing("Zorya's tome")) {
-                attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_SPEC, attackRoll, new Tuple2<>(250.0, 100.0));
+                attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_SPEC, attackRoll, new TupleDD(250.0, 100.0));
             }
         }
         String spellement = this.getSpellement();
         MonsterWeakness weakness = this.getMonsterWeakness();
         if (Js.truthy(spellement) && Objects.equals(spellement, (weakness == null ? null : weakness.element))) {
-            double bonus = this.trackFactor(DetailKey.PLAYER_ACCURACY_SPELLEMENT_BONUS, baseRoll, new Tuple2<>(weakness.severity, 100.0));
+            double bonus = this.trackFactor(DetailKey.PLAYER_ACCURACY_SPELLEMENT_BONUS, baseRoll, new TupleDD(weakness.severity, 100.0));
             attackRoll = this.trackAdd(DetailKey.PLAYER_ACCURACY_SPELLEMENT, attackRoll, bonus);
         }
         return attackRoll;
     }
 
-    private Tuple2<Double, Double> getPlayerMaxMagicHit() {
-        Tuple2<Double, Double> $d0 = new Tuple2<>(0.0, 0.0);
+    private TupleDD getPlayerMaxMagicHit() {
+        TupleDD $d0 = new TupleDD(0.0, 0.0);
         double minHit = $d0.e0;
         double maxHit = $d0.e1;
         double magicLevel = this.player.skills.magic + this.player.boosts.magic;
@@ -760,7 +762,7 @@ public class PlayerVsNPCCalc extends BaseCalc {
         } else if (this.wearing("Dawnbringer")) {
             maxHit = Js.max(1.0, Js.trunc(magicLevel / 3.0 - 2.0));
             if (this.opts.usingSpecialAttack) {
-                return new Tuple2<>(75.0, 150.0);
+                return new TupleDD(75.0, 150.0);
             }
         } else if (this.wearing("Tumeken's shadow")) {
             maxHit = Js.max(1.0, Js.trunc(magicLevel / 3.0) + 1.0);
@@ -794,11 +796,11 @@ public class PlayerVsNPCCalc extends BaseCalc {
             maxHit = Js.trunc((magicLevel * (104.0 + 64.0) + 320.0) / 640.0);
         }
         if (maxHit == 0.0) {
-            return new Tuple2<>(0.0, 0.0);
+            return new TupleDD(0.0, 0.0);
         }
         this.track(DetailKey.MAX_HIT_BASE, maxHit);
         if (this.opts.usingSpecialAttack && this.wearing("Eye of Ayak")) {
-            maxHit = this.trackFactor(DetailKey.MAX_HIT_SPEC, maxHit, new Tuple2<>(13.0, 10.0));
+            maxHit = this.trackFactor(DetailKey.MAX_HIT_SPEC, maxHit, new TupleDD(13.0, 10.0));
         }
         if (this.wearing("Chaos gauntlets") && Js.truthy((spell == null ? null : spell.name.toLowerCase(java.util.Locale.ROOT).contains("bolt")))) {
             maxHit += 3.0;
@@ -829,7 +831,7 @@ public class PlayerVsNPCCalc extends BaseCalc {
             PrayerData p = $a1.get($i2);
             magicDmgBonus += Js.num(p.magicDamageBonus);
         }
-        maxHit = this.trackAddFactor(DetailKey.MAX_HIT_MAGIC_DMG, maxHit, new Tuple2<>(magicDmgBonus, 1000.0));
+        maxHit = this.trackAddFactor(DetailKey.MAX_HIT_MAGIC_DMG, maxHit, new TupleDD(magicDmgBonus, 1000.0));
         if (blackMaskBonus) {
             maxHit = Js.trunc(maxHit * 23.0 / 20.0);
         }
@@ -838,11 +840,11 @@ public class PlayerVsNPCCalc extends BaseCalc {
         }
         if (JsArray.includes(mattrs, MonsterAttribute.DRAGON)) {
             if (this.wearing("Dragon hunter lance")) {
-                maxHit = this.trackFactor(DetailKey.MAX_HIT_DRAGONHUNTER, maxHit, new Tuple2<>(6.0, 5.0));
+                maxHit = this.trackFactor(DetailKey.MAX_HIT_DRAGONHUNTER, maxHit, new TupleDD(6.0, 5.0));
             } else if (this.wearing("Dragon hunter wand")) {
-                maxHit = this.trackFactor(DetailKey.MAX_HIT_DRAGONHUNTER, maxHit, new Tuple2<>(7.0, 5.0));
+                maxHit = this.trackFactor(DetailKey.MAX_HIT_DRAGONHUNTER, maxHit, new TupleDD(7.0, 5.0));
             } else if (this.wearing("Dragon hunter crossbow")) {
-                maxHit = this.trackFactor(DetailKey.MAX_HIT_DRAGONHUNTER, maxHit, new Tuple2<>(5.0, 4.0));
+                maxHit = this.trackFactor(DetailKey.MAX_HIT_DRAGONHUNTER, maxHit, new TupleDD(5.0, 4.0));
             }
         }
         if (this.isRevWeaponBuffApplicable()) {
@@ -850,9 +852,9 @@ public class PlayerVsNPCCalc extends BaseCalc {
         }
         if (this.opts.usingSpecialAttack) {
             if (this.isWearingAccursedSceptre()) {
-                maxHit = this.trackFactor(DetailKey.MAX_HIT_SPEC, maxHit, new Tuple2<>(3.0, 2.0));
+                maxHit = this.trackFactor(DetailKey.MAX_HIT_SPEC, maxHit, new TupleDD(3.0, 2.0));
             } else if (this.wearing("Zorya's tome")) {
-                maxHit = this.trackFactor(DetailKey.MAX_HIT_SPEC, maxHit, new Tuple2<>(160.0, 100.0));
+                maxHit = this.trackFactor(DetailKey.MAX_HIT_SPEC, maxHit, new TupleDD(160.0, 100.0));
             }
         }
         String spellement = this.getSpellement();
@@ -861,13 +863,13 @@ public class PlayerVsNPCCalc extends BaseCalc {
             maxHit += Js.trunc(baseMax * (weakness.severity / 100.0));
         }
         if (this.player.buffs.usingSunfireRunes && SpellModule.canUseSunfireRunes(this.player.spell)) {
-            minHit = this.trackFactor(DetailKey.MIN_HIT_SUNFIRE, maxHit, new Tuple2<>(1.0, 10.0));
+            minHit = this.trackFactor(DetailKey.MIN_HIT_SUNFIRE, maxHit, new TupleDD(1.0, 10.0));
         }
         if ((this.wearing("Tome of Fire") && "Charged".equals((this.player.equipment.shield == null ? null : this.player.equipment.shield.version)) && "fire".equals(this.getSpellement())) || (this.wearing("Tome of Water") && "Charged".equals((this.player.equipment.shield == null ? null : this.player.equipment.shield.version)) && "water".equals(this.getSpellement())) || (this.wearing("Tome of Earth") && "Charged".equals((this.player.equipment.shield == null ? null : this.player.equipment.shield.version)) && "earth".equals(this.getSpellement()))) {
-            maxHit = this.trackFactor(DetailKey.MAX_HIT_TOME, maxHit, new Tuple2<>(11.0, 10.0));
+            maxHit = this.trackFactor(DetailKey.MAX_HIT_TOME, maxHit, new TupleDD(11.0, 10.0));
         }
         if (JsArray.includes(ConstantsModule.P2_WARDEN_IDS, this.monster.id)) {
-            Tuple2<Double, Double> $d3 = this.applyP2WardensDamageModifier(new Tuple2<>(minHit, maxHit));
+            TupleDD $d3 = this.applyP2WardensDamageModifier(new TupleDD(minHit, maxHit));
             minHit = $d3.e0;
             maxHit = $d3.e1;
         }
@@ -877,7 +879,7 @@ public class PlayerVsNPCCalc extends BaseCalc {
         if (Js.truthy((this.monster.version == null ? null : this.monster.version.contains("Glyphic Attenuation")))) {
             maxHit = this.trackFactor(DetailKey.MAX_HIT_GLYPHIC, maxHit, this.getGlyphicAttenuationFactor());
         }
-        return new Tuple2<>(minHit, maxHit);
+        return new TupleDD(minHit, maxHit);
     }
 
     private List<PrayerData> getCombatPrayers(String filter) {
@@ -897,12 +899,12 @@ public class PlayerVsNPCCalc extends BaseCalc {
         return getCombatPrayers("factorStrength");
     }
 
-    public Tuple2<Double, Double> getMinAndMax() {
+    public TupleDD getMinAndMax() {
         if (!"Manual Cast".equals(this.player.style.stance) && this.isAmmoInvalid()) {
-            return new Tuple2<>(0.0, 0.0);
+            return new TupleDD(0.0, 0.0);
         }
         String style = this.player.style.type;
-        Tuple2<Double, Double> minMax = new Tuple2<>(0.0, 0.0);
+        TupleDD minMax = new TupleDD(0.0, 0.0);
         if (this.isUsingMeleeStyle()) {
             minMax = this.getPlayerMaxMeleeHit();
         }
@@ -956,7 +958,7 @@ public class PlayerVsNPCCalc extends BaseCalc {
         double def = this.getNPCDefenceRoll();
         boolean isMaggotKingMeleePunish = this.isUsingMeleeStyle() && JsArray.includes(ConstantsModule.MAGGOT_KING_ID, this.monster.id) && "Melee Punish".equals(this.monster.inputs.phase) && "crush".equals(this.player.style.type);
         if (isMaggotKingMeleePunish) {
-            double reducedDefRoll = this.trackFactor(DetailKey.NPC_DEFENCE_ROLL_MAGGOT_PUNISH, def, new Tuple2<>(15.0, 100.0));
+            double reducedDefRoll = this.trackFactor(DetailKey.NPC_DEFENCE_ROLL_MAGGOT_PUNISH, def, new TupleDD(15.0, 100.0));
             hitChance = this.noInitSubCalc(this.player, this.monster, new PartialInternalOpts().setOverrides(new CalcOptsOverrides().setDefenceRoll(reducedDefRoll))).getHitChance();
         }
         if ("magic".equals(this.player.style.type) && this.wearing("Brimstone ring")) {
@@ -1122,7 +1124,7 @@ public class PlayerVsNPCCalc extends BaseCalc {
             if ("Perfect Lightning".equals(this.monster.inputs.phase)) {
                 attackerDist = attackerDist.firstHitMax();
             } else if ("Sword Cleave".equals(this.monster.inputs.phase) && !"Dual macuahuitl".equals((this.player.equipment.weapon == null ? null : this.player.equipment.weapon.name))) {
-                double minimum = this.trackFactor(DetailKey.MIN_HIT_MAD_ANGEL, attackerDist.getMax(), new Tuple2<>(1.0, 2.0));
+                double minimum = this.trackFactor(DetailKey.MIN_HIT_MAD_ANGEL, attackerDist.getMax(), new TupleDD(1.0, 2.0));
                 attackerDist = attackerDist.firstHitMinimum(minimum);
             }
         }
@@ -1148,7 +1150,7 @@ public class PlayerVsNPCCalc extends BaseCalc {
     private AttackDistribution getAttackerDist() {
         List<String> mattrs = this.monster.attributes;
         double acc = this.getHitChance();
-        Tuple2<Double, Double> $d0 = this.getMinAndMax();
+        TupleDD $d0 = this.getMinAndMax();
         double min = $d0.e0;
         double max = $d0.e1;
         String style = this.player.style.type;
@@ -1304,7 +1306,7 @@ public class PlayerVsNPCCalc extends BaseCalc {
                 firstHit = firstHit.scaleDamage(150.0, 100.0);
             }
             if (JsArray.includes(ConstantsModule.MAD_ANGEL_IDS, this.monster.id) && "Sword Cleave".equals(this.monster.inputs.phase)) {
-                double minimum = this.trackFactor(DetailKey.MIN_HIT_MAD_ANGEL, firstMax, new Tuple2<>(1.0, 2.0));
+                double minimum = this.trackFactor(DetailKey.MIN_HIT_MAD_ANGEL, firstMax, new TupleDD(1.0, 2.0));
                 firstHit = firstHit.firstHitMinimum(minimum);
             }
             HitDistribution secondHit = HitDistribution.linear(baseAccuracy, min, Js.max(min, secondMax));
@@ -1435,7 +1437,7 @@ public class PlayerVsNPCCalc extends BaseCalc {
         }
         if ("magic".equals(this.player.style.type) && this.wearing("Brimstone ring") && !Js.truthy(this.opts.overrides.defenceRoll)) {
             double effectChance = 0.25;
-            double effectDef = this.trackFactor(DetailKey.NPC_DEFENCE_BRIMSTONE, this.getNPCDefenceRoll(), new Tuple2<>(9.0, 10.0));
+            double effectDef = this.trackFactor(DetailKey.NPC_DEFENCE_BRIMSTONE, this.getNPCDefenceRoll(), new TupleDD(9.0, 10.0));
             AttackDistribution effectDist = this.noInitSubCalc(this.player, this.monster, new PartialInternalOpts().setLoadoutName("" + this.opts.loadoutName + "/brimstone").setOverrides(new CalcOptsOverrides().setDefenceRoll(effectDef))).getAttackerDist();
             List<HitDistribution> zippedDists = JsArray.<HitDistribution>of();
             for (double i = 0.0; i < Js.length(dist.dists); i++) {
@@ -1740,12 +1742,12 @@ public class PlayerVsNPCCalc extends BaseCalc {
         return this.getDps() * this.getExpectedAttackSpeed() / ticksPerSpec;
     }
 
-    public Fn1<WeightedHit, List<Tuple2<Double, Double>>> getWeaponDelayProvider() {
+    public Fn1<WeightedHit, List<TupleDD>> getWeaponDelayProvider() {
         double baseSpeed = this.getAttackSpeed();
         if (this.isWearingBloodMoonSet()) {
             return wh -> {
                 if (this.opts.usingSpecialAttack && JsArray.some(wh.hitsplats, s -> s.accurate)) {
-                    return JsArray.<Tuple2<Double, Double>>of(new Tuple2<>(1.0, baseSpeed - 1.0));
+                    return JsArray.<TupleDD>of(new TupleDD(1.0, baseSpeed - 1.0));
                 }
                 double chanceNoEffect = 1.0;
                 var $a0 = wh.hitsplats;
@@ -1757,10 +1759,10 @@ public class PlayerVsNPCCalc extends BaseCalc {
                         break;
                     }
                 }
-                return JsArray.<Tuple2<Double, Double>>of(new Tuple2<>(1.0 - chanceNoEffect, baseSpeed - 1.0), new Tuple2<>(chanceNoEffect, baseSpeed));
+                return JsArray.<TupleDD>of(new TupleDD(1.0 - chanceNoEffect, baseSpeed - 1.0), new TupleDD(chanceNoEffect, baseSpeed));
             };
         }
-        return $u2 -> JsArray.<Tuple2<Double, Double>>of(new Tuple2<>(1.0, baseSpeed));
+        return $u2 -> JsArray.<TupleDD>of(new TupleDD(1.0, baseSpeed));
     }
 
     public JsNumberMap getTtkDistribution() {
@@ -1769,8 +1771,8 @@ public class PlayerVsNPCCalc extends BaseCalc {
         }
         double speed = this.getAttackSpeed();
         double iterMax = ConstantsModule.TTK_DIST_MAX_ITER_ROUNDS * speed;
-        List<Tuple2<WeightedHit, Double>> playerDist = this.getDistribution().getSingleHitsplat().withProbabilisticDelays(this.getWeaponDelayProvider());
-        List<List<Tuple2<WeightedHit, Double>>> dists = JsArray.<List<Tuple2<WeightedHit, Double>>>of(playerDist);
+        List<TupleOD<WeightedHit>> playerDist = this.getDistribution().getSingleHitsplat().withProbabilisticDelays(this.getWeaponDelayProvider());
+        List<List<TupleOD<WeightedHit>>> dists = JsArray.<List<TupleOD<WeightedHit>>>of(playerDist);
         List<Float64Array> attackOnTick = JsArray.map(dists, () -> new Float64Array(iterMax + 1.0));
         JsArray.forEach(attackOnTick, arr -> {
             arr.set(1.0, 1.0);
@@ -1783,7 +1785,7 @@ public class PlayerVsNPCCalc extends BaseCalc {
         JsNumberMap ttks = new JsNumberMap();
         double epsilon = 1.0;
         boolean recalcDistOnHp = this.distIsCurrentHpDependent(this.player, this.monster);
-        List<List<Tuple2<WeightedHit, Double>>> hpHitDists = JsArray.<List<Tuple2<WeightedHit, Double>>>ofLength(this.monster.skills.hp + 1.0);
+        List<List<TupleOD<WeightedHit>>> hpHitDists = JsArray.<List<TupleOD<WeightedHit>>>ofLength(this.monster.skills.hp + 1.0);
         JsArray.set(hpHitDists, this.monster.skills.hp, playerDist);
         if (recalcDistOnHp) {
             for (double hp = 0.0; hp <= this.monster.skills.hp; hp++) {
@@ -1796,7 +1798,7 @@ public class PlayerVsNPCCalc extends BaseCalc {
                 if (distProb == 0.0) {
                     continue;
                 }
-                List<Tuple2<WeightedHit, Double>> dist = JsArray.get(dists, distIx);
+                List<TupleOD<WeightedHit>> dist = JsArray.get(dists, distIx);
                 Float64Array hps = JsArray.get(tickHps, tick);
                 Float64Array $pa0 = JsArray.get(attackOnTick, distIx);
                 double $pk1 = Double.NaN;
@@ -1804,13 +1806,13 @@ public class PlayerVsNPCCalc extends BaseCalc {
                 for (int $i3 = hps.nextNonZero(0); $i3 < hps.length(); $i3 = hps.nextNonZero($i3 + 1)) {
                     double hp = (double) $i3;
                     double hpProb = hps.get($i3);
-                    List<Tuple2<WeightedHit, Double>> currDist = recalcDistOnHp ? JsArray.get(hpHitDists, hp) : dist;
+                    List<TupleOD<WeightedHit>> currDist = recalcDistOnHp ? JsArray.get(hpHitDists, hp) : dist;
                     if (hpProb == 0.0) {
                         continue;
                     }
                     var $a4 = currDist;
                     for (int $i5 = 0; $i5 < $a4.size(); $i5++) {
-                        Tuple2<WeightedHit, Double> $x6 = $a4.get($i5);
+                        TupleOD<WeightedHit> $x6 = $a4.get($i5);
                         WeightedHit wh = $x6.e0;
                         double delay = $x6.e1;
                         double dmgProb = wh.probability;
@@ -1844,7 +1846,7 @@ public class PlayerVsNPCCalc extends BaseCalc {
         return ttks;
     }
 
-    public List<Tuple2<WeightedHit, Double>> distAtHp(List<Tuple2<WeightedHit, Double>> baseDist, double hp) {
+    public List<TupleOD<WeightedHit>> distAtHp(List<TupleOD<WeightedHit>> baseDist, double hp) {
         if (this.opts.disableMonsterScaling) {
             return baseDist;
         }
@@ -1872,10 +1874,10 @@ public class PlayerVsNPCCalc extends BaseCalc {
         return noInitSubCalc(p, m, new PartialInternalOpts());
     }
 
-    public Tuple2<Double, Double> demonbaneFactor(double weaponDemonbane) {
+    public TupleDD demonbaneFactor(double weaponDemonbane) {
         double vulnerability = Js.coalesce(this.monster.inputs.demonbaneVulnerability, 100.0);
-        double percent = this.trackFactor(DetailKey.PLAYER_DEMONBANE_FACTOR, weaponDemonbane, new Tuple2<>(vulnerability, 100.0));
-        return new Tuple2<>(percent, 100.0);
+        double percent = this.trackFactor(DetailKey.PLAYER_DEMONBANE_FACTOR, weaponDemonbane, new TupleDD(vulnerability, 100.0));
+        return new TupleDD(percent, 100.0);
     }
 
     public boolean distIsCurrentHpDependent(Player loadout, Monster monster) {
@@ -1946,22 +1948,22 @@ public class PlayerVsNPCCalc extends BaseCalc {
         }
     }
 
-    private Tuple2<Double, Double> applyP2WardensDamageModifier(Tuple2<Double, Double> $p0) {
+    private TupleDD applyP2WardensDamageModifier(TupleDD $p0) {
         double max = $p0.e1;
         double reducedNpcDefence = Js.trunc(this.getNPCDefenceRoll() / 3.0);
         double accuracyDelta = this.track(DetailKey.WARDENS_ACCURACY_DELTA, Js.max(this.getMaxAttackRoll() - reducedNpcDefence, 0.0));
         double modifier = this.track(DetailKey.WARDENS_DMG_MODIFIER, Js.max(Js.min(MathModule.iLerp(15.0, 40.0, 0.0, 42000.0, accuracyDelta), 40.0), 15.0));
         double maxPctRange = 20.0;
-        return new Tuple2<>(this.track(DetailKey.MIN_HIT_WARDENS, Js.trunc(max * modifier / 100.0)), this.track(DetailKey.MAX_HIT_WARDENS, Js.trunc(max * (modifier + maxPctRange) / 100.0)));
+        return new TupleDD(this.track(DetailKey.MIN_HIT_WARDENS, Js.trunc(max * modifier / 100.0)), this.track(DetailKey.MAX_HIT_WARDENS, Js.trunc(max * (modifier + maxPctRange) / 100.0)));
     }
 
     private boolean isSunspearFinisher() {
-        Tuple2<Double, Double> $d0 = this.getMinAndMax();
+        TupleDD $d0 = this.getMinAndMax();
         double max = $d0.e1;
         return this.wearing("Sunspear") && this.opts.usingSpecialAttack && this.monster.inputs.monsterCurrentHp <= (Js.trunc(max * 7.0 / 10.0) + 1.0);
     }
 
-    private Tuple2<Double, Double> getGlyphicAttenuationFactor() {
+    private TupleDD getGlyphicAttenuationFactor() {
         double prayerBonus = this.player.bonuses.prayer;
         double bonus = Math.floor(0.85 * prayerBonus);
         if (prayerBonus >= 20.0) {
@@ -1976,7 +1978,7 @@ public class PlayerVsNPCCalc extends BaseCalc {
         if (prayerBonus >= 50.0) {
             bonus += 15.0;
         }
-        return new Tuple2<>(100.0 + bonus, 100.0);
+        return new TupleDD(100.0 + bonus, 100.0);
     }
 
     private MonsterWeakness getMonsterWeakness() {
