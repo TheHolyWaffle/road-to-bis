@@ -19,7 +19,9 @@ public final class MonsterScalingModule {
     public static final List<Fn1<Monster, Monster>> ORDER_OF_OPERATIONS = JsArray.<Fn1<Monster, Monster>>of(ChambersOfXericModule::applyCoxScaling, TheatreOfBloodModule::applyTobScaling, TombsOfAmascutModule::applyToaScaling, VardorvisModule::applyVardScaling, PhasesModule::applyMonsterPhases, DefenceReductionModule::applyDefenceReductions);
 
     public static Monster scaleMonster(Monster m) {
-        for (Fn1<Monster, Monster> transformer : MonsterScalingModule.ORDER_OF_OPERATIONS) {
+        var $a0 = MonsterScalingModule.ORDER_OF_OPERATIONS;
+        for (int $i1 = 0; $i1 < $a0.size(); $i1++) {
+            Fn1<Monster, Monster> transformer = $a0.get($i1);
             m = transformer.apply(m);
         }
         return m;

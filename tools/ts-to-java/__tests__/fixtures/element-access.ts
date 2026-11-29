@@ -253,3 +253,19 @@ export function caseOverlappingViews(): string {
   }
   return `${reads.join(',')} ${sum} ${count} ${b.length}`;
 }
+
+export function caseArrayForOfIsLive(): string {
+  let xs = [1, 2, 3];
+  const seen: number[] = [];
+  for (const x of xs) {
+    seen.push(x);
+    if (x === 1) xs.push(4);
+    if (x === 2) xs = [9, 9];
+  }
+  const pairs: [string, number][] = [['a', 1]];
+  for (const [k, v] of pairs) {
+    if (v < 3) pairs.push([`${k}${v}`, v + 1]);
+  }
+  for (const x of [5, 6].map((n) => n * 2)) seen.push(x);
+  return `${seen.join(',')} ${xs.join(',')} ${pairs.map(([k]) => k).join(',')}`;
+}

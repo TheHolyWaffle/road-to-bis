@@ -54,10 +54,14 @@ public final class ChambersOfXericModule {
         }
         PartialMonsterSkills statChanges = new PartialMonsterSkills();
         statChanges.hp = Js.max(Js.trunc(baseHp * hpScaler / 126.0), 5.0);
-        for (String o : offensives) {
+        var $a1 = offensives;
+        for (int $i2 = 0; $i2 < $a1.size(); $i2++) {
+            String o = $a1.get($i2);
             statChanges.set(o, Js.max(Js.trunc(baseOffensive * statScaler / 99.0), 1.0));
         }
-        for (String d : defensives) {
+        var $a3 = defensives;
+        for (int $i4 = 0; $i4 < $a3.size(); $i4++) {
+            String d = $a3.get($i4);
             statChanges.set(d, Js.max(Js.trunc(baseDefensive * statScaler / 99.0), 1.0));
         }
         return m.copy().setSkills(JsObject.spread(skills.copy(), statChanges, JsObject.NONE, new String[] {"atk", "def", "hp", "magic", "ranged", "str"}));
@@ -104,10 +108,14 @@ public final class ChambersOfXericModule {
         }
         PartialMonsterSkills statChanges = new PartialMonsterSkills();
         statChanges.hp = Js.max(Js.min(hp, 30000.0), 50.0);
-        for (String o : offensives) {
+        var $a1 = offensives;
+        for (int $i2 = 0; $i2 < $a1.size(); $i2++) {
+            String o = $a1.get($i2);
             statChanges.set(o, Js.max(Js.min(offensive, 5000.0), 50.0));
         }
-        for (String d : defensives) {
+        var $a3 = defensives;
+        for (int $i4 = 0; $i4 < $a3.size(); $i4++) {
+            String d = $a3.get($i4);
             statChanges.set(d, Js.max(Js.min(defensive, 20000.0), 50.0));
         }
         return m.copy().setSkills(JsObject.spread(skills.copy(), statChanges, JsObject.NONE, new String[] {"atk", "def", "hp", "magic", "ranged", "str"}));

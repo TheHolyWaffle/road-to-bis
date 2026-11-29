@@ -151,9 +151,11 @@ public final class EquipmentModule {
     }
 
     public static double getCanonicalItemId(double itemId) {
-        for (Tuple2<String, List<Double>> $x0 : Js.<List<Double>>entriesView(EquipmentModule.equipmentAliases)) {
-            String k = $x0.e0;
-            List<Double> v = $x0.e1;
+        var $a0 = Js.<List<Double>>entriesView(EquipmentModule.equipmentAliases);
+        for (int $i1 = 0; $i1 < $a0.size(); $i1++) {
+            Tuple2<String, List<Double>> $x2 = $a0.get($i1);
+            String k = $x2.e0;
+            List<Double> v = $x2.e1;
             if (JsArray.includes(v, itemId)) {
                 return Js.parseInt(k);
             }
@@ -175,7 +177,9 @@ public final class EquipmentModule {
 
     public static PlayerEquipment getCanonicalEquipment(PlayerEquipment inputEq) {
         PlayerEquipment canonicalized = inputEq;
-        for (String k : UtilsModule.keys(inputEq)) {
+        var $a0 = UtilsModule.keys(inputEq);
+        for (int $i1 = 0; $i1 < $a0.size(); $i1++) {
+            String k = $a0.get($i1);
             EquipmentPiece v = ((EquipmentPiece) inputEq.get(k));
             if (v == null) {
                 continue;

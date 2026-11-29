@@ -88,7 +88,9 @@ public class PlayerVsNPCCalc extends BaseCalc {
     private double getPlayerMaxMeleeAttackRoll() {
         PlayerCombatStyle style = this.player.style;
         double effectiveLevel = this.trackAdd(DetailKey.DAMAGE_LEVEL, this.player.skills.atk, this.player.boosts.atk);
-        for (PrayerData p : this.getCombatPrayers("factorAccuracy")) {
+        var $a0 = this.getCombatPrayers("factorAccuracy");
+        for (int $i1 = 0; $i1 < $a0.size(); $i1++) {
+            PrayerData p = $a0.get($i1);
             effectiveLevel = this.trackFactor(DetailKey.PLAYER_ACCURACY_LEVEL_PRAYER, effectiveLevel, p.factorAccuracy);
         }
         double stanceBonus = 8.0;
@@ -214,7 +216,9 @@ public class PlayerVsNPCCalc extends BaseCalc {
             return new Tuple2<>(0.0, maxHit);
         }
         double effectiveLevel = baseLevel;
-        for (PrayerData p : this.getCombatPrayers()) {
+        var $a0 = this.getCombatPrayers();
+        for (int $i1 = 0; $i1 < $a0.size(); $i1++) {
+            PrayerData p = $a0.get($i1);
             if ("Burst of Strength".equals(p.name) && effectiveLevel <= 20.0) {
                 effectiveLevel = this.trackAdd(DetailKey.DAMAGE_LEVEL_PRAYER, effectiveLevel, 1.0);
             } else {
@@ -238,9 +242,9 @@ public class PlayerVsNPCCalc extends BaseCalc {
             effectiveLevel = this.trackFactor(DetailKey.DAMAGE_EFFECTIVE_LEVEL_VOID, effectiveLevel, new Tuple2<>(11.0, 10.0));
         }
         double baseMax = this.trackMaxHitFromEffective(DetailKey.MAX_HIT_BASE, effectiveLevel, gearBonus);
-        Tuple2<Double, Double> $d0 = new Tuple2<>(0.0, baseMax);
-        double minHit = $d0.e0;
-        double maxHit = $d0.e1;
+        Tuple2<Double, Double> $d2 = new Tuple2<>(0.0, baseMax);
+        double minHit = $d2.e0;
+        double maxHit = $d2.e1;
         if (this.wearing("Crystal blessing")) {
             double crystalPieces = (this.wearing("Crystal helm") ? 1.0 : 0.0) + (this.wearing("Crystal legs") ? 2.0 : 0.0) + (this.wearing("Crystal body") ? 3.0 : 0.0);
             maxHit = Js.trunc(maxHit * (40.0 + crystalPieces) / 40.0);
@@ -372,7 +376,9 @@ public class PlayerVsNPCCalc extends BaseCalc {
     private double getPlayerMaxRangedAttackRoll() {
         PlayerCombatStyle style = this.player.style;
         double effectiveLevel = this.track(DetailKey.PLAYER_ACCURACY_LEVEL, this.player.skills.ranged + this.player.boosts.ranged);
-        for (PrayerData p : this.getCombatPrayers("factorAccuracy")) {
+        var $a0 = this.getCombatPrayers("factorAccuracy");
+        for (int $i1 = 0; $i1 < $a0.size(); $i1++) {
+            PrayerData p = $a0.get($i1);
             Tuple2<Double, Double> factor = p.factorAccuracy;
             effectiveLevel = this.trackFactor(DetailKey.PLAYER_ACCURACY_LEVEL_PRAYER, effectiveLevel, factor);
         }
@@ -485,7 +491,9 @@ public class PlayerVsNPCCalc extends BaseCalc {
             double maxHit = Js.trunc((effectiveLevel * (bonusStr + 64.0) + 320.0) / 640.0);
             return new Tuple2<>(0.0, maxHit);
         }
-        for (PrayerData p : this.getCombatPrayers()) {
+        var $a0 = this.getCombatPrayers();
+        for (int $i1 = 0; $i1 < $a0.size(); $i1++) {
+            PrayerData p = $a0.get($i1);
             if ("Sharp Eye".equals(p.name) && effectiveLevel <= 20.0) {
                 effectiveLevel = this.trackAdd(DetailKey.DAMAGE_LEVEL_PRAYER, effectiveLevel, 1.0);
             } else {
@@ -503,9 +511,9 @@ public class PlayerVsNPCCalc extends BaseCalc {
         }
         double bonusStr = scalesWithStr ? this.player.bonuses.str : this.player.bonuses.ranged_str;
         double baseMax = this.trackMaxHitFromEffective(DetailKey.MAX_HIT_BASE, effectiveLevel, 64.0 + bonusStr);
-        Tuple2<Double, Double> $d0 = new Tuple2<>(0.0, baseMax);
-        double minHit = $d0.e0;
-        double maxHit = $d0.e1;
+        Tuple2<Double, Double> $d2 = new Tuple2<>(0.0, baseMax);
+        double minHit = $d2.e0;
+        double maxHit = $d2.e1;
         if (this.isWearingCrystalBow()) {
             double crystalPieces = (this.wearing("Crystal helm") ? 1.0 : 0.0) + (this.wearing("Crystal legs") ? 2.0 : 0.0) + (this.wearing("Crystal body") ? 3.0 : 0.0);
             maxHit = Js.trunc(maxHit * (40.0 + crystalPieces) / 40.0);
@@ -580,9 +588,9 @@ public class PlayerVsNPCCalc extends BaseCalc {
             }
         }
         if (JsArray.includes(ConstantsModule.P2_WARDEN_IDS, this.monster.id)) {
-            Tuple2<Double, Double> $d1 = this.applyP2WardensDamageModifier(new Tuple2<>(minHit, maxHit));
-            minHit = $d1.e0;
-            maxHit = $d1.e1;
+            Tuple2<Double, Double> $d3 = this.applyP2WardensDamageModifier(new Tuple2<>(minHit, maxHit));
+            minHit = $d3.e0;
+            maxHit = $d3.e1;
         }
         if ("Respiratory system".equals(this.monster.name)) {
             minHit = this.trackAdd(DetailKey.REPIRATORY_SYSTEM_MIN_HIT, minHit, Js.trunc(maxHit / 2.0));
@@ -596,7 +604,9 @@ public class PlayerVsNPCCalc extends BaseCalc {
     private double getPlayerMaxMagicAttackRoll() {
         PlayerCombatStyle style = this.player.style;
         double effectiveLevel = this.track(DetailKey.PLAYER_ACCURACY_LEVEL, this.player.skills.magic + this.player.boosts.magic);
-        for (PrayerData p : this.getCombatPrayers("factorAccuracy")) {
+        var $a0 = this.getCombatPrayers("factorAccuracy");
+        for (int $i1 = 0; $i1 < $a0.size(); $i1++) {
+            PrayerData p = $a0.get($i1);
             effectiveLevel = this.trackFactor(DetailKey.PLAYER_ACCURACY_LEVEL_PRAYER, effectiveLevel, p.factorAccuracy);
         }
         if ("Accurate".equals(style.stance)) {
@@ -772,7 +782,9 @@ public class PlayerVsNPCCalc extends BaseCalc {
         } else if (this.isWearingImbuedBlackMask() && this.isSlayerMonster() && buffs.onSlayerTask) {
             blackMaskBonus = true;
         }
-        for (PrayerData p : this.getCombatPrayers("magicDamageBonus")) {
+        var $a1 = this.getCombatPrayers("magicDamageBonus");
+        for (int $i2 = 0; $i2 < $a1.size(); $i2++) {
+            PrayerData p = $a1.get($i2);
             magicDmgBonus += Js.num(p.magicDamageBonus);
         }
         maxHit = this.trackAddFactor(DetailKey.MAX_HIT_MAGIC_DMG, maxHit, new Tuple2<>(magicDmgBonus, 1000.0));
@@ -813,9 +825,9 @@ public class PlayerVsNPCCalc extends BaseCalc {
             maxHit = this.trackFactor(DetailKey.MAX_HIT_TOME, maxHit, new Tuple2<>(11.0, 10.0));
         }
         if (JsArray.includes(ConstantsModule.P2_WARDEN_IDS, this.monster.id)) {
-            Tuple2<Double, Double> $d1 = this.applyP2WardensDamageModifier(new Tuple2<>(minHit, maxHit));
-            minHit = $d1.e0;
-            maxHit = $d1.e1;
+            Tuple2<Double, Double> $d3 = this.applyP2WardensDamageModifier(new Tuple2<>(minHit, maxHit));
+            minHit = $d3.e0;
+            maxHit = $d3.e1;
         }
         if ("Respiratory system".equals(this.monster.name)) {
             minHit = this.trackAdd(DetailKey.REPIRATORY_SYSTEM_MIN_HIT, minHit, Js.trunc(maxHit / 2.0));
@@ -1525,7 +1537,9 @@ public class PlayerVsNPCCalc extends BaseCalc {
         }
         Fn1<Hitsplat, HitDistribution> transformer = hitsplat -> {
             HitDistribution dist = HitDistribution.single(1.0, JsArray.<Hitsplat>of(hitsplat));
-            for (Tuple2<Fn1<Hitsplat, HitDistribution>, TransformOpts> t : relevantEffects) {
+            var $a1 = relevantEffects;
+            for (int $i2 = 0; $i2 < $a1.size(); $i2++) {
+                Tuple2<Fn1<Hitsplat, HitDistribution>, TransformOpts> t = $a1.get($i2);
                 dist = dist.wideTransform(t.e0, ((double) t.length) > 1.0 ? t.e1 : HitDistModule.DEFAULT_TRANSFORM_OPTS);
             }
             return dist.flatten();
@@ -1692,7 +1706,9 @@ public class PlayerVsNPCCalc extends BaseCalc {
                     return JsArray.<Tuple2<Double, Double>>of(new Tuple2<>(1.0, baseSpeed - 1.0));
                 }
                 double chanceNoEffect = 1.0;
-                for (Hitsplat splat : wh.hitsplats) {
+                var $a0 = wh.hitsplats;
+                for (int $i1 = 0; $i1 < $a0.size(); $i1++) {
+                    Hitsplat splat = $a0.get($i1);
                     if (splat.accurate) {
                         chanceNoEffect *= 67.0 / 100.0;
                     } else {
@@ -1702,7 +1718,7 @@ public class PlayerVsNPCCalc extends BaseCalc {
                 return JsArray.<Tuple2<Double, Double>>of(new Tuple2<>(1.0 - chanceNoEffect, baseSpeed - 1.0), new Tuple2<>(chanceNoEffect, baseSpeed));
             };
         }
-        return $u0 -> JsArray.<Tuple2<Double, Double>>of(new Tuple2<>(1.0, baseSpeed));
+        return $u2 -> JsArray.<Tuple2<Double, Double>>of(new Tuple2<>(1.0, baseSpeed));
     }
 
     public JsMap<Double, Double> getTtkDistribution() {
@@ -1747,9 +1763,11 @@ public class PlayerVsNPCCalc extends BaseCalc {
                     if (hpProb == 0.0) {
                         continue;
                     }
-                    for (Tuple2<WeightedHit, Double> $x1 : currDist) {
-                        WeightedHit wh = $x1.e0;
-                        double delay = $x1.e1;
+                    var $a1 = currDist;
+                    for (int $i2 = 0; $i2 < $a1.size(); $i2++) {
+                        Tuple2<WeightedHit, Double> $x3 = $a1.get($i2);
+                        WeightedHit wh = $x3.e0;
+                        double delay = $x3.e1;
                         double dmgProb = wh.probability;
                         double dmg = wh.getSum();
                         double chanceOfAction = dmgProb * hpProb;
@@ -1761,10 +1779,10 @@ public class PlayerVsNPCCalc extends BaseCalc {
                             ttks.put(tick, (Js.or(ttks.get(tick), 0.0)) + chanceOfAction);
                             epsilon -= chanceOfAction;
                         } else {
-                            Float64Array $t2 = JsArray.get(tickHps, tick + delay);
-                            $t2.set(newHp, $t2.get(newHp) + chanceOfAction);
-                            double $t3 = tick + delay;
-                            JsArray.get(attackOnTick, distIx).set($t3, JsArray.get(attackOnTick, distIx).get($t3) + chanceOfAction);
+                            Float64Array $t4 = JsArray.get(tickHps, tick + delay);
+                            $t4.set(newHp, $t4.get(newHp) + chanceOfAction);
+                            double $t5 = tick + delay;
+                            JsArray.get(attackOnTick, distIx).set($t5, JsArray.get(attackOnTick, distIx).get($t5) + chanceOfAction);
                         }
                     }
                 }

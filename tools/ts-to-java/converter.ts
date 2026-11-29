@@ -1302,7 +1302,7 @@ export class Converter {
       }
       if (this.isArray(itType)) {
         const et = this.typeArgs(this.nonNullable(itType))[0];
-        return this.simpleForOf(d, et, this.expr(it), s);
+        return this.arrayForOf(d, et, it, s);
       }
       const typedEntries = ts.isCallExpression(it) && ts.isPropertyAccessExpression(it.expression) && !it.arguments.length
         && this.isFloat64Array(this.typeOf(it.expression.expression)) && ['entries', 'keys', 'values'].includes(it.expression.name.text);
@@ -1391,6 +1391,23 @@ export class Converter {
         && this.isSideEffectFree(e.expression) && this.isSideEffectFree(e.argumentExpression);
     }
     return false;
+  }
+
+  /** A for-of over an array, which like JavaScript's array iterator reads the length and each element live, by index. */
+  private arrayForOf(d: T.VariableDeclaration, et: T.Type, it: T.Expression, s: T.ForOfStatement) {
+    const arr = this.temp('a');
+    const i = this.temp('i');
+    const head = `var ${arr} = ${this.expr(it)};\nfor (int ${i} = 0; ${i} < ${arr}.size(); ${i}++)`;
+    if (ts.isIdentifier(d.name)) {
+      const sym = this.checker.getSymbolAtLocation(d.name)!;
+      const name = this.declareLocal(sym, d.name.text);
+      const bind = `${this.jtype(et, d, false)} ${name} = ${arr}.get(${i});`;
+      return `${head} {\n${indent([bind, ...this.loopBody(s.statement)].join('\n'))}\n}`;
+    }
+    const tmp = this.temp('x');
+    const binds = this.destructure(d.name, tmp, et);
+    const bind = `${this.jtype(et, d)} ${tmp} = ${arr}.get(${i});`;
+    return `${head} {\n${indent([bind, ...binds, ...this.loopBody(s.statement)].join('\n'))}\n}`;
   }
 
   private simpleForOf(d: T.VariableDeclaration, et: T.Type, src: string, s: T.ForOfStatement) {
