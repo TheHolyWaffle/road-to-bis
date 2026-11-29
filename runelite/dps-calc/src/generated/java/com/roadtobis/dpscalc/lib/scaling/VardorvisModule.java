@@ -3,7 +3,7 @@ package com.roadtobis.dpscalc.lib.scaling;
 
 import com.roadtobis.dpscalc.lib.MathModule;
 import com.roadtobis.dpscalc.runtime.Js;
-import com.roadtobis.dpscalc.runtime.Tuple2;
+import com.roadtobis.dpscalc.tuple.TupleDD;
 import com.roadtobis.dpscalc.types.Monster;
 import com.roadtobis.dpscalc.types.MonsterInputs;
 import com.roadtobis.dpscalc.types.MonsterSkills;
@@ -16,11 +16,11 @@ public final class VardorvisModule {
         $switch0: {
             String $s1 = m.version;
             if ("Quest".equals($s1)) {
-                return new VardNumbers().setMaxHp(500.0).setStr(new Tuple2<>(210.0, 280.0)).setDef(new Tuple2<>(180.0, 130.0));
+                return new VardNumbers().setMaxHp(500.0).setStr(new TupleDD(210.0, 280.0)).setDef(new TupleDD(180.0, 130.0));
             } else if ("Awakened".equals($s1)) {
-                return new VardNumbers().setMaxHp(1400.0).setStr(new Tuple2<>(391.0, 522.0)).setDef(new Tuple2<>(268.0, 181.0));
+                return new VardNumbers().setMaxHp(1400.0).setStr(new TupleDD(391.0, 522.0)).setDef(new TupleDD(268.0, 181.0));
             } else {
-                return new VardNumbers().setMaxHp(700.0).setStr(new Tuple2<>(270.0, 360.0)).setDef(new Tuple2<>(215.0, 145.0));
+                return new VardNumbers().setMaxHp(700.0).setStr(new TupleDD(270.0, 360.0)).setDef(new TupleDD(215.0, 145.0));
             }
         }
     }

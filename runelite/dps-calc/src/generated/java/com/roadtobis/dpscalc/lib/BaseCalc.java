@@ -12,8 +12,8 @@ import com.roadtobis.dpscalc.runtime.JsArray;
 import com.roadtobis.dpscalc.runtime.JsObject;
 import com.roadtobis.dpscalc.runtime.JsRecord;
 import com.roadtobis.dpscalc.runtime.Ref;
-import com.roadtobis.dpscalc.runtime.Tuple2;
 import com.roadtobis.dpscalc.state.UserIssue;
+import com.roadtobis.dpscalc.tuple.TupleDD;
 import com.roadtobis.dpscalc.types.BurnImmunity;
 import com.roadtobis.dpscalc.types.EquipmentPiece;
 import com.roadtobis.dpscalc.types.Monster;
@@ -130,7 +130,7 @@ public class BaseCalc {
         return track(label, value, null);
     }
 
-    protected double trackFactor(String label, double base, Tuple2<Double, Double> factor) {
+    protected double trackFactor(String label, double base, TupleDD factor) {
         double result = Js.trunc(base * factor.e0 / factor.e1);
         String multStr = factor.e0 != 1.0 ? " * " + Js.str(factor.e0) : "";
         String divStr = factor.e1 != 1.0 ? " / " + Js.str(factor.e1) : "";
@@ -150,7 +150,7 @@ public class BaseCalc {
         return result;
     }
 
-    protected double trackAddFactor(String label, double base, Tuple2<Double, Double> factor) {
+    protected double trackAddFactor(String label, double base, TupleDD factor) {
         double addend = Js.trunc(base * factor.e0 / factor.e1);
         double result = Js.trunc(base + addend);
         String multStr = factor.e0 != 1.0 ? " * " + Js.str(factor.e0) : "";
@@ -610,10 +610,10 @@ public class BaseCalc {
         }
         if (this.opts.usingSpecialAttack) {
             if ("Manual Cast".equals(this.player.style.stance)) {
-                this.player = this.player.copy().setStyle(JsArray.get(UtilsModule.getCombatStylesForCategory(Js.or((eq.weapon == null ? null : eq.weapon.category), EquipmentCategory.UNARMED)), 0.0)).setSpell(null);
+                this.player = this.player.copy().setStyle(JsArray.get(UtilsModule.getCombatStylesForCategory(Js.or((eq.weapon == null ? null : eq.weapon.category), EquipmentCategory.UNARMED)), 0)).setSpell(null);
             }
             if (JsArray.includes($CONST45, Js.or((eq.weapon == null ? null : eq.weapon.name), ""))) {
-                this.player = this.player.copy().setStyle(JsArray.get(UtilsModule.getCombatStylesForCategory(EquipmentCategory.POWERED_STAFF), 0.0)).setSpell(null);
+                this.player = this.player.copy().setStyle(JsArray.get(UtilsModule.getCombatStylesForCategory(EquipmentCategory.POWERED_STAFF), 0)).setSpell(null);
             }
         }
         if (!(JsArray.includes(ConstantsModule.CAST_STANCES, this.player.style.stance))) {

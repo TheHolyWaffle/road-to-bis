@@ -24,7 +24,7 @@ public final class PhasesModule {
             return m.copy().setDefensive(m.defensive.copy().setMagic(mdef));
         }
         if (JsArray.includes(ConstantsModule.BORK_IDS, m.id)) {
-            String phase = Js.coalesce(m.inputs.phase, JsArray.get(ConstantsModule.BORK_PHASES, 0.0));
+            String phase = Js.coalesce(m.inputs.phase, JsArray.get(ConstantsModule.BORK_PHASES, 0));
             if ("Stunned".equals(phase)) {
                 return m.copy().setDefensive(m.defensive.copy().setStab(m.defensive.stab - 100.0).setSlash(m.defensive.slash - 100.0).setCrush(m.defensive.crush - 50.0));
             }

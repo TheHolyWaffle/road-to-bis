@@ -288,3 +288,60 @@ export function caseTypedArrayAdd(): string {
   neg[0] -= 0;
   return `${a[0]},${a[1]},${a[2]} ${used} ${out} ${1 / neg[0]} ${rows[0][1]}`;
 }
+
+const promotedSums = (keys: number[], stopAt: number): string => {
+  const rows = [0, 1].map(() => new Float64Array(4));
+  const flat = new Float64Array(3);
+  rows.forEach((r) => {
+    r[0] = 0.1;
+  });
+  for (let j = 0; j < rows.length; j++) {
+    for (const k of keys) {
+      if (k === stopAt) break;
+      rows[j][k] += 0.1 * (j + 1);
+      rows[j][k + 1] -= 0.3;
+      flat[k]++;
+      --flat[k + 1];
+    }
+  }
+  const out: number[] = [];
+  for (let i = 0; i < 4; i++) {
+    out.push(rows[0][i]);
+    out.push(rows[1][i]);
+    if (i < flat.length) out.push(flat[i]);
+  }
+  for (const k of keys) {
+    if (k === stopAt) return `${out.join(',')} ${flat[0]}`;
+    flat[k] += 0.7;
+  }
+  return `${out.join(',')} ${flat[0]} ${flat[1]} ${flat[2]}`;
+};
+
+const unshared = (keys: number[]): string => {
+  const rows = [0].map(() => new Float64Array(3));
+  const totals = new Float64Array(3);
+  for (const k of keys) {
+    if (k === 9) break;
+    rows[0][k] += 0.1;
+    rows[0][k + 1] += 0.2;
+    totals[k] += 1 / 3;
+  }
+  for (let i = 0; i < 2; i++) {
+    for (const k of keys) totals[k] -= 0.05 * i;
+  }
+  return `${rows[0][0]},${rows[0][1]},${rows[0][2]} ${totals[0]},${totals[1]},${totals[2]}`;
+};
+
+export function casePromotedTypedArraySums(): string {
+  const grid = [new Float64Array(2)];
+  for (const k of [0, 0, 1]) {
+    grid[0][k] += grid[0][0] + 1;
+  }
+  return [
+    promotedSums([0, 0, 1, 1, 0, 2, 2, 2], 9),
+    promotedSums([1, NaN, NaN, 1.5, -1, 7, 1, -0, 0], 9),
+    promotedSums([2, 2, 0, 3, 3], 3),
+    unshared([0, 0, 1, 1, 0, 1, 1, 9, 2]),
+    `${grid[0][0]},${grid[0][1]}`,
+  ].join(' | ');
+}

@@ -3,12 +3,12 @@ package com.roadtobis.dpscalc.lib.scaling;
 
 import com.roadtobis.dpscalc.runtime.Js;
 import com.roadtobis.dpscalc.runtime.JsData;
-import com.roadtobis.dpscalc.runtime.Tuple2;
+import com.roadtobis.dpscalc.tuple.TupleDD;
 
 public class VardNumbers extends JsData {
     public double maxHp;
-    public Tuple2<Double, Double> str;
-    public Tuple2<Double, Double> def;
+    public TupleDD str;
+    public TupleDD def;
 
     public VardNumbers copy() {
         VardNumbers c = new VardNumbers();
@@ -46,7 +46,6 @@ public class VardNumbers extends JsData {
     }
 
     @Override
-    @SuppressWarnings("unchecked")
     public VardNumbers set(String k, Object v) {
         switch (k) {
             case "maxHp":
@@ -54,11 +53,11 @@ public class VardNumbers extends JsData {
                 own(k);
                 return this;
             case "str":
-                this.str = (Tuple2<Double, Double>) v;
+                this.str = (TupleDD) v;
                 own(k);
                 return this;
             case "def":
-                this.def = (Tuple2<Double, Double>) v;
+                this.def = (TupleDD) v;
                 own(k);
                 return this;
             default:
@@ -72,13 +71,13 @@ public class VardNumbers extends JsData {
         return this;
     }
 
-    public VardNumbers setStr(Tuple2<Double, Double> v) {
+    public VardNumbers setStr(TupleDD v) {
         this.str = v;
         own("str");
         return this;
     }
 
-    public VardNumbers setDef(Tuple2<Double, Double> v) {
+    public VardNumbers setDef(TupleDD v) {
         this.def = v;
         own("def");
         return this;

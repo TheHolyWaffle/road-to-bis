@@ -11,9 +11,7 @@ import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
 import com.roadtobis.dpscalc.runtime.Js;
 import com.roadtobis.dpscalc.runtime.JsObject;
-import com.roadtobis.dpscalc.runtime.Tuple2;
-import com.roadtobis.dpscalc.runtime.Tuple3;
-import com.roadtobis.dpscalc.runtime.Tuple4;
+import com.roadtobis.dpscalc.runtime.JsTuple;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -150,17 +148,13 @@ final class Golden {
         if (actual instanceof List) {
             return (List<?>) actual;
         }
-        if (actual instanceof Tuple2) {
-            Tuple2<?, ?> t = (Tuple2<?, ?>) actual;
-            return Arrays.asList(t.e0, t.e1).subList(0, t.length);
-        }
-        if (actual instanceof Tuple3) {
-            Tuple3<?, ?, ?> t = (Tuple3<?, ?, ?>) actual;
-            return Arrays.asList(t.e0, t.e1, t.e2).subList(0, t.length);
-        }
-        if (actual instanceof Tuple4) {
-            Tuple4<?, ?, ?, ?> t = (Tuple4<?, ?, ?, ?>) actual;
-            return Arrays.asList(t.e0, t.e1, t.e2, t.e3).subList(0, t.length);
+        if (actual instanceof JsTuple) {
+            JsTuple t = (JsTuple) actual;
+            List<Object> xs = new ArrayList<>();
+            for (int i = 0; i < t.length(); i++) {
+                xs.add(t.get(i));
+            }
+            return xs;
         }
         throw new AssertionError(what + ": expected an array but was " + actual);
     }

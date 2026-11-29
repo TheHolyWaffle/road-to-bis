@@ -6,7 +6,7 @@ import com.roadtobis.dpscalc.runtime.Fn0;
 import com.roadtobis.dpscalc.runtime.Js;
 import com.roadtobis.dpscalc.runtime.JsArray;
 import com.roadtobis.dpscalc.runtime.JsRecord;
-import com.roadtobis.dpscalc.runtime.Tuple2;
+import com.roadtobis.dpscalc.tuple.TupleDD;
 import com.roadtobis.dpscalc.types.Monster;
 import com.roadtobis.dpscalc.types.MonsterInputs;
 import com.roadtobis.dpscalc.types.MonsterSkills;
@@ -16,13 +16,13 @@ public final class TheatreOfBloodModule {
     private TheatreOfBloodModule() {
     }
 
-    public static final Map<Double, Tuple2<Double, Double>> ENTRY_MODE_SCALING = ((Fn0<Map<Double, Tuple2<Double, Double>>>) () -> {
-        Map<Double, Tuple2<Double, Double>> m = new JsRecord<>();
-        m.put(1.0, new Tuple2<>(10.0, 40.0));
-        m.put(2.0, new Tuple2<>(19.0, 40.0));
-        m.put(3.0, new Tuple2<>(27.0, 40.0));
-        m.put(4.0, new Tuple2<>(34.0, 40.0));
-        m.put(5.0, new Tuple2<>(40.0, 40.0));
+    public static final Map<Double, TupleDD> ENTRY_MODE_SCALING = ((Fn0<Map<Double, TupleDD>>) () -> {
+        Map<Double, TupleDD> m = new JsRecord<>();
+        m.put(1.0, new TupleDD(10.0, 40.0));
+        m.put(2.0, new TupleDD(19.0, 40.0));
+        m.put(3.0, new TupleDD(27.0, 40.0));
+        m.put(4.0, new TupleDD(34.0, 40.0));
+        m.put(5.0, new TupleDD(40.0, 40.0));
         return m;
     }).apply();
 
@@ -34,7 +34,7 @@ public final class TheatreOfBloodModule {
         }
         if (JsArray.includes(ConstantsModule.TOB_EM_MONSTER_IDS, m.id)) {
             double partySize = Js.min(5.0, Js.max(1.0, inputs.partySize));
-            Tuple2<Double, Double> factor = TheatreOfBloodModule.ENTRY_MODE_SCALING.get(Js.key(partySize));
+            TupleDD factor = TheatreOfBloodModule.ENTRY_MODE_SCALING.get(Js.key(partySize));
             return m.copy().setSkills(m.skills.copy().setHp(Js.trunc(m.skills.hp * factor.e0 / factor.e1)));
         }
         return m;

@@ -120,6 +120,21 @@ public final class JsArray {
         return idx == i && idx >= 0 && idx < a.size() ? a.get(idx) : null;
     }
 
+    public static <T> T get(List<T> a, int i) {
+        return i >= 0 && i < a.size() ? a.get(i) : null;
+    }
+
+    public static <T> T set(List<T> a, int i, T v) {
+        if (i < 0) {
+            throw Js.error("Unsupported array index " + (double) i);
+        }
+        while (a.size() <= i) {
+            a.add(null);
+        }
+        a.set(i, v);
+        return v;
+    }
+
     public static <T> T set(List<T> a, double i, T v) {
         int idx = (int) i;
         if (idx != i || idx < 0) {

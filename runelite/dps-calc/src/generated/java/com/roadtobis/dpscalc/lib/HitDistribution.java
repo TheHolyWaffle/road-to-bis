@@ -8,7 +8,8 @@ import com.roadtobis.dpscalc.runtime.JsArray;
 import com.roadtobis.dpscalc.runtime.JsBigInt;
 import com.roadtobis.dpscalc.runtime.JsMap;
 import com.roadtobis.dpscalc.runtime.JsNumberMap;
-import com.roadtobis.dpscalc.runtime.Tuple2;
+import com.roadtobis.dpscalc.tuple.TupleDD;
+import com.roadtobis.dpscalc.tuple.TupleOD;
 import java.util.List;
 import java.util.Map;
 
@@ -137,21 +138,21 @@ public class HitDistribution {
         return Js.num(D3.max(JsArray.map(this.hits, h -> h.getSum())));
     }
 
-    public List<Tuple2<WeightedHit, Double>> withProbabilisticDelays(Fn1<WeightedHit, List<Tuple2<Double, Double>>> delayProvider) {
-        List<Tuple2<WeightedHit, Double>> hits = JsArray.<Tuple2<WeightedHit, Double>>of();
+    public List<TupleOD<WeightedHit>> withProbabilisticDelays(Fn1<WeightedHit, List<TupleDD>> delayProvider) {
+        List<TupleOD<WeightedHit>> hits = JsArray.<TupleOD<WeightedHit>>of();
         JsArray.forEach(this.hits, wh -> {
-            List<Tuple2<Double, Double>> delays = delayProvider.apply(wh);
+            List<TupleDD> delays = delayProvider.apply(wh);
             JsArray.forEach(delays, $p0 -> {
                 double probability = $p0.e0;
                 double delay = $p0.e1;
-                JsArray.push(hits, new Tuple2<>(new WeightedHit(wh.probability * probability, JsArray.<Hitsplat>of(new Hitsplat(wh.getSum(), wh.anyAccurate()))), delay));
+                JsArray.push(hits, new TupleOD<>(new WeightedHit(wh.probability * probability, JsArray.<Hitsplat>of(new Hitsplat(wh.getSum(), wh.anyAccurate()))), delay));
             });
         });
-        List<Tuple2<WeightedHit, Double>> d = JsArray.<Tuple2<WeightedHit, Double>>of();
+        List<TupleOD<WeightedHit>> d = JsArray.<TupleOD<WeightedHit>>of();
         JsNumberMap acc = new JsNumberMap();
         var $a1 = hits;
         for (int $i2 = 0; $i2 < $a1.size(); $i2++) {
-            Tuple2<WeightedHit, Double> $x3 = $a1.get($i2);
+            TupleOD<WeightedHit> $x3 = $a1.get($i2);
             WeightedHit wh = $x3.e0;
             double delay = $x3.e1;
             double key = (double) ((Js.toInt32(wh.getSum()) & 0xFFFFFF) | (Js.toInt32(delay) << 24));
@@ -167,7 +168,7 @@ public class HitDistribution {
             double prob = $e4.getValue();
             double delay = (double) ((Js.toInt32(key) & 0x8F000000) >> 24);
             double dmg = (double) (Js.toInt32(key) & 0xFFFFFF);
-            d.add(new Tuple2<>(new WeightedHit(prob, JsArray.<Hitsplat>of(new Hitsplat(dmg, true))), delay));
+            d.add(new TupleOD<>(new WeightedHit(prob, JsArray.<Hitsplat>of(new Hitsplat(dmg, true))), delay));
         }
         return d;
     }
