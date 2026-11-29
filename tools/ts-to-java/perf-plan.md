@@ -33,7 +33,7 @@ From `runelite/dps-calc/bench/results.jsonl`, on the golden cases' loadouts:
 ## Status
 
 - Running workers:
-  - `dps-java-perf/ttk`: [TTK distribution](mcp:launch:efad69033edd420cae955952ace0244290910f9e7393e6c40744aa3e9f600764)
+  - none
 - Coordinator thread: `mcp:launch:3fe7fe51389b379ec3362a05ae74fb0daf63e021f8e5c26a997763ba4c6ac5e6`. Workers notify it via
   `t3_thread_send` (mode queue). Heartbeat `scheduled-task:9df302ec-2c01-4222-91ad-7e6e54c2c1a1` every 10 min is the fallback.
 - The main thread works on `dpsUs`/`dpsKb` (the optimizer step).
@@ -50,10 +50,21 @@ From `runelite/dps-calc/bench/results.jsonl`, on the golden cases' loadouts:
 | Merge `dps-java-perf/data` (settled): shared `JsData` layouts, faster JSON reader | 63 | 66 | ~22 | Data heap 32.3 → 4.58 MB, load 175 → ~100 ms |
 | Constant array literals that are only read become shared unmodifiable lists; runtime list loops by index | ~63 | 63 | ~21 | A/B time neutral; iterator loops had let the JIT keep allocating once two list classes met |
 | `JsMap` as insertion-ordered arrays, scanned while ≤ 8 keys, then an open-addressed `int[]` index with Fibonacci hashing | ~64 | 56 | ~21 | Time neutral (A/B), bytes −11%. Iteration is now live, as in JS. Masking low bits made `Double` keys collide (TTK 2×) |
+| Merge `dps-java-perf/ttk` (settled): zero-skipping typed-array for-of, per-view segment storage, `JsNumberMap`, typed-array `+=` as one add, live array for-of | 58 | 56 | 20 | TTK 1.88 → 1.63 ms, 1560 → 636 KB; boss TTK 72.6 → 61.8 ms, 20.4 → 6.1 MB |
 
 Runs before "Bench each workload in its own JVM" shared one JVM, so their `ttk`/`bossTtk` numbers are not comparable.
 
 ## Ideas
+
+From the TTK worker, with upper bounds measured by uncommitted hacks (raw primitive rows and int indexes reach about
+2.2× on boss TTK; the inner loop does about 6 ns per iteration, and 1.55 billion of them for one 50k-HP case):
+- Register-promote `a[i] += x` across loop iterations (same order, so exact). Needs proof that the typed arrays don't
+  alias, and a whole-program "touches no Float64Array" effect analysis for the calls in the loop. About 18%.
+- Int-typed locals and index inference (`tick`, typed-array for-of indexes), with `get(int)`/`add(int, …)`. About 10%.
+- Number tuple elements as primitive fields (`Tuple2<X, Double>`), and private optional number caches (`_sum?: number`)
+  as a double plus a presence flag. About 5%.
+- A lazy, copy-on-write `D3.range`.
+- Loop interchange or reordering would change summation order (`ttks`, `epsilon`), so it's out.
 
 - **Number arrays backed by `double[]`** (a `List<Double>` view, with `includes`/`indexOf`/sums on the primitive array,
   and primitive reads where the converter can prove the index is in range). The alias scan in `getCanonicalItemId`, at
@@ -84,6 +95,11 @@ than the original; TTK is where most is left.
   so judge small changes by `*Kb` (deterministic) and repeat timing runs.
 
 ## Experiments
+
+- `dps-java-perf/ttk` (merged): 7 experiments, all kept. Zero-skipping for-of (boss TTK 80 → 73 ms), dense segments
+  per view (−48% boss bytes; a 64k cap ran the golden tests out of heap), live indexed array for-of, `JsNumberMap`
+  (−11% boss time; a weak hash first made TTK +75%), presized `D3.range`, typed-array add (−5%), lazy slow-path caches
+  (TTK −5%).
 
 - `dps-java-perf/data` (merged): 6 experiments, all kept. Shared key-order layouts in `JsData` (heap 32 → 5.8 MB), JSON
   bound once per type (load −35%), exact ≤15-digit decimals, shared ≤12-char strings (heap → 4.58 MB; sharing every
