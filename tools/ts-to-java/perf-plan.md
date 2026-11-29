@@ -49,6 +49,7 @@ From `runelite/dps-calc/bench/results.jsonl`, on the golden cases' loadouts:
 | Indexed `find`/`includes`, single-copy `JsArray.of` | 77 | 88 | 23 | |
 | Merge `dps-java-perf/data` (settled): shared `JsData` layouts, faster JSON reader | 63 | 66 | ~22 | Data heap 32.3 → 4.58 MB, load 175 → ~100 ms |
 | Constant array literals that are only read become shared unmodifiable lists; runtime list loops by index | ~63 | 63 | ~21 | A/B time neutral; iterator loops had let the JIT keep allocating once two list classes met |
+| `JsMap` as insertion-ordered arrays, scanned while ≤ 8 keys, then an open-addressed `int[]` index with Fibonacci hashing | ~64 | 56 | ~21 | Time neutral (A/B), bytes −11%. Iteration is now live, as in JS. Masking low bits made `Double` keys collide (TTK 2×) |
 
 Runs before "Bench each workload in its own JVM" shared one JVM, so their `ttk`/`bossTtk` numbers are not comparable.
 

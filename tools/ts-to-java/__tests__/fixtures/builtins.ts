@@ -218,3 +218,24 @@ export function caseSharedArrayLiterals(): string {
   }
   return out.join(' ');
 }
+
+export function caseMapSemantics(): string {
+  const out: string[] = [];
+  for (const n of [3, 12]) {
+    const m = new Map<number, string>();
+    for (let i = 0; i < n; i++) m.set(i % 2 ? i : -i, `v${i}`);
+    m.delete(1);
+    m.delete(0);
+    m.set(0, 'zero');
+    m.set(2, 'two');
+    const seen: string[] = [];
+    // Iteration is live: it sees what's added while it runs and skips what's deleted before it gets there.
+    for (const [k, v] of m.entries()) {
+      seen.push(`${k}=${v}`);
+      if (k === -2) m.set(100, 'late');
+      if (k === 0) m.delete(-4);
+    }
+    out.push(`${m.size} ${m.get(-0)} ${m.has(1)} ${m.has(-4)} ${seen.join(',')} ${[...m.keys()].join('/')}`);
+  }
+  return out.join(' | ');
+}
