@@ -4,7 +4,7 @@ package com.roadtobis.dpscalc.lib;
 import com.roadtobis.dpscalc.runtime.Js;
 import com.roadtobis.dpscalc.runtime.JsArray;
 import com.roadtobis.dpscalc.runtime.JsMap;
-import com.roadtobis.dpscalc.runtime.Tuple2;
+import com.roadtobis.dpscalc.tuple.TupleDD;
 import java.util.List;
 
 public class CalcDetails {
@@ -36,7 +36,7 @@ public class CalcDetails {
             stringValue = "m = " + Js.str(((HitDistribution) value).getMin()) + ", M = " + Js.str(((HitDistribution) value).getMax()) + ", E = " + Js.toFixed(((HitDistribution) value).expectedHit(), 2.0);
             value = stringValue;
         } else {
-            stringValue = Js.str(((Tuple2<Double, Double>) value).e0) + " / " + Js.str(((Tuple2<Double, Double>) value).e1);
+            stringValue = Js.str(((TupleDD) value).e0) + " / " + Js.str(((TupleDD) value).e1);
         }
         this.dirty = true;
         this.entries.put(label, new DetailEntry().setLabel(label).setValue(value).setDisplayValue(stringValue).setHighlight(JsArray.includes(CalcDetailsModule.HIGHLIGHTS, label)));

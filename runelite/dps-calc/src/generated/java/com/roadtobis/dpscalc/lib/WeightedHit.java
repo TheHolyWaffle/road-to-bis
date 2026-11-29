@@ -27,12 +27,12 @@ public class WeightedHit {
     }
 
     public Tuple2<WeightedHit, WeightedHit> shift() {
-        return new Tuple2<>(new WeightedHit(this.probability, JsArray.<Hitsplat>of(JsArray.get(this.hitsplats, 0.0))), new WeightedHit(1.0, JsArray.slice(this.hitsplats, 1.0)));
+        return new Tuple2<>(new WeightedHit(this.probability, JsArray.<Hitsplat>of(JsArray.get(this.hitsplats, 0))), new WeightedHit(1.0, JsArray.slice(this.hitsplats, 1.0)));
     }
 
     public HitDistribution transform(Fn1<Hitsplat, HitDistribution> t, TransformOpts opts) {
-        if (Js.length(this.hitsplats) == 1.0) {
-            return JsArray.get(this.hitsplats, 0.0).transform(t, opts).scaleProbability(this.probability);
+        if (this.hitsplats.size() == 1) {
+            return JsArray.get(this.hitsplats, 0).transform(t, opts).scaleProbability(this.probability);
         }
         Tuple2<WeightedHit, WeightedHit> $d0 = this.shift();
         WeightedHit head = $d0.e0;

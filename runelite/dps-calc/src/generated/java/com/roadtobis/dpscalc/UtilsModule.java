@@ -165,6 +165,6 @@ public final class UtilsModule {
 
     public static PlayerCombatStyle getDefaultCombatStyle(String category) {
         List<PlayerCombatStyle> styles = UtilsModule.getCombatStylesForCategory(category);
-        return Js.coalesce(Js.coalesce(JsArray.find(styles, s -> "Rapid".equals(s.stance)), () -> JsArray.find(styles, s -> "Aggressive".equals(s.stance))), JsArray.get(styles, 0.0));
+        return Js.coalesce(Js.coalesce(JsArray.find(styles, s -> "Rapid".equals(s.stance)), () -> JsArray.find(styles, s -> "Aggressive".equals(s.stance))), JsArray.get(styles, 0));
     }
 }

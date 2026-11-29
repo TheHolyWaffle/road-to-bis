@@ -98,13 +98,13 @@ public class AttackDistribution {
     }
 
     public AttackDistribution firstHitMax() {
-        if (Js.length(this.dists) == 0.0) {
+        if (this.dists.size() == 0) {
             return this;
         }
-        HitDistribution firstDist = JsArray.get(this.dists, 0.0);
-        double firstMax = Js.coalesce(D3.max(JsArray.mapNum(JsArray.filter(firstDist.hits, h -> Js.truthy((JsArray.get(h.hitsplats, 0.0) == null ? null : JsArray.get(h.hitsplats, 0.0).accurate))), h -> JsArray.get(h.hitsplats, 0.0).damage)), 0.0);
+        HitDistribution firstDist = JsArray.get(this.dists, 0);
+        double firstMax = Js.coalesce(D3.max(JsArray.mapNum(JsArray.filter(firstDist.hits, h -> Js.truthy((JsArray.get(h.hitsplats, 0) == null ? null : JsArray.get(h.hitsplats, 0).accurate))), h -> JsArray.get(h.hitsplats, 0).damage)), 0.0);
         HitDistribution maxedFirstDist = new HitDistribution(JsArray.map(firstDist.hits, h -> {
-            if (!(Js.truthy((JsArray.get(h.hitsplats, 0.0) == null ? null : JsArray.get(h.hitsplats, 0.0).accurate)))) {
+            if (!(Js.truthy((JsArray.get(h.hitsplats, 0) == null ? null : JsArray.get(h.hitsplats, 0).accurate)))) {
                 return h;
             }
             return new WeightedHit(h.probability, JsArray.concat(JsArray.of(new Hitsplat(firstMax, true)), JsArray.slice(h.hitsplats, 1.0)));
@@ -113,20 +113,20 @@ public class AttackDistribution {
     }
 
     public AttackDistribution firstHitAccurate() {
-        if (Js.length(this.dists) == 0.0) {
+        if (this.dists.size() == 0) {
             return this;
         }
-        HitDistribution firstDist = JsArray.get(this.dists, 0.0);
-        HitDistribution accurateFirstDist = new HitDistribution(JsArray.map(JsArray.filter(firstDist.hits, h -> Js.truthy((JsArray.get(h.hitsplats, 0.0) == null ? null : JsArray.get(h.hitsplats, 0.0).accurate))), h -> new WeightedHit(h.probability, JsArray.concat(h.hitsplats))));
+        HitDistribution firstDist = JsArray.get(this.dists, 0);
+        HitDistribution accurateFirstDist = new HitDistribution(JsArray.map(JsArray.filter(firstDist.hits, h -> Js.truthy((JsArray.get(h.hitsplats, 0) == null ? null : JsArray.get(h.hitsplats, 0).accurate))), h -> new WeightedHit(h.probability, JsArray.concat(h.hitsplats))));
         double totalProbability = D3.sum(accurateFirstDist.hits, h -> h.probability);
         return new AttackDistribution(JsArray.concat(JsArray.of(accurateFirstDist.scaleProbability(1.0 / totalProbability)), JsArray.slice(this.dists, 1.0)));
     }
 
     public AttackDistribution firstHitMinimum(double minimum) {
-        if (Js.length(this.dists) == 0.0) {
+        if (this.dists.size() == 0) {
             return this;
         }
-        HitDistribution newFirstDist = JsArray.get(this.dists, 0.0).transform(h -> HitDistribution.single(1.0, JsArray.<Hitsplat>of(new Hitsplat(Js.max(h.damage, minimum), h.accurate))), new TransformOpts().setTransformInaccurate(false));
+        HitDistribution newFirstDist = JsArray.get(this.dists, 0).transform(h -> HitDistribution.single(1.0, JsArray.<Hitsplat>of(new Hitsplat(Js.max(h.damage, minimum), h.accurate))), new TransformOpts().setTransformInaccurate(false));
         return new AttackDistribution(JsArray.concat(JsArray.of(newFirstDist), JsArray.slice(this.dists, 1.0))).flatten();
     }
 

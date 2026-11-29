@@ -7,7 +7,7 @@ import com.roadtobis.dpscalc.runtime.D3;
 import com.roadtobis.dpscalc.runtime.Js;
 import com.roadtobis.dpscalc.runtime.JsArray;
 import com.roadtobis.dpscalc.runtime.JsNumList;
-import com.roadtobis.dpscalc.runtime.Tuple2;
+import com.roadtobis.dpscalc.tuple.TupleDD;
 import com.roadtobis.dpscalc.types.Monster;
 import com.roadtobis.dpscalc.types.MonsterOffensive;
 import com.roadtobis.dpscalc.types.MonsterSkills;
@@ -86,7 +86,7 @@ public class NPCVsPlayerCalc extends BaseCalc {
         }
         if (this.isWearingJusticiarArmour()) {
             double reduction = 1.0 - bonus / 3000.0;
-            dist = new AttackDistribution(JsArray.<HitDistribution>of(new HitDistribution(JsArray.concat(JsArray.map(JsArray.get(dist.dists, 0.0).hits, h -> new WeightedHit(h.probability, JsArray.map(h.hitsplats, s -> new Hitsplat(Js.trunc(s.damage * reduction), s.accurate))))))));
+            dist = new AttackDistribution(JsArray.<HitDistribution>of(new HitDistribution(JsArray.concat(JsArray.map(JsArray.get(dist.dists, 0).hits, h -> new WeightedHit(h.probability, JsArray.map(h.hitsplats, s -> new Hitsplat(Js.trunc(s.damage * reduction), s.accurate))))))));
         }
         if (this.wearing("Rondache")) {
             dist = dist.transform(HitDistModule.flatAddTransformer(-(2.0)), new TransformOpts().setTransformInaccurate(false));
@@ -113,11 +113,11 @@ public class NPCVsPlayerCalc extends BaseCalc {
         double bonus = this.getPlayerDefensiveBonus();
         double effectiveLevel = this.trackAdd(DetailKey.PLAYER_DEFENCE_ROLL_LEVEL, skills.def, boosts.def);
         double numerator = D3.sum(JsArray.filter(prayers, pr -> pr.factorDefence != null), p -> p.factorDefence.e0 - 100.0);
-        effectiveLevel = this.trackFactor(DetailKey.PLAYER_DEFENCE_ROLL_LEVEL_PRAYER, effectiveLevel, new Tuple2<>(numerator + 100.0, 100.0));
+        effectiveLevel = this.trackFactor(DetailKey.PLAYER_DEFENCE_ROLL_LEVEL_PRAYER, effectiveLevel, new TupleDD(numerator + 100.0, 100.0));
         if (this.isWearingTorags()) {
             double currentHealth = skills.hp + boosts.hp;
             double missingHealth = ((Js.round((skills.hp - currentHealth) / skills.hp * 100.0) / 100.0) * 100.0);
-            effectiveLevel = this.trackFactor(DetailKey.PLAYER_DEFENCE_ROLL_LEVEL_TORAGS, effectiveLevel, new Tuple2<>(100.0 + missingHealth, 100.0));
+            effectiveLevel = this.trackFactor(DetailKey.PLAYER_DEFENCE_ROLL_LEVEL_TORAGS, effectiveLevel, new TupleDD(100.0 + missingHealth, 100.0));
         }
         if ("magic".equals(style)) {
             double effectiveMagicLevel = this.trackAdd(DetailKey.PLAYER_DEFENCE_ROLL_MAGIC_LEVEL, skills.magic, boosts.magic);

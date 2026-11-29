@@ -313,8 +313,20 @@ public final class JsNumList extends AbstractList<Double> implements RandomAcces
         return isHole(v) ? null : v;
     }
 
+    public Double at(int i) {
+        if (i < 0 || i >= n) {
+            return null;
+        }
+        double v = a[i];
+        return isHole(v) ? null : v;
+    }
+
     // Array methods with callbacks, for arrays the converter knows hold numbers. They loop over a JsNumList by its own
     // calls, and leave other lists to JsArray, so JsArray's loops keep the receiver profiles they had.
+
+    public static <R> List<R> map(List<Double> l, Fn0<? extends R> f) {
+        return JsArray.map(l, f);
+    }
 
     public static <R> List<R> map(List<Double> l, Fn1<? super Double, ? extends R> f) {
         if (!(l instanceof JsNumList)) {

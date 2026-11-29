@@ -10,7 +10,7 @@ import com.roadtobis.dpscalc.runtime.Js;
 import com.roadtobis.dpscalc.runtime.JsArray;
 import com.roadtobis.dpscalc.runtime.JsObject;
 import com.roadtobis.dpscalc.runtime.Ref;
-import com.roadtobis.dpscalc.runtime.Tuple2;
+import com.roadtobis.dpscalc.tuple.TupleDD;
 import com.roadtobis.dpscalc.types.Monster;
 import com.roadtobis.dpscalc.types.MonsterDefensive;
 import com.roadtobis.dpscalc.types.MonsterInputsDefenceReductions;
@@ -92,7 +92,7 @@ public final class DefenceReductionModule {
         for (double i = 0.0; i < reductions.dwh; i++) {
             m = newSkills.apply(m, new PartialMonsterSkills().setDef(m.skills.def - Js.trunc(m.skills.def * 3.0 / 10.0)));
         }
-        Fn3<Monster, Double, Tuple2<Double, Double>, Monster> reduceArclight = (monster, iter, $p0) -> {
+        Fn3<Monster, Double, TupleDD, Monster> reduceArclight = (monster, iter, $p0) -> {
             double num = $p0.e0;
             double den = $p0.e1;
             if (iter == 0.0) {
@@ -100,8 +100,8 @@ public final class DefenceReductionModule {
             }
             return newSkills.apply(monster, new PartialMonsterSkills().setAtk(monster.skills.atk - (iter * (Js.trunc(num * baseSkills.atk / den) + 1.0))).setStr(monster.skills.str - (iter * (Js.trunc(num * baseSkills.str / den) + 1.0))).setDef(monster.skills.def - (iter * (Js.trunc(num * baseSkills.def / den) + 1.0))));
         };
-        m = reduceArclight.apply(m, reductions.arclight, JsArray.includes(m.attributes, MonsterAttribute.DEMON) ? new Tuple2<>(2.0, 20.0) : new Tuple2<>(1.0, 20.0));
-        m = reduceArclight.apply(m, reductions.emberlight, JsArray.includes(m.attributes, MonsterAttribute.DEMON) ? new Tuple2<>(3.0, 20.0) : new Tuple2<>(1.0, 20.0));
+        m = reduceArclight.apply(m, reductions.arclight, JsArray.includes(m.attributes, MonsterAttribute.DEMON) ? new TupleDD(2.0, 20.0) : new TupleDD(1.0, 20.0));
+        m = reduceArclight.apply(m, reductions.emberlight, JsArray.includes(m.attributes, MonsterAttribute.DEMON) ? new TupleDD(3.0, 20.0) : new TupleDD(1.0, 20.0));
         for (double i = 0.0; i < reductions.tonalztic; i++) {
             m = newSkills.apply(m, new PartialMonsterSkills().setDef(m.skills.def - Js.trunc(m.skills.magic / 8.0)));
         }

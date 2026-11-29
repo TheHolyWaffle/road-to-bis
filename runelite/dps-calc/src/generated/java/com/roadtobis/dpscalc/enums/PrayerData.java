@@ -3,7 +3,7 @@ package com.roadtobis.dpscalc.enums;
 
 import com.roadtobis.dpscalc.runtime.Js;
 import com.roadtobis.dpscalc.runtime.JsData;
-import com.roadtobis.dpscalc.runtime.Tuple2;
+import com.roadtobis.dpscalc.tuple.TupleDD;
 
 public class PrayerData extends JsData {
     public double renderOrder;
@@ -12,10 +12,10 @@ public class PrayerData extends JsData {
     public double drainRate;
     public String combatStyle;
     public Double magicDamageBonus;
-    public Tuple2<Double, Double> factorAccuracy;
-    public Tuple2<Double, Double> factorStrength;
-    public Tuple2<Double, Double> factorDefence;
-    public Tuple2<Double, Double> factorDefenceMagic;
+    public TupleDD factorAccuracy;
+    public TupleDD factorStrength;
+    public TupleDD factorDefence;
+    public TupleDD factorDefenceMagic;
     public Boolean renderInOther;
 
     public PrayerData copy() {
@@ -89,7 +89,6 @@ public class PrayerData extends JsData {
     }
 
     @Override
-    @SuppressWarnings("unchecked")
     public PrayerData set(String k, Object v) {
         switch (k) {
             case "renderOrder":
@@ -117,19 +116,19 @@ public class PrayerData extends JsData {
                 own(k);
                 return this;
             case "factorAccuracy":
-                this.factorAccuracy = (Tuple2<Double, Double>) v;
+                this.factorAccuracy = (TupleDD) v;
                 own(k);
                 return this;
             case "factorStrength":
-                this.factorStrength = (Tuple2<Double, Double>) v;
+                this.factorStrength = (TupleDD) v;
                 own(k);
                 return this;
             case "factorDefence":
-                this.factorDefence = (Tuple2<Double, Double>) v;
+                this.factorDefence = (TupleDD) v;
                 own(k);
                 return this;
             case "factorDefenceMagic":
-                this.factorDefenceMagic = (Tuple2<Double, Double>) v;
+                this.factorDefenceMagic = (TupleDD) v;
                 own(k);
                 return this;
             case "renderInOther":
@@ -177,25 +176,25 @@ public class PrayerData extends JsData {
         return this;
     }
 
-    public PrayerData setFactorAccuracy(Tuple2<Double, Double> v) {
+    public PrayerData setFactorAccuracy(TupleDD v) {
         this.factorAccuracy = v;
         own("factorAccuracy");
         return this;
     }
 
-    public PrayerData setFactorStrength(Tuple2<Double, Double> v) {
+    public PrayerData setFactorStrength(TupleDD v) {
         this.factorStrength = v;
         own("factorStrength");
         return this;
     }
 
-    public PrayerData setFactorDefence(Tuple2<Double, Double> v) {
+    public PrayerData setFactorDefence(TupleDD v) {
         this.factorDefence = v;
         own("factorDefence");
         return this;
     }
 
-    public PrayerData setFactorDefenceMagic(Tuple2<Double, Double> v) {
+    public PrayerData setFactorDefenceMagic(TupleDD v) {
         this.factorDefenceMagic = v;
         own("factorDefenceMagic");
         return this;

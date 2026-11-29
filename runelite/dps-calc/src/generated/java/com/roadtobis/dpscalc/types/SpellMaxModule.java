@@ -16,7 +16,7 @@ public final class SpellMaxModule {
         if (!Js.truthy(spell.element)) {
             return spell.max_hit;
         }
-        String spellClass = JsArray.get(Js.split(spell.name, " "), 1.0);
+        String spellClass = JsArray.get(Js.split(spell.name, " "), 1);
         double magicLevel = player.skills.magic;
         double max = 0.0;
         $switch0: {

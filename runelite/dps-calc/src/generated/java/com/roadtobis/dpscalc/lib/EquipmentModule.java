@@ -139,7 +139,7 @@ public final class EquipmentModule {
 
     public static double ammoApplicability(Double weaponId, Double ammoId) {
         List<Double> validAmmo = EquipmentModule.ammoForRangedWeapons.get(Js.key(Js.or(weaponId, () -> -(1.0))));
-        if (validAmmo == null || Js.length(validAmmo) == 0.0) {
+        if (validAmmo == null || validAmmo.size() == 0) {
             return AmmoApplicability.ALLOWED;
         }
         if (ammoId != null && JsArray.includes(validAmmo, ammoId)) {
