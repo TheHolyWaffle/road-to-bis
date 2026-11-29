@@ -33,7 +33,10 @@ From `runelite/dps-calc/bench/results.jsonl`, on the golden cases' loadouts:
 ## Status
 
 - Running workers:
-  - none
+  - `dps-java-perf/prim`: [primitive numbers in TTK](mcp:launch:20d3fd1c9112a48509d21482eb9183fc1f902a0e3239f5f5814df6ef69ee4529),
+    for int locals and indexes, primitive number tuple elements and optional number caches, with register promotion as a stretch.
+  - `dps-java-perf/numlist`: [number arrays over double[]](mcp:launch:40a37ea2d9c3f484d705a8b246a8218abf9554efd191246bd486a859ee484d7d),
+    for primitive-backed `number[]` with primitive `includes` and reads.
 - Coordinator thread: `mcp:launch:3fe7fe51389b379ec3362a05ae74fb0daf63e021f8e5c26a997763ba4c6ac5e6`. Workers notify it via
   `t3_thread_send` (mode queue). Heartbeat `scheduled-task:9df302ec-2c01-4222-91ad-7e6e54c2c1a1` every 10 min is the fallback.
 - The main thread works on `dpsUs`/`dpsKb` (the optimizer step).
