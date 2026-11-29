@@ -1,0 +1,44 @@
+runelite/dps-calc/bench/results.jsonl
+  h_7743ecf5462a7a 37
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/UtilsModule.java
+  h_7743ecf5462a7a 168
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/AttackDistribution.java
+  h_7743ecf5462a7a 101,104-105,107,116,119-120,126,129
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/BaseCalc.java
+  h_7743ecf5462a7a 613,616
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/EquipmentModule.java
+  h_7743ecf5462a7a 141
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/MonstersModule.java
+  h_7743ecf5462a7a 37
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/NPCVsPlayerCalc.java
+  h_7743ecf5462a7a 88
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/PlayerVsNPCCalc.java
+  h_7743ecf5462a7a 1203-1207,1210,1443,1704,1721,1778,1784,1796,1807,1824
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/WeightedHit.java
+  h_7743ecf5462a7a 30,34-35
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/dists/ClawsModule.java
+  h_7743ecf5462a7a 33-34,40,61-62,68,90-92,95,103-104
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/scaling/PhasesModule.java
+  h_7743ecf5462a7a 27
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/types/SpellMaxModule.java
+  h_7743ecf5462a7a 19
+runelite/dps-calc/src/main/java/com/roadtobis/dpscalc/runtime/Float64Array.java
+  h_7743ecf5462a7a 85-124
+runelite/dps-calc/src/main/java/com/roadtobis/dpscalc/runtime/JsArray.java
+  h_7743ecf5462a7a 123-137
+tools/ts-to-java/__tests__/fixtures/int-locals.ts
+  h_7743ecf5462a7a 1-38
+tools/ts-to-java/converter.ts
+  h_7743ecf5462a7a 1283,1286,1430-1434,1438-1439,1441,1444,1607-1615,1933-1937,2150-2151,2194-2195,2245-2377,2772-2774,2821-2825
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "028b7ed14cf05ff9317b24dd7a7f7f903cdd8410",
+  "prompts": {},
+  "humans": {
+    "h_7743ecf5462a7a": {
+      "author": "bert.degeyter <787914+TheHolyWaffle@users.noreply.github.com>"
+    }
+  }
+}
