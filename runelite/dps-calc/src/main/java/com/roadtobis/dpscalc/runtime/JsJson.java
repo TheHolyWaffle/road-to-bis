@@ -3,6 +3,7 @@ package com.roadtobis.dpscalc.runtime;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.lang.reflect.ParameterizedType;
@@ -11,10 +12,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -37,20 +36,7 @@ public final class JsJson {
 
     private static final Map<String, Object> CACHE = new ConcurrentHashMap<>();
 
-    /** A data class's field and the key it holds, as the same string the generated code uses. */
-    private static final class Slot {
-        final String key;
-        final Field field;
-
-        Slot(String key, Field field) {
-            this.key = key;
-            this.field = field;
-        }
-    }
-
-    private static final Map<Class<?>, Map<String, Slot>> FIELDS = new ConcurrentHashMap<>();
-    private static final Map<Class<?>, java.util.Optional<Type>> REST_TYPES = new ConcurrentHashMap<>();
-    private static final Map<Class<?>, java.lang.reflect.Constructor<?>> CONSTRUCTORS = new ConcurrentHashMap<>();
+    private static final Map<Type, Reader> READERS = new ConcurrentHashMap<>();
 
     @SuppressWarnings("unchecked")
     public static <T> T load(String resource, As<T> as) {
@@ -92,7 +78,7 @@ public final class JsJson {
 
     private static Object parse(String text, Type type, String where) {
         Parser p = new Parser(text, where);
-        Object v = p.value(type, "$");
+        Object v = readerOf(type).read(p);
         p.ws();
         if (p.i != text.length()) {
             throw p.error("text after the value");
@@ -100,10 +86,358 @@ public final class JsJson {
         return v;
     }
 
+    /** How to read a value of one Java type, worked out once per type. */
+    private abstract static class Reader {
+        final Type type;
+
+        Reader(Type type) {
+            this.type = type;
+        }
+
+        /** Reads a value at the parser's position, which is past any whitespace. */
+        abstract Object value(Parser p, char c);
+
+        final Object read(Parser p) {
+            char c = p.peek();
+            if (c == 'n' && p.literal("null")) {
+                return null;
+            }
+            return value(p, c);
+        }
+
+        final IllegalStateException mismatch(Parser p) {
+            return p.error(p.at() + " isn't a " + type.getTypeName());
+        }
+    }
+
+    /** A reader for a type that may refer to itself, resolved when first used. */
+    private static final class Lazy {
+        private final Type type;
+        private Reader reader;
+
+        Lazy(Type type) {
+            this.type = type;
+        }
+
+        Reader get() {
+            Reader r = reader;
+            if (r == null) {
+                r = readerOf(type);
+                reader = r;
+            }
+            return r;
+        }
+    }
+
+    private static Reader readerOf(Type type) {
+        Reader r = READERS.get(type);
+        if (r == null) {
+            r = newReader(type);
+            Reader had = READERS.putIfAbsent(type, r);
+            if (had != null) {
+                r = had;
+            }
+        }
+        return r;
+    }
+
+    private static Reader newReader(Type type) {
+        Class<?> raw = rawClass(type);
+        if (raw == Object.class) {
+            return new Reader(type) {
+                @Override
+                Object value(Parser p, char c) {
+                    return p.untyped(false);
+                }
+            };
+        }
+        if (raw == Double.class || raw == double.class) {
+            return new Reader(type) {
+                @Override
+                Object value(Parser p, char c) {
+                    if (c != '-' && (c < '0' || c > '9')) {
+                        throw mismatch(p);
+                    }
+                    return p.number();
+                }
+            };
+        }
+        if (raw == String.class) {
+            return new Reader(type) {
+                @Override
+                Object value(Parser p, char c) {
+                    if (c != '"') {
+                        throw mismatch(p);
+                    }
+                    return p.string();
+                }
+            };
+        }
+        if (raw == Boolean.class || raw == boolean.class) {
+            return new Reader(type) {
+                @Override
+                Object value(Parser p, char c) {
+                    if (p.literal("true")) {
+                        return true;
+                    }
+                    if (p.literal("false")) {
+                        return false;
+                    }
+                    throw mismatch(p);
+                }
+            };
+        }
+        if (List.class.isAssignableFrom(raw)) {
+            return new ListReader(type);
+        }
+        if (Map.class.isAssignableFrom(raw)) {
+            return new MapReader(type);
+        }
+        if (JsData.class.isAssignableFrom(raw)) {
+            return new DataReader(type, raw.asSubclass(JsData.class));
+        }
+        if (raw == Tuple2.class || raw == Tuple3.class || raw == Tuple4.class) {
+            return new TupleReader(type, raw);
+        }
+        throw new IllegalStateException("Can't read JSON as " + type.getTypeName());
+    }
+
+    private static final class ListReader extends Reader {
+        final Lazy elem;
+
+        ListReader(Type type) {
+            super(type);
+            elem = new Lazy(typeArg(type, 0));
+        }
+
+        @Override
+        Object value(Parser p, char c) {
+            if (c != '[') {
+                throw mismatch(p);
+            }
+            Reader r = elem.get();
+            List<Object> out = new ArrayList<>();
+            p.i++;
+            if (p.peek() == ']') {
+                p.i++;
+                return out;
+            }
+            for (;;) {
+                p.push(out.size());
+                out.add(r.read(p));
+                p.pop();
+                if (p.next(']')) {
+                    return out;
+                }
+            }
+        }
+    }
+
+    private static final class MapReader extends Reader {
+        final boolean numberKeys;
+        final Lazy value;
+
+        MapReader(Type type) {
+            super(type);
+            numberKeys = typeArg(type, 0) == Double.class;
+            value = new Lazy(typeArg(type, 1));
+        }
+
+        @Override
+        Object value(Parser p, char c) {
+            if (c != '{') {
+                throw mismatch(p);
+            }
+            Reader r = value.get();
+            Map<Object, Object> out = new JsRecord<>();
+            p.i++;
+            if (p.peek() == '}') {
+                p.i++;
+                return out;
+            }
+            for (;;) {
+                String name = p.key();
+                p.push(name);
+                out.put(numberKeys ? (Object) Js.key(Double.parseDouble(name)) : name, r.read(p));
+                p.pop();
+                if (p.next('}')) {
+                    return out;
+                }
+            }
+        }
+    }
+
+    /** A data class's field and the key it holds, as the same string the generated code uses. */
+    private static final class Slot {
+        final String key;
+        final int index;
+        final boolean primitive;
+        final Lazy reader;
+
+        Slot(String key, int index, Field f) {
+            this.key = key;
+            this.index = index;
+            primitive = f.getType().isPrimitive();
+            reader = new Lazy(f.getGenericType());
+        }
+    }
+
+    private static final class DataReader extends Reader {
+        final Constructor<? extends JsData> constructor;
+        final Map<String, Slot> slots = new HashMap<>();
+        /** The required fields in declaration order, which a file that leaves them out marks absent. */
+        final String[] required;
+        final int[] requiredSlot;
+        final Lazy rest;
+
+        DataReader(Type type, Class<? extends JsData> cls) {
+            super(type);
+            try {
+                constructor = cls.getDeclaredConstructor();
+            } catch (NoSuchMethodException e) {
+                throw new IllegalStateException(e);
+            }
+            Type restType = null;
+            for (Field f : cls.getFields()) {
+                if (Modifier.isStatic(f.getModifiers())) {
+                    continue;
+                }
+                String n = f.getName();
+                if (n.equals("$rest")) {
+                    restType = typeArg(f.getGenericType(), 1);
+                    continue;
+                }
+                String k = n.endsWith("_") ? n.substring(0, n.length() - 1).intern() : n;
+                slots.put(k, new Slot(k, slots.size(), f));
+            }
+            rest = restType == null ? null : new Lazy(restType);
+            JsData o = instance();
+            List<String> req = new ArrayList<>();
+            List<Integer> reqSlot = new ArrayList<>();
+            for (String k : o.fields()) {
+                if (!o.optional(k)) {
+                    Slot s = slots.get(k);
+                    req.add(k);
+                    reqSlot.add(s == null ? -1 : s.index);
+                }
+            }
+            required = req.toArray(JsObject.NONE);
+            requiredSlot = new int[req.size()];
+            for (int i = 0; i < requiredSlot.length; i++) {
+                requiredSlot[i] = reqSlot.get(i);
+            }
+        }
+
+        JsData instance() {
+            try {
+                return constructor.newInstance();
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException(e);
+            }
+        }
+
+        @Override
+        Object value(Parser p, char c) {
+            if (c != '{') {
+                throw mismatch(p);
+            }
+            JsData o = instance();
+            long[] seen = new long[(slots.size() + 63) >> 6];
+            p.i++;
+            if (p.peek() == '}') {
+                p.i++;
+            } else {
+                for (;;) {
+                    member(p, o, seen);
+                    if (p.next('}')) {
+                        break;
+                    }
+                }
+            }
+            for (int i = 0; i < required.length; i++) {
+                int s = requiredSlot[i];
+                if (s < 0 || (seen[s >> 6] & 1L << s) == 0) {
+                    o.absent(required[i]);
+                }
+            }
+            return o;
+        }
+
+        private void member(Parser p, JsData o, long[] seen) {
+            String name = p.key();
+            p.push(name);
+            Slot slot = slots.get(name);
+            if (slot == null) {
+                if (rest == null) {
+                    p.untyped(true);
+                } else {
+                    o.set(name, rest.get().read(p));
+                }
+            } else {
+                seen[slot.index >> 6] |= 1L << slot.index;
+                Object v = slot.reader.get().read(p);
+                if (v != null || !slot.primitive) {
+                    o.set(slot.key, v);
+                }
+            }
+            p.pop();
+        }
+    }
+
+    private static final class TupleReader extends Reader {
+        final Class<?> raw;
+        final Lazy[] elems;
+
+        TupleReader(Type type, Class<?> raw) {
+            super(type);
+            this.raw = raw;
+            int n = raw == Tuple2.class ? 2 : raw == Tuple3.class ? 3 : 4;
+            elems = new Lazy[n];
+            for (int i = 0; i < n; i++) {
+                elems[i] = new Lazy(typeArg(type, i));
+            }
+        }
+
+        @Override
+        Object value(Parser p, char c) {
+            if (c != '[') {
+                throw mismatch(p);
+            }
+            int n = elems.length;
+            List<Object> xs = new ArrayList<>();
+            p.i++;
+            if (p.peek() == ']') {
+                p.i++;
+            } else {
+                for (;;) {
+                    if (xs.size() == n) {
+                        throw p.error(p.at() + " has more than " + n + " elements");
+                    }
+                    p.push(xs.size());
+                    xs.add(elems[xs.size()].get().read(p));
+                    p.pop();
+                    if (p.next(']')) {
+                        break;
+                    }
+                }
+            }
+            Class<?>[] params = new Class<?>[xs.size()];
+            Arrays.fill(params, Object.class);
+            try {
+                return raw.getConstructor(params).newInstance(xs.toArray());
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException(p.at() + ": a tuple of " + xs.size() + " elements", e);
+            }
+        }
+    }
+
     private static final class Parser {
         final String s;
         final String where;
         int i;
+        /** Where the value being read is, as keys and array indices, for error messages. */
+        private Object[] path = new Object[16];
+        private int depth;
 
         Parser(String s, String where) {
             this.s = s;
@@ -112,6 +446,30 @@ public final class JsJson {
 
         IllegalStateException error(String message) {
             return new IllegalStateException(where + " at offset " + i + ": " + message);
+        }
+
+        void push(Object k) {
+            if (depth == path.length) {
+                path = Arrays.copyOf(path, depth * 2);
+            }
+            path[depth++] = k;
+        }
+
+        void pop() {
+            depth--;
+        }
+
+        String at() {
+            StringBuilder sb = new StringBuilder("$");
+            for (int d = 0; d < depth; d++) {
+                Object k = path[d];
+                if (k instanceof Integer) {
+                    sb.append('[').append(k).append(']');
+                } else {
+                    sb.append('.').append(k);
+                }
+            }
+            return sb.toString();
         }
 
         void ws() {
@@ -139,6 +497,27 @@ public final class JsJson {
             i++;
         }
 
+        /** After an element or member: true at the closing bracket, which it consumes, and false after a comma. */
+        boolean next(char close) {
+            char c = peek();
+            if (c == ',') {
+                i++;
+                return false;
+            }
+            expect(close);
+            return true;
+        }
+
+        /** An object's key and the colon after it. */
+        String key() {
+            if (peek() != '"') {
+                throw error("expected a key");
+            }
+            String name = string();
+            expect(':');
+            return name;
+        }
+
         boolean literal(String word) {
             if (s.startsWith(word, i)) {
                 i += word.length();
@@ -147,132 +526,8 @@ public final class JsJson {
             return false;
         }
 
-        Object value(Type type, String at) {
-            char c = peek();
-            if (literal("null")) {
-                return null;
-            }
-            Class<?> raw = rawClass(type);
-            if (raw == Object.class) {
-                return untyped(at, false);
-            }
-            if (raw == Double.class || raw == double.class) {
-                if (c != '-' && (c < '0' || c > '9')) {
-                    throw mismatch(type, at);
-                }
-                return number();
-            }
-            if (raw == String.class) {
-                if (c != '"') {
-                    throw mismatch(type, at);
-                }
-                return string();
-            }
-            if (raw == Boolean.class || raw == boolean.class) {
-                if (literal("true")) {
-                    return true;
-                }
-                if (literal("false")) {
-                    return false;
-                }
-                throw mismatch(type, at);
-            }
-            if (List.class.isAssignableFrom(raw)) {
-                if (c != '[') {
-                    throw mismatch(type, at);
-                }
-                Type elem = typeArg(type, 0);
-                List<Object> out = new ArrayList<>();
-                array(() -> out.add(value(elem, at + "[" + out.size() + "]")));
-                return out;
-            }
-            if (Map.class.isAssignableFrom(raw)) {
-                if (c != '{') {
-                    throw mismatch(type, at);
-                }
-                boolean numberKeys = typeArg(type, 0) == Double.class;
-                Type v = typeArg(type, 1);
-                Map<Object, Object> out = new JsRecord<>();
-                object(name -> out.put(numberKeys ? (Object) Js.key(Double.parseDouble(name)) : name, value(v, at + "." + name)));
-                return out;
-            }
-            if (JsData.class.isAssignableFrom(raw)) {
-                if (c != '{') {
-                    throw mismatch(type, at);
-                }
-                return data(raw.asSubclass(JsData.class), at);
-            }
-            if (raw == Tuple2.class || raw == Tuple3.class || raw == Tuple4.class) {
-                if (c != '[') {
-                    throw mismatch(type, at);
-                }
-                return tuple(type, raw, at);
-            }
-            throw new IllegalStateException(at + ": can't read JSON as " + type.getTypeName());
-        }
-
-        IllegalStateException mismatch(Type type, String at) {
-            return error(at + " isn't a " + type.getTypeName());
-        }
-
-        JsData data(Class<? extends JsData> cls, String at) {
-            JsData o;
-            try {
-                o = (JsData) CONSTRUCTORS.computeIfAbsent(cls, c -> {
-                    try {
-                        return c.getDeclaredConstructor();
-                    } catch (NoSuchMethodException e) {
-                        throw new IllegalStateException(e);
-                    }
-                }).newInstance();
-            } catch (ReflectiveOperationException e) {
-                throw new IllegalStateException(e);
-            }
-            Map<String, Slot> fields = fieldsOf(cls);
-            Type rest = restType(cls);
-            Set<String> seen = new HashSet<>();
-            object(name -> {
-                seen.add(name);
-                Slot slot = fields.get(name);
-                Field f = slot == null ? null : slot.field;
-                if (f == null && rest == null) {
-                    untyped(at + "." + name, true);
-                    return;
-                }
-                Object v = value(f != null ? f.getGenericType() : rest, at + "." + name);
-                if (v == null && f != null && f.getType().isPrimitive()) {
-                    return;
-                }
-                o.set(f != null ? slot.key : name, v);
-            });
-            for (String k : o.fields()) {
-                if (!seen.contains(k) && !o.optional(k)) {
-                    o.absent(k);
-                }
-            }
-            return o;
-        }
-
-        Object tuple(Type type, Class<?> raw, String at) {
-            int n = raw == Tuple2.class ? 2 : raw == Tuple3.class ? 3 : 4;
-            List<Object> xs = new ArrayList<>();
-            array(() -> {
-                if (xs.size() == n) {
-                    throw error(at + " has more than " + n + " elements");
-                }
-                xs.add(value(typeArg(type, xs.size()), at + "[" + xs.size() + "]"));
-            });
-            Class<?>[] params = new Class<?>[xs.size()];
-            Arrays.fill(params, Object.class);
-            try {
-                return raw.getConstructor(params).newInstance(xs.toArray());
-            } catch (ReflectiveOperationException e) {
-                throw new IllegalStateException(at + ": a tuple of " + xs.size() + " elements", e);
-            }
-        }
-
         /** A value whose Java type is Object: a number, string, boolean or array as JavaScript has them. */
-        Object untyped(String at, boolean skip) {
+        Object untyped(boolean skip) {
             char c = peek();
             if (literal("null")) {
                 return null;
@@ -288,56 +543,39 @@ public final class JsJson {
             }
             if (c == '[') {
                 List<Object> out = new ArrayList<>();
-                array(() -> out.add(untyped(at + "[" + out.size() + "]", skip)));
-                return out;
+                i++;
+                if (peek() == ']') {
+                    i++;
+                    return out;
+                }
+                for (;;) {
+                    push(out.size());
+                    out.add(untyped(skip));
+                    pop();
+                    if (next(']')) {
+                        return out;
+                    }
+                }
             }
             if (c == '{') {
                 if (!skip) {
-                    throw error(at + " is an object where the type doesn't say which class it is");
+                    throw error(at() + " is an object where the type doesn't say which class it is");
                 }
-                object(name -> untyped(at + "." + name, true));
-                return null;
+                i++;
+                if (peek() == '}') {
+                    i++;
+                    return null;
+                }
+                for (;;) {
+                    push(key());
+                    untyped(true);
+                    pop();
+                    if (next('}')) {
+                        return null;
+                    }
+                }
             }
             return number();
-        }
-
-        void array(Runnable element) {
-            expect('[');
-            if (peek() == ']') {
-                i++;
-                return;
-            }
-            for (;;) {
-                element.run();
-                if (peek() == ',') {
-                    i++;
-                    continue;
-                }
-                expect(']');
-                return;
-            }
-        }
-
-        void object(java.util.function.Consumer<String> member) {
-            expect('{');
-            if (peek() == '}') {
-                i++;
-                return;
-            }
-            for (;;) {
-                if (peek() != '"') {
-                    throw error("expected a key");
-                }
-                String name = string();
-                expect(':');
-                member.accept(name);
-                if (peek() == ',') {
-                    i++;
-                    continue;
-                }
-                expect('}');
-                return;
-            }
         }
 
         /** JSON's number grammar is a subset of Java's, and both round the decimal to the nearest double. */
@@ -409,34 +647,6 @@ public final class JsJson {
                 start = i;
             }
         }
-    }
-
-    /** The public fields of a data class by the key they hold: the field's name, less the `_` added to a Java keyword. */
-    private static Map<String, Slot> fieldsOf(Class<?> cls) {
-        return FIELDS.computeIfAbsent(cls, c -> {
-            Map<String, Slot> m = new HashMap<>();
-            for (Field f : c.getFields()) {
-                if (Modifier.isStatic(f.getModifiers()) || f.getName().equals("$rest")) {
-                    continue;
-                }
-                String n = f.getName();
-                String k = n.endsWith("_") ? n.substring(0, n.length() - 1).intern() : n;
-                m.put(k, new Slot(k, f));
-            }
-            return m;
-        });
-    }
-
-    /** The value type of a data class's index signature, if it has one. */
-    private static Type restType(Class<?> cls) {
-        return REST_TYPES.computeIfAbsent(cls, c -> {
-            for (Field f : c.getFields()) {
-                if (f.getName().equals("$rest")) {
-                    return java.util.Optional.of(typeArg(f.getGenericType(), 1));
-                }
-            }
-            return java.util.Optional.empty();
-        }).orElse(null);
     }
 
     private static Class<?> rawClass(Type t) {
