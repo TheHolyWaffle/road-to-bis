@@ -41,6 +41,8 @@ From `runelite/dps-calc/bench/results.jsonl`, on the golden cases' loadouts:
   `t3_thread_send` (mode queue). Heartbeat `scheduled-task:9df302ec-2c01-4222-91ad-7e6e54c2c1a1` every 10 min is the fallback.
 - The main thread works on `dpsUs`/`dpsKb` (the optimizer step).
 - 2026-11-29 10:23–11:31: the account's usage limit paused both workers and the main thread; T3 resumed them all.
+  Both workers then stalled mid-response at 11:32, still showing "running" with no new items, and were restarted at
+  12:33. A heartbeat should treat a running worker with no new items for 20+ minutes as stalled.
 
 ## Landed
 
