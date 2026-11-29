@@ -5,7 +5,7 @@ import com.roadtobis.dpscalc.runtime.D3;
 import com.roadtobis.dpscalc.runtime.Fn1;
 import com.roadtobis.dpscalc.runtime.Js;
 import com.roadtobis.dpscalc.runtime.JsArray;
-import com.roadtobis.dpscalc.runtime.JsMap;
+import com.roadtobis.dpscalc.runtime.JsNumberMap;
 import java.util.List;
 
 public class AttackDistribution {
@@ -75,10 +75,10 @@ public class AttackDistribution {
 
     public List<AttackDistributionAsHistogram> asHistogram(boolean hideMisses) {
         HitDistribution dist = this.getSingleHitsplat();
-        JsMap<Double, Double> hitMap = new JsMap<>();
+        JsNumberMap hitMap = new JsNumberMap();
         JsArray.forEach(dist.hits, h -> {
             if (!hideMisses || h.anyAccurate()) {
-                hitMap.put(h.getSum(), (Js.or(hitMap.get(h.getSum()), 0.0)) + h.probability);
+                hitMap.set(h.getSum(), (hitMap.getOrFalsy(h.getSum(), 0.0)) + h.probability);
             }
         });
         List<AttackDistributionAsHistogram> ret = JsArray.<AttackDistributionAsHistogram>of();

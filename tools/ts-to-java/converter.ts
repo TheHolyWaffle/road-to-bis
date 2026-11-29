@@ -587,6 +587,14 @@ export class Converter {
     return this.isLibType(t, 'Map', 'ReadonlyMap');
   }
 
+  /** A `Map<number, number>`, which is a JsNumberMap storing its keys and values unboxed. */
+  private isNumberMap(t: T.Type) {
+    const n = this.nonNullable(t);
+    if (!this.isMap(n)) return false;
+    const plain = (x: T.Type) => this.isNum(x) && !this.parts(x).some((p) => (p.flags & ts.TypeFlags.EnumLike) !== 0);
+    return this.typeArgs(n).every(plain);
+  }
+
   private isFloat64Array(t: T.Type) {
     return this.isLibType(t, 'Float64Array');
   }
@@ -724,6 +732,7 @@ export class Converter {
     if (this.isFloat64Array(n)) return this.rt('Float64Array');
     if (this.isAssetType(n)) return 'String';
     if (this.checker.isArrayType(n) || this.isListTuple(n)) return `${this.use('java.util.List')}<${this.jtype(this.typeArgs(n)[0], at, true)}>`;
+    if (this.isNumberMap(n)) return this.rt('JsNumberMap');
     if (this.isMap(n)) {
       const [k, v] = this.typeArgs(n);
       return `${this.rt('JsMap')}<${this.jtype(k, at, true)}, ${this.jtype(v, at, true)}>`;
@@ -1712,6 +1721,16 @@ export class Converter {
   }
 
   /** Whether evaluating the expression twice is safe and cheap. */
+  /** The map and key of `m.get(k)` on a JsNumberMap, when the default it is or'd with is a number. */
+  private numberMapGet(e: T.Expression, dflt: T.Expression): [string, string] | null {
+    let c = e;
+    while (ts.isParenthesizedExpression(c)) c = c.expression;
+    if (!ts.isCallExpression(c) || !ts.isPropertyAccessExpression(c.expression) || c.expression.name.text !== 'get'
+      || c.expression.questionDotToken || c.arguments.length !== 1 || !this.isNumberMap(this.typeOf(c.expression.expression))
+      || !this.isNum(this.typeOf(dflt))) return null;
+    return [this.paren(c.expression.expression), this.expr(c.arguments[0])];
+  }
+
   private isPure(e: T.Expression): boolean {
     if (this.subst.has(e)) return true;
     if (ts.isIdentifier(e) || e.kind === ts.SyntaxKind.ThisKeyword || ts.isLiteralExpression(e)) return true;
@@ -2298,10 +2317,14 @@ export class Converter {
           if (!r.startsWith('() ->')) return `${this.rt('Js')}.and(${this.expr(e.left)}, () -> ${r})`;
           return `${this.rt('Js')}.and(${this.expr(e.left)}, ${r})`;
         }
+        const fromMap = this.numberMapGet(e.left, e.right);
+        if (fromMap && !r.startsWith('() ->')) return `${fromMap[0]}.getOrFalsy(${fromMap[1]}, ${r})`;
         return `${this.rt('Js')}.or(${this.expr(e.left)}, ${r})`;
       }
       case ts.SyntaxKind.QuestionQuestionToken: {
         const r = this.isPure(e.right) || ts.isLiteralExpression(e.right) ? this.expr(e.right, expected) : `() -> ${this.expr(e.right, expected)}`;
+        const fromMap = this.numberMapGet(e.left, e.right);
+        if (fromMap && !r.startsWith('() ->')) return `${fromMap[0]}.getOr(${fromMap[1]}, ${r})`;
         return `${this.rt('Js')}.coalesce(${this.expr(e.left)}, ${r})`;
       }
       case ts.SyntaxKind.PlusToken:
@@ -2571,7 +2594,7 @@ export class Converter {
     const args = e.arguments ?? [];
     if (ts.isIdentifier(e.expression)) {
       const n = e.expression.text;
-      if (n === 'Map' && !args.length) return `new ${this.rt('JsMap')}<>()`;
+      if (n === 'Map' && !args.length) return this.isNumberMap(this.typeOf(e)) ? `new ${this.rt('JsNumberMap')}()` : `new ${this.rt('JsMap')}<>()`;
       if (n === 'Error') return `${this.rt('Js')}.error(${args.length ? this.expr(args[0]) : '""'})`;
       if (n === 'Array' && this.libDecl(e.expression)) return this.newArray(e, args);
     }
@@ -2800,6 +2823,15 @@ export class Converter {
     }
     if (name === 'toString' && !a.length && this.parts(ot).every((p) => this.isStr(p) || this.isNum(p) || this.isBool(p))) {
       return `${Js()}.str(${this.expr(objNode)})`;
+    }
+    if (this.isNumberMap(ot)) {
+      switch (name) {
+        case 'has': return `${obj()}.has(${this.expr(a[0])})`;
+        case 'set':
+          if (valueUsed) this.fail(e, 'Map.set used as a value');
+          return `${obj()}.set(${this.args(a, sig)})`;
+        default: break;
+      }
     }
     if (this.isMap(ot)) {
       switch (name) {

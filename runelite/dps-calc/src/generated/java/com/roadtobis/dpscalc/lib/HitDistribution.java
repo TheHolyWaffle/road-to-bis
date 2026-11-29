@@ -6,6 +6,7 @@ import com.roadtobis.dpscalc.runtime.Fn1;
 import com.roadtobis.dpscalc.runtime.Js;
 import com.roadtobis.dpscalc.runtime.JsArray;
 import com.roadtobis.dpscalc.runtime.JsMap;
+import com.roadtobis.dpscalc.runtime.JsNumberMap;
 import com.roadtobis.dpscalc.runtime.Tuple2;
 import java.math.BigInteger;
 import java.util.List;
@@ -96,16 +97,16 @@ public class HitDistribution {
 
     public HitDistribution cumulative() {
         HitDistribution d = new HitDistribution(JsArray.<WeightedHit>of());
-        JsMap<Double, Double> acc = new JsMap<>();
+        JsNumberMap acc = new JsNumberMap();
         var $a0 = this.hits;
         for (int $i1 = 0; $i1 < $a0.size(); $i1++) {
             WeightedHit hit = $a0.get($i1);
             double key = hit.anyAccurate() ? hit.getSum() : (double) ~Js.toInt32(hit.getSum());
             Double prev = acc.get(key);
             if (prev == null) {
-                acc.put(key, hit.probability);
+                acc.set(key, hit.probability);
             } else {
-                acc.put(key, prev + hit.probability);
+                acc.set(key, prev + hit.probability);
             }
         }
         for (Map.Entry<Double, Double> $e2 : acc.entrySet()) {
@@ -147,7 +148,7 @@ public class HitDistribution {
             });
         });
         List<Tuple2<WeightedHit, Double>> d = JsArray.<Tuple2<WeightedHit, Double>>of();
-        JsMap<Double, Double> acc = new JsMap<>();
+        JsNumberMap acc = new JsNumberMap();
         var $a1 = hits;
         for (int $i2 = 0; $i2 < $a1.size(); $i2++) {
             Tuple2<WeightedHit, Double> $x3 = $a1.get($i2);
@@ -156,9 +157,9 @@ public class HitDistribution {
             double key = (double) ((Js.toInt32(wh.getSum()) & 0xFFFFFF) | (Js.toInt32(delay) << 24));
             Double prev = acc.get(key);
             if (prev == null) {
-                acc.put(key, wh.probability);
+                acc.set(key, wh.probability);
             } else {
-                acc.put(key, prev + wh.probability);
+                acc.set(key, prev + wh.probability);
             }
         }
         for (Map.Entry<Double, Double> $e4 : acc.entrySet()) {

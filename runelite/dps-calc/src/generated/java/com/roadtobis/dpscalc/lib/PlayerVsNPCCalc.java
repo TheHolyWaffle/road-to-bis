@@ -18,7 +18,7 @@ import com.roadtobis.dpscalc.runtime.Fn1;
 import com.roadtobis.dpscalc.runtime.Fn3;
 import com.roadtobis.dpscalc.runtime.Js;
 import com.roadtobis.dpscalc.runtime.JsArray;
-import com.roadtobis.dpscalc.runtime.JsMap;
+import com.roadtobis.dpscalc.runtime.JsNumberMap;
 import com.roadtobis.dpscalc.runtime.JsObject;
 import com.roadtobis.dpscalc.runtime.JsRecord;
 import com.roadtobis.dpscalc.runtime.Tuple2;
@@ -1721,9 +1721,9 @@ public class PlayerVsNPCCalc extends BaseCalc {
         return $u2 -> JsArray.<Tuple2<Double, Double>>of(new Tuple2<>(1.0, baseSpeed));
     }
 
-    public JsMap<Double, Double> getTtkDistribution() {
+    public JsNumberMap getTtkDistribution() {
         if (this.getDistribution().getExpectedDamage() == 0.0) {
-            return new JsMap<>();
+            return new JsNumberMap();
         }
         double speed = this.getAttackSpeed();
         double iterMax = ConstantsModule.TTK_DIST_MAX_ITER_ROUNDS * speed;
@@ -1738,7 +1738,7 @@ public class PlayerVsNPCCalc extends BaseCalc {
         Float64Array tickHpsRoot = new Float64Array(h * w);
         List<Float64Array> tickHps = JsArray.map(D3.range(0.0, h), i -> tickHpsRoot.subarray(w * i, w * (i + 1.0)));
         JsArray.get(tickHps, 1.0).set(Js.or(this.monster.inputs.monsterCurrentHp, this.monster.skills.hp), 1.0);
-        JsMap<Double, Double> ttks = new JsMap<>();
+        JsNumberMap ttks = new JsNumberMap();
         double epsilon = 1.0;
         boolean recalcDistOnHp = this.distIsCurrentHpDependent(this.player, this.monster);
         List<List<Tuple2<WeightedHit, Double>>> hpHitDists = JsArray.<List<Tuple2<WeightedHit, Double>>>ofLength(this.monster.skills.hp + 1.0);
@@ -1776,7 +1776,7 @@ public class PlayerVsNPCCalc extends BaseCalc {
                         }
                         double newHp = hp - dmg;
                         if (newHp <= 0.0) {
-                            ttks.put(tick, (Js.or(ttks.get(tick), 0.0)) + chanceOfAction);
+                            ttks.set(tick, (ttks.getOrFalsy(tick, 0.0)) + chanceOfAction);
                             epsilon -= chanceOfAction;
                         } else {
                             Float64Array $t4 = JsArray.get(tickHps, tick + delay);
