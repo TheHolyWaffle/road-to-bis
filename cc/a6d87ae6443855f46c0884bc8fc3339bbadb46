@@ -1,0 +1,18 @@
+src/components/encounters-panel.tsx
+  h_7743ecf5462a7a 1,62
+src/components/loadout-icons.tsx
+  h_7743ecf5462a7a 47
+src/styles.css
+  h_7743ecf5462a7a 370,380-393
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "cca6d87ae6443855f46c0884bc8fc3339bbadb46",
+  "prompts": {},
+  "humans": {
+    "h_7743ecf5462a7a": {
+      "author": "bert.degeyter <787914+TheHolyWaffle@users.noreply.github.com>"
+    }
+  }
+}
