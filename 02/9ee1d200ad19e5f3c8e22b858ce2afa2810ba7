@@ -1,0 +1,18 @@
+runelite/dps-calc/bench/results.jsonl
+  h_7743ecf5462a7a 3
+runelite/dps-calc/build.gradle.kts
+  h_7743ecf5462a7a 45-47
+tools/ts-to-java/bench.ts
+  h_7743ecf5462a7a 82-83,85-89
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "029ee1d200ad19e5f3c8e22b858ce2afa2810ba7",
+  "prompts": {},
+  "humans": {
+    "h_7743ecf5462a7a": {
+      "author": "bert.degeyter <787914+TheHolyWaffle@users.noreply.github.com>"
+    }
+  }
+}
