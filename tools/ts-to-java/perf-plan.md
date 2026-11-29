@@ -70,6 +70,10 @@ Runs before "Bench each workload in its own JVM" shared one JVM, so their `ttk`/
 
 ## Measuring
 
+- `node tools/ts-to-java/bench-ab.ts <ref> [workloads] [pairs]` times another commit against the working tree,
+  interleaved and under the benchmark lock. Use it to judge any time change smaller than about 20%. Run timings only
+  through `bench.ts` or `bench-ab.ts`, never `./gradlew bench` directly, so that every timing run takes the lock.
+
 - The workers' gates and golden runs keep the machine at a load of 16–25 on 12 cores. Even CPU time then swings ±20%,
   so judge small changes by `*Kb` (deterministic) and repeat timing runs.
 
