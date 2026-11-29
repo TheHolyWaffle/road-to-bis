@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { type EncounterState, killSeconds, type Path } from '../engine/path';
-import { FAMILY_LABEL } from '../engine/types';
+import { itemById } from '../engine/items';
+import {
+  FAMILY_LABEL, type MonsterSpec, type RequiredGear, SLOTS,
+} from '../engine/types';
 import { formatDps, formatPercent, formatSeconds } from '../lib/format';
 import { InfoTip } from './info-tip';
 import { LoadoutIcons } from './loadout-icons';
@@ -10,10 +13,25 @@ interface Props {
   path: Path;
   /** After the steps that fit the budget, or null without a budget. */
   atBudget: EncounterState[] | null;
+  /** The monsters the search ran for, with the gear each requires. */
+  monsters: MonsterSpec[];
 }
 
-export const EncountersPanel = ({ path, atBudget }: Props) => {
+/** E.g. "Aranea boots", or "Boots of stone or Granite boots, Mirror shield". */
+const describeRequired = (required: RequiredGear) => SLOTS
+  .flatMap((slot) => (required[slot]?.length ? [required[slot].map((id) => itemById(id)?.name ?? id).join(' or ')] : []))
+  .join(', ');
+
+/** Why a monster has no setup: usually required gear you don't own yet, which the path gets early on. */
+const NoSetup = ({ required }: { required: RequiredGear | undefined }) => {
+  const needs = required && describeRequired(required);
+  if (!needs) return <span className="muted">–</span>;
+  return <span className="muted" title="No setup without it. The path gets it early on.">{`Needs ${needs}`}</span>;
+};
+
+export const EncountersPanel = ({ path, atBudget, monsters }: Props) => {
   const { start, bis } = path;
+  const required = new Map(monsters.map((m) => [m.key, m.required]));
   const [open, setOpen] = useState<string | null>(null);
   const columns: [string, EncounterState[]][] = [['Now', start], ...(atBudget ? [['With budget', atBudget] as [string, EncounterState[]]] : []), ['Best in slot', bis]];
 
@@ -25,7 +43,7 @@ export const EncountersPanel = ({ path, atBudget }: Props) => {
           {`${FAMILY_LABEL[s.family]} ${formatDps(s.score)}`}
           {s !== base && base.score > 0 && s.score > base.score + 1e-9 && <small className="up">{` ${formatPercent(s.score / base.score - 1)}`}</small>}
         </button>
-      ) : <span className="muted">–</span>}
+      ) : <NoSetup required={required.get(s.monster)} />}
     </td>
   );
 

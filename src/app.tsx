@@ -302,6 +302,7 @@ export const App = () => {
             <>
               <EncountersPanel
                 path={path}
+                monsters={run.monsters}
                 atBudget={budgetM === null ? null : statesAfter(path, within)}
               />
               <PathView
