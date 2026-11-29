@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { type CSSProperties, useState } from 'react';
 import { type EncounterState, killSeconds, type Path } from '../engine/path';
 import { FAMILY_LABEL, type Slot } from '../engine/types';
 import { formatDps, formatPercent, formatSeconds } from '../lib/format';
@@ -59,7 +59,7 @@ export const EncountersPanel = ({ path, atBudget, missing }: Props) => {
   );
 
   return (
-    <section className="setups" aria-labelledby="setups-title">
+    <section className="setups" aria-labelledby="setups-title" style={{ '--columns': columns.length } as CSSProperties}>
       <h2 id="setups-title">
         Your setups
         <InfoTip label="your setups">

@@ -1,4 +1,3 @@
-import { itemById } from '../engine/items';
 import { type LoadoutRef, SLOTS, type Slot } from '../engine/types';
 import { SLOT_NAMES } from '../lib/format';
 import { ItemIcon } from './item-icon';
@@ -45,7 +44,7 @@ export const LoadoutIcons = ({
         {how}
         {lacking.length > 0 && (
           <small className="missing-note">
-            {`Required here, and you don't own ${lacking.map((id) => itemById(id)?.name ?? id).join(' and ')} yet. This is your setup once you do; the path gets ${lacking.length > 1 ? 'them' : 'it'} first.`}
+            {`Dashed: required here and not owned yet. The path gets ${lacking.length > 1 ? 'them' : 'it'} first.`}
           </small>
         )}
       </span>
