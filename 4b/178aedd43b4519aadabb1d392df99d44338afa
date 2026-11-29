@@ -1,0 +1,16 @@
+runelite/dps-calc/bench/results.jsonl
+  h_7743ecf5462a7a 31
+runelite/dps-calc/src/main/java/com/roadtobis/dpscalc/runtime/Float64Array.java
+  h_7743ecf5462a7a 38-56,58-63,125,132-133,141-142,151,155,157-159,168,175-177,181-186,198
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4b178aedd43b4519aadabb1d392df99d44338afa",
+  "prompts": {},
+  "humans": {
+    "h_7743ecf5462a7a": {
+      "author": "bert.degeyter <787914+TheHolyWaffle@users.noreply.github.com>"
+    }
+  }
+}
