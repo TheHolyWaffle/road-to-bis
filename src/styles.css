@@ -364,10 +364,18 @@ tbody th { font-weight: 500; }
 .up { color: var(--gain); }
 .num .link { color: inherit; font: inherit; }
 
-.baseline { background: var(--slate-raised); border-radius: 6px; padding: 10px 14px; }
-.baseline summary { cursor: pointer; font-weight: 600; }
-.baseline table { margin-top: 10px; }
-.baseline-loadout td, .detail-loadout td { background: var(--slate-sunken); }
+.setups { display: grid; gap: 10px; background: var(--slate-raised); border-radius: 6px; padding: 12px 14px; }
+.setups h2 { margin: 0; font-size: 1rem; }
+.setups h3 { margin: 0 0 6px; font-size: 0.95rem; }
+.setup-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; }
+.setup-label { display: block; color: var(--muted); font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+.setup-monster { padding: 10px; background: var(--slate-sunken); border-radius: 4px; }
+.setup-fight { display: grid; gap: 8px; padding-left: 10px; border-left: 3px solid var(--gold-deep); }
+.setup-fight > h3 { margin: 0; }
+.setup-column { display: grid; gap: 6px; align-content: start; }
+.setup-dps { font-weight: 600; font-variant-numeric: tabular-nums; }
+.setup-column .loadout { display: grid; gap: 6px; }
+.detail-loadout td { background: var(--slate-sunken); }
 
 .results { display: grid; gap: 10px; }
 .results-head { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; justify-content: space-between; }
@@ -464,6 +472,8 @@ tbody th { font-weight: 500; }
   gap: 3px;
 }
 .loadout-items > span { display: grid; place-items: center; border-radius: 3px; background: var(--slate); border: 1px solid var(--line); }
+.loadout-items > span { transition: opacity 0.12s; }
+.loadout-items > .is-dim { opacity: 0.25; }
 .loadout-items > .is-missing { border: 1px dashed var(--loss); background: rgb(224 87 74 / 0.15); }
 .loadout-items > .is-new { background: rgb(233 185 58 / 0.25); outline: 1px solid var(--gold-deep); }
 .loadout-style { display: grid; gap: 4px; color: var(--muted); font-size: 0.85rem; }
@@ -641,8 +651,6 @@ tbody th { font-weight: 500; }
 .required-add .picker-list img { width: 26px; height: 26px; }
 .weight input.hp { width: 5em; }
 
-.fight-row th, .fight-row td { font-weight: 600; border-bottom-color: transparent; }
-.phase-row th { padding-left: 22px; font-weight: 400; }
 .fight-times { margin: 0; padding-left: 1.2em; font-size: 0.9rem; font-weight: 600; }
 
 .buy-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; }
