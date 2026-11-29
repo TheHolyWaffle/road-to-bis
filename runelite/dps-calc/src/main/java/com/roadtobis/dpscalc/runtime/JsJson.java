@@ -515,7 +515,7 @@ public final class JsJson {
             if (peek() != '"') {
                 throw error("expected a key");
             }
-            String name = string();
+            String name = string(false);
             expect(':');
             return name;
         }
@@ -626,7 +626,55 @@ public final class JsJson {
             }
         }
 
+        /** The file's strings so far, so that one that repeats is kept once. */
+        private String[] strings = new String[4096];
+        private int stringCount;
+
+        /** The text from start to end, as the string read before if one had the same text. */
+        String shared(int start, int end) {
+            int h = 0;
+            for (int j = start; j < end; j++) {
+                h = 31 * h + s.charAt(j);
+            }
+            int mask = strings.length - 1;
+            int n = end - start;
+            for (int slot = h & mask;; slot = (slot + 1) & mask) {
+                String t = strings[slot];
+                if (t == null) {
+                    t = s.substring(start, end);
+                    strings[slot] = t;
+                    if (++stringCount * 2 > strings.length) {
+                        rehash();
+                    }
+                    return t;
+                }
+                if (t.length() == n && t.hashCode() == h && s.regionMatches(start, t, 0, n)) {
+                    return t;
+                }
+            }
+        }
+
+        private void rehash() {
+            String[] old = strings;
+            strings = new String[old.length * 2];
+            int mask = strings.length - 1;
+            for (String t : old) {
+                if (t != null) {
+                    int slot = t.hashCode() & mask;
+                    while (strings[slot] != null) {
+                        slot = (slot + 1) & mask;
+                    }
+                    strings[slot] = t;
+                }
+            }
+        }
+
         String string() {
+            return string(true);
+        }
+
+        /** A string, shared with an equal one read before if {@code share} and it's short, as most repeated ones are. */
+        String string(boolean share) {
             expect('"');
             StringBuilder sb = null;
             int start = i;
@@ -636,7 +684,7 @@ public final class JsJson {
                 }
                 char c = s.charAt(i);
                 if (c == '"') {
-                    String r = sb == null ? s.substring(start, i) : sb.append(s, start, i).toString();
+                    String r = sb == null ? share && i - start <= 12 ? shared(start, i) : s.substring(start, i) : sb.append(s, start, i).toString();
                     i++;
                     return r;
                 }
