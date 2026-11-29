@@ -14,7 +14,9 @@ public final class JsArray {
 
     @SafeVarargs
     public static <T> List<T> of(T... xs) {
-        return new ArrayList<>(Arrays.asList(xs));
+        List<T> r = new ArrayList<>(Math.max(xs.length, 4));
+        Collections.addAll(r, xs);
+        return r;
     }
 
     /** {@code new Array(n)}: n holes, which read as undefined. */
@@ -206,6 +208,15 @@ public final class JsArray {
     }
 
     public static <T> T find(List<T> a, Fn1<? super T, Boolean> f) {
+        if (a instanceof java.util.RandomAccess) {
+            for (int i = 0, n = a.size(); i < n; i++) {
+                T x = a.get(i);
+                if (f.apply(x)) {
+                    return x;
+                }
+            }
+            return null;
+        }
         for (T x : a) {
             if (f.apply(x)) {
                 return x;
@@ -224,9 +235,25 @@ public final class JsArray {
     }
 
     public static boolean includes(List<?> a, double v) {
-        boolean nan = Double.isNaN(v);
+        if (Double.isNaN(v)) {
+            for (Object x : a) {
+                if (x instanceof Double && ((Double) x).isNaN()) {
+                    return true;
+                }
+            }
+            return false;
+        }
+        if (a instanceof java.util.RandomAccess) {
+            for (int i = 0, n = a.size(); i < n; i++) {
+                Object x = a.get(i);
+                if (x instanceof Double && (Double) x == v) {
+                    return true;
+                }
+            }
+            return false;
+        }
         for (Object x : a) {
-            if (x instanceof Double && (nan ? ((Double) x).isNaN() : (Double) x == v)) {
+            if (x instanceof Double && (Double) x == v) {
                 return true;
             }
         }
