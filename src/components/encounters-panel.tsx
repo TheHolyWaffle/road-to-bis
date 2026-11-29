@@ -23,7 +23,7 @@ const Comparison = ({ columns, i, missing }: { columns: [string, EncounterState[
   const [focus, setFocus] = useState<Slot | null>(null);
   const now = columns[0][1][i];
   return (
-    <div className="setup-columns" onMouseLeave={() => setFocus(null)}>
+    <div className="setup-columns setup-compare" onMouseLeave={() => setFocus(null)}>
       {columns.map(([label, states], c) => {
         const s = states[i];
         return (
