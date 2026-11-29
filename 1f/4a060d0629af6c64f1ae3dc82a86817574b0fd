@@ -1,0 +1,42 @@
+runelite/dps-calc/bench/results.jsonl
+  h_7743ecf5462a7a 34
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/enums/PrayerModule.java
+  h_7743ecf5462a7a 7,17,19,21,23,25
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/AttackDistribution.java
+  h_7743ecf5462a7a 65,69,73,105
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/ConstantsModule.java
+  h_7743ecf5462a7a 7,16,20,22,24,26,28,30,32,34,36,38,40,42,48,50,52,54,56,58,60,62,64,66,68,70,74,76,78,80,82,84,86,92,94,96,98,100,102,104,106,108,110,120,122,124,126,128,130,142,144,146,148,170,174,178,180,182,192,198,200,204,208,212,214,216,220,224,228
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/EquipmentAliasesModule.java
+  h_7743ecf5462a7a 5,16-353
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/EquipmentModule.java
+  h_7743ecf5462a7a 11,44-46,49-61,69,80-81,110-112,117-134,136,356,358
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/HitDistribution.java
+  h_7743ecf5462a7a 125,133,137
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/WeightedHit.java
+  h_7743ecf5462a7a 79
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/dists/ClawsModule.java
+  h_7743ecf5462a7a 11,16,85,87
+runelite/dps-calc/src/main/java/com/roadtobis/dpscalc/runtime/D3.java
+  h_7743ecf5462a7a 12-14,31-33,50-52,93,95
+runelite/dps-calc/src/main/java/com/roadtobis/dpscalc/runtime/JsArray.java
+  h_7743ecf5462a7a 109,111-115,128-136,159-184,210,212,277-279,300-303,313-319,321-324,341-345
+runelite/dps-calc/src/main/java/com/roadtobis/dpscalc/runtime/JsJson.java
+  h_7743ecf5462a7a 201,206,215-216
+runelite/dps-calc/src/main/java/com/roadtobis/dpscalc/runtime/JsNumList.java
+  h_7743ecf5462a7a 1-320
+tools/ts-to-java/__tests__/fixtures/number-arrays.ts
+  h_7743ecf5462a7a 1-48
+tools/ts-to-java/converter.ts
+  h_7743ecf5462a7a 2420-2421,2423-2424,2431-2434,2441-2446,2455-2472,2756-2757,2759,2932
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1f4a060d0629af6c64f1ae3dc82a86817574b0fd",
+  "prompts": {},
+  "humans": {
+    "h_7743ecf5462a7a": {
+      "author": "bert.degeyter <787914+TheHolyWaffle@users.noreply.github.com>"
+    }
+  }
+}
