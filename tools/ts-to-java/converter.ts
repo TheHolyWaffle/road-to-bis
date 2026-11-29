@@ -78,6 +78,17 @@ interface Field {
 /** An element or map entry that is written through a method call. */
 type ElementTarget = T.ElementAccessExpression | T.PropertyAccessExpression;
 
+/** `array[index] += rhs` (or `-=`, `++`, `--`) kept in locals while `loop` runs. */
+interface Promotion {
+  loop: T.Node;
+  stmt: T.ExpressionStatement;
+  array: T.Expression;
+  index: T.Expression;
+  rhs: T.Expression | null;
+  minus: boolean;
+  names: { arr: string, key: string, acc: string } | null;
+}
+
 interface Scope {
   names: Set<string>;
 }
@@ -1198,7 +1209,15 @@ export class Converter {
       }
       return [out];
     }
-    if (ts.isExpressionStatement(s)) return this.exprStmt(s.expression);
+    if (ts.isExpressionStatement(s)) {
+      const pr = this.promotionsOf(s).byStmt.get(s);
+      return pr?.names ? this.promotedAdd(pr) : this.exprStmt(s.expression);
+    }
+    if (ts.isIterationStatement(s, false)) return this.promotedLoop(s, () => this.loopStmt(s));
+    return this.otherStmt(s);
+  }
+
+  private loopStmt(s: T.IterationStatement): string[] {
     if (ts.isForStatement(s)) {
       return [this.scoped(() => {
         let init = '';
@@ -1217,6 +1236,10 @@ export class Converter {
     if (ts.isForOfStatement(s)) return [this.forOf(s)];
     if (ts.isWhileStatement(s)) return [`while (${this.cond(s.expression)}) ${this.body(s.statement)}`];
     if (ts.isDoStatement(s)) return [`do ${this.body(s.statement)} while (${this.cond(s.expression)});`];
+    return this.fail(s, `Statement ${ts.SyntaxKind[s.kind]}`);
+  }
+
+  private otherStmt(s: T.Statement): string[] {
     if (ts.isBreakStatement(s)) {
       if (s.label) this.fail(s, 'Labelled break');
       const sw = this.enclosingBreakTarget(s);
@@ -2141,6 +2164,214 @@ export class Converter {
     const simple = !rhs || ts.isIdentifier(rhs) || ts.isNumericLiteral(rhs) || ts.isPropertyAccessExpression(rhs);
     const r = !rhs ? '1.0' : simple ? this.expr(rhs) : `(${this.expr(rhs)})`;
     return `${this.expr(target.expression)}.add(${this.expr(target.argumentExpression)}, ${plus ? r : `-${r}`})`;
+  }
+
+  // ---- Register promotion of typed-array sums ----
+
+  private promotionsByFn = new Map<T.Node, { byLoop: Map<T.Node, Promotion[]>, byStmt: Map<T.Node, Promotion> }>();
+
+  private enclosingFn(n: T.Node): T.Node {
+    let p = n.parent;
+    while (p && !ts.isFunctionLike(p) && !ts.isSourceFile(p)) p = p.parent;
+    return p;
+  }
+
+  private promotionsOf(n: T.Node) {
+    const fn = this.enclosingFn(n);
+    let r = this.promotionsByFn.get(fn);
+    if (!r) {
+      r = this.findPromotions(fn);
+      this.promotionsByFn.set(fn, r);
+    }
+    return r;
+  }
+
+  private static refsTo(root: T.Node, sym: T.Symbol, checker: T.TypeChecker): T.Identifier[] {
+    const out: T.Identifier[] = [];
+    const visit = (n: T.Node) => {
+      if (ts.isIdentifier(n) && checker.getSymbolAtLocation(n) === sym && !(ts.isVariableDeclaration(n.parent) && n.parent.name === n)
+        && !(ts.isParameter(n.parent) && n.parent.name === n)) out.push(n);
+      ts.forEachChild(n, visit);
+    };
+    visit(root);
+    return out;
+  }
+
+  private static isWriteTarget(n: T.Node): boolean {
+    let c = n;
+    while (ts.isParenthesizedExpression(c.parent)) c = c.parent;
+    const p = c.parent;
+    if (ts.isBinaryExpression(p) && p.left === c) {
+      return p.operatorToken.kind >= ts.SyntaxKind.FirstAssignment && p.operatorToken.kind <= ts.SyntaxKind.LastAssignment;
+    }
+    return (ts.isPrefixUnaryExpression(p) || ts.isPostfixUnaryExpression(p))
+      && (p.operator === ts.SyntaxKind.PlusPlusToken || p.operator === ts.SyntaxKind.MinusMinusToken);
+  }
+
+  /** A use of a Float64Array that reads or writes its elements or length, and lets it go nowhere. */
+  private isElementUse(n: T.Expression): boolean {
+    const p = n.parent;
+    if (ts.isElementAccessExpression(p) && p.expression === n) return true;
+    return ts.isPropertyAccessExpression(p) && p.expression === n && p.name.text === 'length' && !Converter.isWriteTarget(p);
+  }
+
+  /**
+   * Const locals holding Float64Arrays made here, or a list of them, that no other value can reach: every use reads or
+   * writes elements, in this function, so no call can see them and nothing can read them after it returns.
+   */
+  private privateTypedArrays(fn: T.Node): Map<T.Symbol, 'array' | 'list'> {
+    const out = new Map<T.Symbol, 'array' | 'list'>();
+    const isNew = (e: T.Expression | undefined) => !!e && ts.isNewExpression(e) && ts.isIdentifier(e.expression)
+      && e.expression.text === 'Float64Array' && this.isFloat64Array(this.typeOf(e));
+    const arrowResult = (a: T.Expression): T.Expression | undefined => {
+      if (!ts.isArrowFunction(a)) return undefined;
+      if (!ts.isBlock(a.body)) return a.body;
+      const [only] = a.body.statements;
+      return a.body.statements.length === 1 && ts.isReturnStatement(only) ? only.expression : undefined;
+    };
+    const visit = (n: T.Node) => {
+      ts.forEachChild(n, visit);
+      if (!ts.isVariableDeclaration(n) || !ts.isIdentifier(n.name) || !n.initializer || !(n.parent.flags & ts.NodeFlags.Const)) return;
+      if (this.enclosingFn(n) !== fn) return;
+      const init = n.initializer;
+      let kind: 'array' | 'list' | null = null;
+      if (isNew(init)) kind = 'array';
+      else if (ts.isCallExpression(init) && ts.isPropertyAccessExpression(init.expression) && init.expression.name.text === 'map'
+        && this.isArray(this.typeOf(init.expression.expression)) && init.arguments.length === 1 && isNew(arrowResult(init.arguments[0]))) {
+        kind = 'list';
+      }
+      if (!kind) return;
+      const sym = this.checker.getSymbolAtLocation(n.name)!;
+      const ok = Converter.refsTo(fn, sym, this.checker).every((r) => {
+        if (this.enclosingFn(r) !== fn) return false;
+        if (kind === 'array') return this.isElementUse(r);
+        const p = r.parent;
+        if (ts.isElementAccessExpression(p) && p.expression === r) return !Converter.isWriteTarget(p) && this.isElementUse(p);
+        if (!ts.isPropertyAccessExpression(p) || p.expression !== r) return false;
+        if (p.name.text === 'length') return !Converter.isWriteTarget(p);
+        const call = p.parent;
+        if (p.name.text !== 'forEach' || !ts.isCallExpression(call) || call.expression !== p || call.arguments.length !== 1) return false;
+        const f = call.arguments[0];
+        if (!ts.isArrowFunction(f) || f.parameters.length !== 1 || !ts.isIdentifier(f.parameters[0].name)) return false;
+        const param = this.checker.getSymbolAtLocation(f.parameters[0].name)!;
+        return Converter.refsTo(f, param, this.checker).every((x) => this.enclosingFn(x) === f && this.isElementUse(x));
+      });
+      if (ok) out.set(sym, kind);
+    };
+    visit(fn);
+    return out;
+  }
+
+  /**
+   * `a[i] += x` statements on a private Float64Array (see privateTypedArrays) that run in a loop where nothing else
+   * reaches that array or its list, and where `a` stays the same: the loop keeps the element in a local, writing it
+   * back when the index changes and after the loop. The additions happen in the same order, so the sums are exact.
+   */
+  private findPromotions(fn: T.Node) {
+    const byLoop = new Map<T.Node, Promotion[]>();
+    const byStmt = new Map<T.Node, Promotion>();
+    const priv = this.privateTypedArrays(fn);
+    if (!priv.size) return { byLoop, byStmt };
+    const symOf = (e: T.Expression) => (ts.isIdentifier(e) ? this.checker.getSymbolAtLocation(e) : undefined);
+    const writesTo = (root: T.Node, sym: T.Symbol) => Converter.refsTo(root, sym, this.checker).some((r) => Converter.isWriteTarget(r));
+    const freeLocals = (e: T.Node): T.Symbol[] | null => {
+      const syms: T.Symbol[] = [];
+      let ok = true;
+      const visit = (n: T.Node) => {
+        if (ts.isIdentifier(n) && !(ts.isPropertyAccessExpression(n.parent) && n.parent.name === n)) {
+          const s = this.checker.getSymbolAtLocation(n);
+          const d = s?.valueDeclaration;
+          if (!s || !d || this.fn?.refs.has(s)) ok = false;
+          else if ((ts.isVariableDeclaration(d) || ts.isParameter(d)) && this.enclosingFn(d) === fn) syms.push(s);
+          else if (!ts.isVariableDeclaration(d) || !(d.parent.flags & ts.NodeFlags.Const)) ok = false;
+        }
+        ts.forEachChild(n, visit);
+      };
+      visit(e);
+      return ok ? syms : null;
+    };
+    const visit = (n: T.Node) => {
+      ts.forEachChild(n, visit);
+      if (!ts.isExpressionStatement(n) || this.enclosingFn(n) !== fn) return;
+      const e = n.expression;
+      let target: T.Expression;
+      let rhs: T.Expression | null = null;
+      let minus: boolean;
+      if (ts.isBinaryExpression(e) && (e.operatorToken.kind === ts.SyntaxKind.PlusEqualsToken || e.operatorToken.kind === ts.SyntaxKind.MinusEqualsToken)) {
+        target = e.left;
+        rhs = e.right;
+        minus = e.operatorToken.kind === ts.SyntaxKind.MinusEqualsToken;
+      } else if ((ts.isPrefixUnaryExpression(e) || ts.isPostfixUnaryExpression(e))
+        && (e.operator === ts.SyntaxKind.PlusPlusToken || e.operator === ts.SyntaxKind.MinusMinusToken)) {
+        target = e.operand;
+        minus = e.operator === ts.SyntaxKind.MinusMinusToken;
+      } else return;
+      while (ts.isParenthesizedExpression(target)) target = target.expression;
+      if (!ts.isElementAccessExpression(target) || !this.isFloat64Array(this.typeOf(target.expression))) return;
+      if (rhs && (!this.isNum(this.typeOf(rhs)) || !this.isSideEffectFree(rhs))) return;
+      if (!this.isSideEffectFree(target.argumentExpression)) return;
+      const arr = target.expression;
+      let root: T.Symbol | undefined;
+      let index: T.Expression | null = null;
+      if (ts.isIdentifier(arr)) {
+        root = symOf(arr);
+        if (!root || priv.get(root) !== 'array') return;
+      } else if (ts.isElementAccessExpression(arr) && ts.isIdentifier(arr.expression)) {
+        root = symOf(arr.expression);
+        index = arr.argumentExpression;
+        if (!root || priv.get(root) !== 'list' || !this.isSideEffectFree(index)) return;
+      } else return;
+      const indexLocals = index ? freeLocals(index) : [];
+      if (!indexLocals) return;
+      const own = new Set<T.Node>(Converter.refsTo(arr, root, this.checker));
+      let loop: T.Node | null = null;
+      for (let p: T.Node = n.parent; p !== fn; p = p.parent) {
+        if (!ts.isIterationStatement(p, false)) continue;
+        if (Converter.refsTo(p, root, this.checker).some((r) => !own.has(r))) break;
+        const fixed = indexLocals.every((s) => {
+          const d = s.valueDeclaration!;
+          return !(d.pos >= p.pos && d.end <= p.end) && !writesTo(p, s);
+        });
+        if (!fixed) break;
+        loop = p;
+      }
+      if (!loop) return;
+      const pr: Promotion = {
+        loop, stmt: n, array: arr, index: target.argumentExpression, rhs, minus, names: null,
+      };
+      byStmt.set(n, pr);
+      if (!byLoop.has(loop)) byLoop.set(loop, []);
+      byLoop.get(loop)!.push(pr);
+    };
+    visit(fn);
+    return { byLoop, byStmt };
+  }
+
+  /** A loop with its promoted elements' locals set up before it and written back after it. */
+  private promotedLoop(s: T.Statement, emit: () => string[]): string[] {
+    const prs = this.promotionsOf(s).byLoop.get(s);
+    if (!prs) return emit();
+    const F = this.rt('Float64Array');
+    const pre: string[] = [];
+    const post: string[] = [];
+    for (const pr of prs) {
+      pr.names = { arr: this.temp('pa'), key: this.temp('pk'), acc: this.temp('pv') };
+      pre.push(`${F} ${pr.names.arr} = ${this.expr(pr.array)};`, `double ${pr.names.key} = Double.NaN;`, `double ${pr.names.acc} = 0.0;`);
+      post.push(`if (${pr.names.key} == ${pr.names.key}) {\n    ${pr.names.arr}.set(${pr.names.key}, ${pr.names.acc});\n}`);
+    }
+    return [...pre, ...emit(), ...post];
+  }
+
+  private promotedAdd(pr: Promotion): string[] {
+    const { arr, key, acc } = pr.names!;
+    const k = this.temp('k');
+    const r = !pr.rhs ? '1.0' : ts.isIdentifier(pr.rhs) || ts.isNumericLiteral(pr.rhs) || ts.isPropertyAccessExpression(pr.rhs)
+      ? this.expr(pr.rhs) : `(${this.expr(pr.rhs)})`;
+    return [
+      `double ${k} = ${this.expr(pr.index)};`,
+      `if (${k} != ${key}) {\n${indent([`${arr}.set(${key}, ${acc});`, `${key} = ${k};`, `${acc} = ${arr}.get(${k});`].join('\n'))}\n}`,
+      `${acc} ${pr.minus ? '-=' : '+='} ${r};`,
+    ];
   }
 
   /** The element written through a method call by a compound assignment or increment, if `e` is one. */

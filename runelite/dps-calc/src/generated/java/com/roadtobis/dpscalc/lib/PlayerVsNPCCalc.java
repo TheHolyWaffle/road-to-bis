@@ -1798,18 +1798,21 @@ public class PlayerVsNPCCalc extends BaseCalc {
                 }
                 List<Tuple2<WeightedHit, Double>> dist = JsArray.get(dists, distIx);
                 Float64Array hps = JsArray.get(tickHps, tick);
-                for (int $i0 = hps.nextNonZero(0); $i0 < hps.length(); $i0 = hps.nextNonZero($i0 + 1)) {
-                    double hp = (double) $i0;
-                    double hpProb = hps.get($i0);
+                Float64Array $pa0 = JsArray.get(attackOnTick, distIx);
+                double $pk1 = Double.NaN;
+                double $pv2 = 0.0;
+                for (int $i3 = hps.nextNonZero(0); $i3 < hps.length(); $i3 = hps.nextNonZero($i3 + 1)) {
+                    double hp = (double) $i3;
+                    double hpProb = hps.get($i3);
                     List<Tuple2<WeightedHit, Double>> currDist = recalcDistOnHp ? JsArray.get(hpHitDists, hp) : dist;
                     if (hpProb == 0.0) {
                         continue;
                     }
-                    var $a1 = currDist;
-                    for (int $i2 = 0; $i2 < $a1.size(); $i2++) {
-                        Tuple2<WeightedHit, Double> $x3 = $a1.get($i2);
-                        WeightedHit wh = $x3.e0;
-                        double delay = $x3.e1;
+                    var $a4 = currDist;
+                    for (int $i5 = 0; $i5 < $a4.size(); $i5++) {
+                        Tuple2<WeightedHit, Double> $x6 = $a4.get($i5);
+                        WeightedHit wh = $x6.e0;
+                        double delay = $x6.e1;
                         double dmgProb = wh.probability;
                         double dmg = wh.getSum();
                         double chanceOfAction = dmgProb * hpProb;
@@ -1821,12 +1824,20 @@ public class PlayerVsNPCCalc extends BaseCalc {
                             ttks.set(tick, (ttks.getOrFalsy(tick, 0.0)) + chanceOfAction);
                             epsilon -= chanceOfAction;
                         } else {
-                            Float64Array $t4 = JsArray.get(tickHps, tick + delay);
-                            $t4.add(newHp, chanceOfAction);
-                            double $t5 = tick + delay;
-                            JsArray.get(attackOnTick, distIx).add($t5, chanceOfAction);
+                            Float64Array $t7 = JsArray.get(tickHps, tick + delay);
+                            $t7.add(newHp, chanceOfAction);
+                            double $k8 = tick + delay;
+                            if ($k8 != $pk1) {
+                                $pa0.set($pk1, $pv2);
+                                $pk1 = $k8;
+                                $pv2 = $pa0.get($k8);
+                            }
+                            $pv2 += chanceOfAction;
                         }
                     }
+                }
+                if ($pk1 == $pk1) {
+                    $pa0.set($pk1, $pv2);
                 }
             }
         }
