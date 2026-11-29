@@ -7,6 +7,7 @@ import com.roadtobis.dpscalc.runtime.Js;
 import com.roadtobis.dpscalc.runtime.JsArray;
 import com.roadtobis.dpscalc.runtime.JsBigInt;
 import com.roadtobis.dpscalc.runtime.JsMap;
+import com.roadtobis.dpscalc.runtime.JsNumberMap;
 import com.roadtobis.dpscalc.runtime.Tuple2;
 import java.util.List;
 import java.util.Map;
@@ -32,8 +33,12 @@ public class HitDistribution {
 
     public HitDistribution wideTransform(Fn1<Hitsplat, HitDistribution> t, TransformOpts opts) {
         HitDistribution d = new HitDistribution(JsArray.<WeightedHit>of());
-        for (WeightedHit h : this.hits) {
-            for (WeightedHit transformed : h.transform(t, opts).hits) {
+        var $a0 = this.hits;
+        for (int $i1 = 0; $i1 < $a0.size(); $i1++) {
+            WeightedHit h = $a0.get($i1);
+            var $a2 = h.transform(t, opts).hits;
+            for (int $i3 = 0; $i3 < $a2.size(); $i3++) {
+                WeightedHit transformed = $a2.get($i3);
                 d.addHit(transformed);
             }
         }
@@ -67,7 +72,9 @@ public class HitDistribution {
     public HitDistribution flatten() {
         JsMap<JsBigInt, Double> acc = new JsMap<>();
         JsMap<JsBigInt, List<Hitsplat>> hitLists = new JsMap<>();
-        for (WeightedHit hit : this.hits) {
+        var $a0 = this.hits;
+        for (int $i1 = 0; $i1 < $a0.size(); $i1++) {
+            WeightedHit hit = $a0.get($i1);
             JsBigInt hash = hit.getHash();
             Double prev = acc.get(hash);
             if (prev == null) {
@@ -78,9 +85,9 @@ public class HitDistribution {
             }
         }
         HitDistribution d = new HitDistribution(JsArray.<WeightedHit>of());
-        for (Map.Entry<JsBigInt, Double> $e0 : acc.entrySet()) {
-            JsBigInt hash = $e0.getKey();
-            double prob = $e0.getValue();
+        for (Map.Entry<JsBigInt, Double> $e2 : acc.entrySet()) {
+            JsBigInt hash = $e2.getKey();
+            double prob = $e2.getValue();
             if (prob > 0.0) {
                 d.addHit(new WeightedHit(prob, hitLists.get(hash)));
             }
@@ -90,19 +97,21 @@ public class HitDistribution {
 
     public HitDistribution cumulative() {
         HitDistribution d = new HitDistribution(JsArray.<WeightedHit>of());
-        JsMap<Double, Double> acc = new JsMap<>();
-        for (WeightedHit hit : this.hits) {
+        JsNumberMap acc = new JsNumberMap();
+        var $a0 = this.hits;
+        for (int $i1 = 0; $i1 < $a0.size(); $i1++) {
+            WeightedHit hit = $a0.get($i1);
             double key = hit.anyAccurate() ? hit.getSum() : (double) ~Js.toInt32(hit.getSum());
             Double prev = acc.get(key);
             if (prev == null) {
-                acc.put(key, hit.probability);
+                acc.set(key, hit.probability);
             } else {
-                acc.put(key, prev + hit.probability);
+                acc.set(key, prev + hit.probability);
             }
         }
-        for (Map.Entry<Double, Double> $e0 : acc.entrySet()) {
-            double key = $e0.getKey();
-            double prob = $e0.getValue();
+        for (Map.Entry<Double, Double> $e2 : acc.entrySet()) {
+            double key = $e2.getKey();
+            double prob = $e2.getValue();
             boolean accurate = key >= 0.0;
             double dmg = accurate ? key : (double) ~Js.toInt32(key);
             if (prob > 0.0) {
@@ -139,21 +148,23 @@ public class HitDistribution {
             });
         });
         List<Tuple2<WeightedHit, Double>> d = JsArray.<Tuple2<WeightedHit, Double>>of();
-        JsMap<Double, Double> acc = new JsMap<>();
-        for (Tuple2<WeightedHit, Double> $x1 : hits) {
-            WeightedHit wh = $x1.e0;
-            double delay = $x1.e1;
+        JsNumberMap acc = new JsNumberMap();
+        var $a1 = hits;
+        for (int $i2 = 0; $i2 < $a1.size(); $i2++) {
+            Tuple2<WeightedHit, Double> $x3 = $a1.get($i2);
+            WeightedHit wh = $x3.e0;
+            double delay = $x3.e1;
             double key = (double) ((Js.toInt32(wh.getSum()) & 0xFFFFFF) | (Js.toInt32(delay) << 24));
             Double prev = acc.get(key);
             if (prev == null) {
-                acc.put(key, wh.probability);
+                acc.set(key, wh.probability);
             } else {
-                acc.put(key, prev + wh.probability);
+                acc.set(key, prev + wh.probability);
             }
         }
-        for (Map.Entry<Double, Double> $e2 : acc.entrySet()) {
-            double key = $e2.getKey();
-            double prob = $e2.getValue();
+        for (Map.Entry<Double, Double> $e4 : acc.entrySet()) {
+            double key = $e4.getKey();
+            double prob = $e4.getValue();
             double delay = (double) ((Js.toInt32(key) & 0x8F000000) >> 24);
             double dmg = (double) (Js.toInt32(key) & 0xFFFFFF);
             d.add(new Tuple2<>(new WeightedHit(prob, JsArray.<Hitsplat>of(new Hitsplat(dmg, true))), delay));

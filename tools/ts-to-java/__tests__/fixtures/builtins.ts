@@ -239,3 +239,27 @@ export function caseMapSemantics(): string {
   }
   return out.join(' | ');
 }
+
+export function caseNumberMap(): string {
+  const m = new Map<number, number>();
+  m.set(-0, 1);
+  m.set(0, (m.get(0) || 0) + 1);
+  m.set(NaN, 3);
+  m.set(NaN, (m.get(NaN) ?? 10) + 1);
+  m.set(5, 0);
+  const falsy = m.get(5) || 7;
+  const nullish = m.get(5) ?? 7;
+  const missing = (m.get(6) || 8) + (m.get(6) ?? 9);
+  m.delete(0);
+  m.set(0, 4);
+  for (let i = 10; i < 50; i++) m.set(i, i * 0.5);
+  for (let i = 10; i < 48; i++) m.delete(i);
+  const seen: string[] = [];
+  for (const [k, v] of m.entries()) {
+    seen.push(`${k}=${v}`);
+    if (k === 5) m.set(100, 1);
+  }
+  const keys: number[] = [];
+  for (const k of m.keys()) keys.push(k);
+  return `${seen.join(',')} ${keys.join(',')} ${m.size} ${m.has(-0)} ${m.has(7)} ${falsy} ${nullish} ${missing} ${m.get(1.5) === undefined}`;
+}

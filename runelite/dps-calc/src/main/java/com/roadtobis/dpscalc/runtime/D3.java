@@ -80,8 +80,8 @@ public final class D3 {
     }
 
     public static List<Double> range(double start, double stop, double step) {
-        List<Double> r = new ArrayList<>();
         int n = (int) Math.max(0, Math.ceil((stop - start) / step));
+        List<Double> r = new ArrayList<>(n);
         for (int i = 0; i < n; i++) {
             r.add(start + i * step);
         }

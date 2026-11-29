@@ -120,7 +120,9 @@ public class NPCVsPlayerCalc extends BaseCalc {
         }
         if ("magic".equals(style)) {
             double effectiveMagicLevel = this.trackAdd(DetailKey.PLAYER_DEFENCE_ROLL_MAGIC_LEVEL, skills.magic, boosts.magic);
-            for (PrayerData p : JsArray.filter(prayers, pr -> pr.factorDefenceMagic != null && "magic".equals(pr.combatStyle))) {
+            var $a0 = JsArray.filter(prayers, pr -> pr.factorDefenceMagic != null && "magic".equals(pr.combatStyle));
+            for (int $i1 = 0; $i1 < $a0.size(); $i1++) {
+                PrayerData p = $a0.get($i1);
                 effectiveMagicLevel = this.trackFactor(DetailKey.PLAYER_DEFENCE_ROLL_MAGIC_LEVEL_PRAYER, effectiveMagicLevel, p.factorDefenceMagic);
             }
             effectiveLevel = Js.trunc(effectiveMagicLevel * 7.0 / 10.0) + Js.trunc(effectiveLevel * 3.0 / 10.0);

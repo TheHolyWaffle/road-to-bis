@@ -589,6 +589,14 @@ export class Converter {
     return this.isLibType(t, 'Map', 'ReadonlyMap');
   }
 
+  /** A `Map<number, number>`, which is a JsNumberMap storing its keys and values unboxed. */
+  private isNumberMap(t: T.Type) {
+    const n = this.nonNullable(t);
+    if (!this.isMap(n)) return false;
+    const plain = (x: T.Type) => this.isNum(x) && !this.parts(x).some((p) => (p.flags & ts.TypeFlags.EnumLike) !== 0);
+    return this.typeArgs(n).every(plain);
+  }
+
   private isFloat64Array(t: T.Type) {
     return this.isLibType(t, 'Float64Array');
   }
@@ -726,6 +734,7 @@ export class Converter {
     if (this.isFloat64Array(n)) return this.rt('Float64Array');
     if (this.isAssetType(n)) return 'String';
     if (this.checker.isArrayType(n) || this.isListTuple(n)) return `${this.use('java.util.List')}<${this.jtype(this.typeArgs(n)[0], at, true)}>`;
+    if (this.isNumberMap(n)) return this.rt('JsNumberMap');
     if (this.isMap(n)) {
       const [k, v] = this.typeArgs(n);
       return `${this.rt('JsMap')}<${this.jtype(k, at, true)}, ${this.jtype(v, at, true)}>`;
@@ -1313,7 +1322,7 @@ export class Converter {
       }
       if (this.isArray(itType)) {
         const et = this.typeArgs(this.nonNullable(itType))[0];
-        return this.simpleForOf(d, et, this.expr(it), s);
+        return this.arrayForOf(d, et, it, s);
       }
       const typedEntries = ts.isCallExpression(it) && ts.isPropertyAccessExpression(it.expression) && !it.arguments.length
         && this.isFloat64Array(this.typeOf(it.expression.expression)) && ['entries', 'keys', 'values'].includes(it.expression.name.text);
@@ -1345,8 +1354,80 @@ export class Converter {
       const name = this.declareLocal(this.checker.getSymbolAtLocation(d.name)!, (d.name as T.Identifier).text);
       binds = [`double ${name} = ${value};`];
     }
-    out.push(`for (int ${i} = 0; ${i} < ${arr}.length(); ${i}++) {\n${indent([...binds, ...this.loopBody(s.statement)].join('\n'))}\n}`);
+    const valueName = kind === 'keys' ? undefined
+      : kind === 'entries' ? (d.name as T.ArrayBindingPattern).elements[1] : d;
+    const skipZeros = valueName && !ts.isOmittedExpression(valueName) && ts.isIdentifier(valueName.name)
+      && this.skipsZeros(s.statement, this.checker.getSymbolAtLocation(valueName.name)!);
+    const loop = skipZeros
+      ? `for (int ${i} = ${arr}.nextNonZero(0); ${i} < ${arr}.length(); ${i} = ${arr}.nextNonZero(${i} + 1))`
+      : `for (int ${i} = 0; ${i} < ${arr}.length(); ${i}++)`;
+    out.push(`${loop} {\n${indent([...binds, ...this.loopBody(s.statement)].join('\n'))}\n}`);
     return out.join('\n');
+  }
+
+  /** Whether a loop body does nothing when `v` is ±0: pure declarations, then `if (v === 0) continue;`. */
+  private skipsZeros(body: T.Statement, v: T.Symbol): boolean {
+    if (!ts.isBlock(body)) return false;
+    for (const st of body.statements) {
+      if (ts.isVariableStatement(st)) {
+        if (!st.declarationList.declarations.every((dd) => ts.isIdentifier(dd.name) && (!dd.initializer || this.isSideEffectFree(dd.initializer)))) return false;
+        continue;
+      }
+      if (!ts.isIfStatement(st) || st.elseStatement) return false;
+      const then = ts.isBlock(st.thenStatement) && st.thenStatement.statements.length === 1
+        ? st.thenStatement.statements[0] : st.thenStatement;
+      if (!ts.isContinueStatement(then) || then.label) return false;
+      const c = st.expression;
+      if (!ts.isBinaryExpression(c) || c.operatorToken.kind !== ts.SyntaxKind.EqualsEqualsEqualsToken) return false;
+      const isV = (x: T.Expression) => ts.isIdentifier(x) && this.checker.getSymbolAtLocation(x) === v;
+      const isZero = (x: T.Expression) => ts.isNumericLiteral(x) && Number(x.text) === 0;
+      return (isV(c.left) && isZero(c.right)) || (isZero(c.left) && isV(c.right));
+    }
+    return false;
+  }
+
+  /** Pure reads that cannot throw: no calls, getters, or property reads of possibly-nullish values. */
+  private isSideEffectFree(e: T.Expression): boolean {
+    if (ts.isIdentifier(e) || e.kind === ts.SyntaxKind.ThisKeyword || ts.isLiteralExpression(e)
+      || e.kind === ts.SyntaxKind.TrueKeyword || e.kind === ts.SyntaxKind.FalseKeyword) return true;
+    if (ts.isParenthesizedExpression(e)) return this.isSideEffectFree(e.expression);
+    if (ts.isConditionalExpression(e)) {
+      return this.isSideEffectFree(e.condition) && this.isSideEffectFree(e.whenTrue) && this.isSideEffectFree(e.whenFalse);
+    }
+    if (ts.isBinaryExpression(e)) {
+      const op = e.operatorToken.kind;
+      const primitive = (x: T.Expression) => (this.typeOf(x).flags & (ts.TypeFlags.NumberLike | ts.TypeFlags.BooleanLike)) !== 0;
+      return op >= ts.SyntaxKind.FirstBinaryOperator && op <= ts.SyntaxKind.LastBinaryOperator
+        && !(op >= ts.SyntaxKind.FirstAssignment && op <= ts.SyntaxKind.LastAssignment)
+        && op !== ts.SyntaxKind.CommaToken && op !== ts.SyntaxKind.InKeyword && op !== ts.SyntaxKind.InstanceOfKeyword
+        && primitive(e.left) && primitive(e.right) && this.isSideEffectFree(e.left) && this.isSideEffectFree(e.right);
+    }
+    const definite = (x: T.Expression) => !this.typeOf(x).isUnion() || this.nonNullable(this.typeOf(x)) === this.typeOf(x);
+    if (ts.isPropertyAccessExpression(e)) {
+      return !e.questionDotToken && !this.isGetter(e) && definite(e.expression) && this.isSideEffectFree(e.expression);
+    }
+    if (ts.isElementAccessExpression(e)) {
+      return !e.questionDotToken && this.isArray(this.typeOf(e.expression)) && definite(e.expression)
+        && this.isSideEffectFree(e.expression) && this.isSideEffectFree(e.argumentExpression);
+    }
+    return false;
+  }
+
+  /** A for-of over an array, which like JavaScript's array iterator reads the length and each element live, by index. */
+  private arrayForOf(d: T.VariableDeclaration, et: T.Type, it: T.Expression, s: T.ForOfStatement) {
+    const arr = this.temp('a');
+    const i = this.temp('i');
+    const head = `var ${arr} = ${this.expr(it)};\nfor (int ${i} = 0; ${i} < ${arr}.size(); ${i}++)`;
+    if (ts.isIdentifier(d.name)) {
+      const sym = this.checker.getSymbolAtLocation(d.name)!;
+      const name = this.declareLocal(sym, d.name.text);
+      const bind = `${this.jtype(et, d, false)} ${name} = ${arr}.get(${i});`;
+      return `${head} {\n${indent([bind, ...this.loopBody(s.statement)].join('\n'))}\n}`;
+    }
+    const tmp = this.temp('x');
+    const binds = this.destructure(d.name, tmp, et);
+    const bind = `${this.jtype(et, d)} ${tmp} = ${arr}.get(${i});`;
+    return `${head} {\n${indent([bind, ...binds, ...this.loopBody(s.statement)].join('\n'))}\n}`;
   }
 
   private simpleForOf(d: T.VariableDeclaration, et: T.Type, src: string, s: T.ForOfStatement) {
@@ -1651,6 +1732,16 @@ export class Converter {
   }
 
   /** Whether evaluating the expression twice is safe and cheap. */
+  /** The map and key of `m.get(k)` on a JsNumberMap, when the default it is or'd with is a number. */
+  private numberMapGet(e: T.Expression, dflt: T.Expression): [string, string] | null {
+    let c = e;
+    while (ts.isParenthesizedExpression(c)) c = c.expression;
+    if (!ts.isCallExpression(c) || !ts.isPropertyAccessExpression(c.expression) || c.expression.name.text !== 'get'
+      || c.expression.questionDotToken || c.arguments.length !== 1 || !this.isNumberMap(this.typeOf(c.expression.expression))
+      || !this.isNum(this.typeOf(dflt))) return null;
+    return [this.paren(c.expression.expression), this.expr(c.arguments[0])];
+  }
+
   private isPure(e: T.Expression): boolean {
     if (this.subst.has(e)) return true;
     if (ts.isIdentifier(e) || e.kind === ts.SyntaxKind.ThisKeyword || ts.isLiteralExpression(e)) return true;
@@ -2014,6 +2105,8 @@ export class Converter {
     if (!this.isPure(target.expression) || (ts.isElementAccessExpression(target) && !this.isPure(target.argumentExpression))) {
       this.fail(e, 'Compound assignment to an impure element');
     }
+    const added = this.typedArrayAdd(e, target, k, rhs);
+    if (added) return added;
     const read = this.expr(target);
     const bitwise = Converter.COMPOUND_BITWISE[k];
     let value: string;
@@ -2036,6 +2129,18 @@ export class Converter {
       value = `${read} ${ops[k]} ${r}`;
     }
     return this.assign(target, value, this.stmtExprs.has(e));
+  }
+
+  /** `a[i] += x`, `-=`, `++` or `--` on a Float64Array as one `add`, when reading `x` first is unobservable. */
+  private typedArrayAdd(e: T.Expression, target: ElementTarget, k: T.SyntaxKind, rhs: T.Expression | null): string | null {
+    if (!ts.isElementAccessExpression(target) || !this.isFloat64Array(this.typeOf(target.expression))) return null;
+    const plus = k === ts.SyntaxKind.PlusEqualsToken || k === ts.SyntaxKind.PlusPlusToken;
+    if (!plus && k !== ts.SyntaxKind.MinusEqualsToken && k !== ts.SyntaxKind.MinusMinusToken) return null;
+    if (ts.isPostfixUnaryExpression(e) && !this.stmtExprs.has(e)) return null;
+    if (rhs && (!this.isNum(this.typeOf(rhs)) || !(this.isPure(rhs) || this.isSideEffectFree(rhs)))) return null;
+    const simple = !rhs || ts.isIdentifier(rhs) || ts.isNumericLiteral(rhs) || ts.isPropertyAccessExpression(rhs);
+    const r = !rhs ? '1.0' : simple ? this.expr(rhs) : `(${this.expr(rhs)})`;
+    return `${this.expr(target.expression)}.add(${this.expr(target.argumentExpression)}, ${plus ? r : `-${r}`})`;
   }
 
   /** The element written through a method call by a compound assignment or increment, if `e` is one. */
@@ -2237,10 +2342,14 @@ export class Converter {
           if (!r.startsWith('() ->')) return `${this.rt('Js')}.and(${this.expr(e.left)}, () -> ${r})`;
           return `${this.rt('Js')}.and(${this.expr(e.left)}, ${r})`;
         }
+        const fromMap = this.numberMapGet(e.left, e.right);
+        if (fromMap && !r.startsWith('() ->')) return `${fromMap[0]}.getOrFalsy(${fromMap[1]}, ${r})`;
         return `${this.rt('Js')}.or(${this.expr(e.left)}, ${r})`;
       }
       case ts.SyntaxKind.QuestionQuestionToken: {
         const r = this.isPure(e.right) || ts.isLiteralExpression(e.right) ? this.expr(e.right, expected) : `() -> ${this.expr(e.right, expected)}`;
+        const fromMap = this.numberMapGet(e.left, e.right);
+        if (fromMap && !r.startsWith('() ->')) return `${fromMap[0]}.getOr(${fromMap[1]}, ${r})`;
         return `${this.rt('Js')}.coalesce(${this.expr(e.left)}, ${r})`;
       }
       case ts.SyntaxKind.PlusToken:
@@ -2602,7 +2711,7 @@ export class Converter {
     const args = e.arguments ?? [];
     if (ts.isIdentifier(e.expression)) {
       const n = e.expression.text;
-      if (n === 'Map' && !args.length) return `new ${this.rt('JsMap')}<>()`;
+      if (n === 'Map' && !args.length) return this.isNumberMap(this.typeOf(e)) ? `new ${this.rt('JsNumberMap')}()` : `new ${this.rt('JsMap')}<>()`;
       if (n === 'Error') return `${this.rt('Js')}.error(${args.length ? this.expr(args[0]) : '""'})`;
       if (n === 'Array' && this.libDecl(e.expression)) return this.newArray(e, args);
     }
@@ -2831,6 +2940,15 @@ export class Converter {
     }
     if (name === 'toString' && !a.length && this.parts(ot).every((p) => this.isStr(p) || this.isNum(p) || this.isBool(p))) {
       return `${Js()}.str(${this.expr(objNode)})`;
+    }
+    if (this.isNumberMap(ot)) {
+      switch (name) {
+        case 'has': return `${obj()}.has(${this.expr(a[0])})`;
+        case 'set':
+          if (valueUsed) this.fail(e, 'Map.set used as a value');
+          return `${obj()}.set(${this.args(a, sig)})`;
+        default: break;
+      }
     }
     if (this.isMap(ot)) {
       switch (name) {

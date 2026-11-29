@@ -199,3 +199,92 @@ export function caseElementOperators(): string {
   const pre = ++flags[1];
   return `${flags.join(',')} ${words.a} ${words.b} ${t[0]} ${pre}`;
 }
+
+export function caseTypedArraySkipsZeros(): string {
+  const root = new Float64Array(20_000);
+  const row = root.subarray(3, 19_000);
+  const weights = [2, 3];
+  row[0] = 1;
+  row[5] = -0;
+  row[4095] = NaN;
+  row[9000] = 0.5;
+  row[18_996] = 4;
+  const parts: string[] = [];
+  for (const [i, v] of row.entries()) {
+    const w = i > 9000 ? weights[1] : weights[0];
+    if (v === 0) continue;
+    if (i === 0) row[12_000] = 3;
+    parts.push(`${i}:${v * w}`);
+  }
+  let visited = 0;
+  for (const v of row) {
+    visited++;
+    if (v === 0) continue;
+  }
+  let nonZero = 0;
+  for (const v of root.subarray(19_000)) {
+    if (0 === v) {
+      continue;
+    }
+    nonZero++;
+  }
+  return `${parts.join(',')} ${visited} ${nonZero}`;
+}
+
+export function caseOverlappingViews(): string {
+  const root = new Float64Array(200_000);
+  const a = root.subarray(10, 30);
+  const b = root.subarray(20, 100_000);
+  const c = root.subarray(5, 25);
+  b[2] = 1;
+  a[5] = 2;
+  a[15] = 3;
+  c[1] = 4;
+  root[50_000] = 5;
+  b[99_000] = 6;
+  root.subarray(0, 0)[0] = 7;
+  const reads = [root[22], c[17], b[0], root[15], root[6], c[0], b[49_980], root[99_020], a[15]];
+  let sum = 0;
+  let count = 0;
+  for (const v of root) {
+    if (v === 0) continue;
+    sum += v;
+    count++;
+  }
+  return `${reads.join(',')} ${sum} ${count} ${b.length}`;
+}
+
+export function caseArrayForOfIsLive(): string {
+  let xs = [1, 2, 3];
+  const seen: number[] = [];
+  for (const x of xs) {
+    seen.push(x);
+    if (x === 1) xs.push(4);
+    if (x === 2) xs = [9, 9];
+  }
+  const pairs: [string, number][] = [['a', 1]];
+  for (const [k, v] of pairs) {
+    if (v < 3) pairs.push([`${k}${v}`, v + 1]);
+  }
+  for (const x of [5, 6].map((n) => n * 2)) seen.push(x);
+  return `${seen.join(',')} ${xs.join(',')} ${pairs.map(([k]) => k).join(',')}`;
+}
+
+export function caseTypedArrayAdd(): string {
+  const a = new Float64Array(3);
+  const rows = [a.subarray(0, 2), a.subarray(1)];
+  const w = [0.25, 0.5];
+  a[0] += 1.5;
+  a[1] -= w[1] - 2;
+  a[2]++;
+  --a[2];
+  rows[1][1] += w[0] * 2;
+  const used = (a[0] += 0.5) + ++a[1];
+  a[2]++;
+  const out = a[5] += 1;
+  const neg = new Float64Array(1);
+  neg[0] = -0;
+  neg[0] += 0;
+  neg[0] -= 0;
+  return `${a[0]},${a[1]},${a[2]} ${used} ${out} ${1 / neg[0]} ${rows[0][1]}`;
+}

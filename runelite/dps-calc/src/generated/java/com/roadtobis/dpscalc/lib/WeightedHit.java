@@ -63,7 +63,9 @@ public class WeightedHit {
 
     public JsBigInt getHash() {
         JsBigInt acc = JsBigInt.valueOf(0L);
-        for (Hitsplat hitsplat : this.hitsplats) {
+        var $a0 = this.hitsplats;
+        for (int $i1 = 0; $i1 < $a0.size(); $i1++) {
+            Hitsplat hitsplat = $a0.get($i1);
             acc = acc.shiftLeft(8);
             acc = acc.or(JsBigInt.valueOf((long) hitsplat.damage));
             acc = acc.shiftLeft(1);
