@@ -18,10 +18,13 @@ export class WorkerPool {
 
   private nextId = 0;
 
+  private closed = false;
+
   constructor(ctx: SearchContext, size = Math.max(1, (navigator.hardwareConcurrency || 4) - 1)) {
     for (let i = 0; i < size; i++) {
       const w = new Worker(new URL('./calc-worker.ts', import.meta.url), { type: 'module' });
       w.onmessage = (e: MessageEvent<{ id: number; result?: TaskResult; error?: string }>) => {
+        if (this.closed) return;
         const pending = this.inFlight.get(e.data.id)!;
         this.inFlight.delete(e.data.id);
         if (e.data.error) pending.reject(new Error(e.data.error));
@@ -29,6 +32,12 @@ export class WorkerPool {
         this.idle.push(w);
         this.pump();
       };
+      // A worker that fails to load or crashes never replies, so its tasks would wait forever.
+      w.onerror = (e) => {
+        e.preventDefault();
+        this.close(new Error(`A search worker stopped${e.message ? `: ${e.message}` : ''}. Reload the page and try again.`));
+      };
+      w.onmessageerror = () => this.close(new Error('A search worker stopped. Reload the page and try again.'));
       w.postMessage({ type: 'init', ctx } satisfies WorkerRequest);
       this.workers.push(w);
       this.idle.push(w);
@@ -36,6 +45,10 @@ export class WorkerPool {
   }
 
   run = (task: Task): Promise<TaskResult> => new Promise((resolve, reject) => {
+    if (this.closed) {
+      reject(new Error('Search cancelled'));
+      return;
+    }
     this.queue.push({
       id: this.nextId++, task, resolve, reject,
     });
@@ -51,9 +64,17 @@ export class WorkerPool {
     }
   }
 
-  terminate() {
+  private close(err: Error) {
+    if (this.closed) return;
+    this.closed = true;
     this.workers.forEach((w) => w.terminate());
-    this.queue.forEach((j) => j.reject(new Error('Search cancelled')));
+    [...this.queue, ...this.inFlight.values()].forEach((j) => j.reject(err));
     this.queue = [];
+    this.inFlight.clear();
+    this.idle = [];
+  }
+
+  terminate() {
+    this.close(new Error('Search cancelled'));
   }
 }

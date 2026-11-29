@@ -243,26 +243,37 @@ export const App = () => {
 
   // Built in a worker, as the wider search for a better order can take seconds. The last path stays up meanwhile.
   const [planned, setPlanned] = useState<{ input: PathInput; path: Path; refined: boolean } | null>(null);
+  const [failedPath, setFailedPath] = useState<PathInput | null>(null);
   useEffect(() => {
     if (!pathInput) {
       setPlanned(null);
       return undefined;
     }
     const worker = new Worker(new URL('./engine/path-worker.ts', import.meta.url), { type: 'module' });
+    const fail = (message: string) => {
+      setError(message);
+      setFailedPath(pathInput);
+    };
     worker.onmessage = (e: MessageEvent<PathReply>) => {
-      if ('error' in e.data) setError(e.data.error);
+      if ('error' in e.data) fail(e.data.error);
       else {
         const { path: built, refined } = e.data;
         if (built.everyBudget) everyBudget.current = { input: baseInput!, steps: built.everyBudget };
+        setError(null);
         setPlanned({ input: pathInput, path: built, refined });
       }
     };
+    worker.onerror = (e) => {
+      e.preventDefault();
+      fail(`Planning the path stopped${e.message ? `: ${e.message}` : ''}. Reload the page and try again.`);
+    };
+    worker.onmessageerror = () => fail('Planning the path stopped. Reload the page and try again.');
     const known = everyBudget.current?.input === baseInput ? everyBudget.current.steps : undefined;
     worker.postMessage({ ...pathInput, everyBudget: known } satisfies PathInput);
     return () => worker.terminate();
   }, [pathInput, baseInput]);
   const path = pathInput ? planned?.path ?? null : null;
-  const refining = !!pathInput && !(planned?.input === pathInput && planned.refined);
+  const refining = !!pathInput && failedPath !== pathInput && !(planned?.input === pathInput && planned.refined);
 
   const within = path ? stepsWithin(path, budget) : 0;
 
