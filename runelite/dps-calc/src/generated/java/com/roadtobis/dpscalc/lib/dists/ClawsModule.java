@@ -86,12 +86,12 @@ public final class ClawsModule {
 
     public static final List<Double> BURN_EXPECTED = JsArray.mapNum($CONST0, accRoll -> D3.sum(ClawsModule.BURN_MATRIX, row -> {
         double burnChance = 0.15 * (accRoll + 1.0);
-        double burn1 = (Js.same(JsArray.get(row, 0.0), 1.0) ? burnChance : (1.0 - burnChance));
-        double burn2 = (Js.same(JsArray.get(row, 1.0), 1.0) ? burnChance : (1.0 - burnChance));
-        double burn3 = (Js.same(JsArray.get(row, 2.0), 1.0) ? burnChance : (1.0 - burnChance));
+        double burn1 = (Js.same(JsArray.numAt(row, 0.0), 1.0) ? burnChance : (1.0 - burnChance));
+        double burn2 = (Js.same(JsArray.numAt(row, 1.0), 1.0) ? burnChance : (1.0 - burnChance));
+        double burn3 = (Js.same(JsArray.numAt(row, 2.0), 1.0) ? burnChance : (1.0 - burnChance));
         double chanceOfRow = burn1 * burn2 * burn3;
         double damage = D3.sum(row, entry -> entry * 10.0);
-        if (Js.same(JsArray.get(row, 0.0), 1.0) && Js.same(JsArray.get(row, 1.0), 1.0)) {
+        if (Js.same(JsArray.numAt(row, 0.0), 1.0) && Js.same(JsArray.numAt(row, 1.0), 1.0)) {
             damage -= 1.0;
         }
         return chanceOfRow * damage;
@@ -102,7 +102,7 @@ public final class ClawsModule {
         for (double accRoll = 0.0; accRoll < 3.0; accRoll++) {
             double prevRollsFail = Js.pow((1.0 - acc), accRoll);
             double thisRollHits = prevRollsFail * acc;
-            accumulator += thisRollHits * Js.num(JsArray.get(ClawsModule.BURN_EXPECTED, accRoll));
+            accumulator += thisRollHits * Js.num(JsArray.numAt(ClawsModule.BURN_EXPECTED, accRoll));
         }
         return accumulator;
     }

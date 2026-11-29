@@ -1,6 +1,7 @@
 package com.roadtobis.dpscalc.runtime;
 
 import java.util.AbstractList;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
@@ -117,32 +118,12 @@ public final class JsNumList extends AbstractList<Double> implements RandomAcces
         return isHole(v) ? null : v;
     }
 
-    /** The element at {@code i}, which must be in range and not a hole. */
-    public double num(int i) {
-        if (i >= n) {
-            throw new IndexOutOfBoundsException("Index " + i + " out of bounds for length " + n);
-        }
-        double v = a[i];
-        if (isHole(v)) {
-            throw new NullPointerException("Hole at index " + i);
-        }
-        return v;
-    }
-
     @Override
     public Double set(int i, Double v) {
         writable();
         Double old = get(i);
         a[i] = store(v);
         return old;
-    }
-
-    public void setNum(int i, double v) {
-        writable();
-        if (i >= n) {
-            throw new IndexOutOfBoundsException("Index " + i + " out of bounds for length " + n);
-        }
-        a[i] = canonical(v);
     }
 
     public void push(double v) {
@@ -320,5 +301,75 @@ public final class JsNumList extends AbstractList<Double> implements RandomAcces
     public void fill(double v, int from, int to) {
         writable();
         Arrays.fill(a, from, to, canonical(v));
+    }
+
+    /** {@code a[i]}, which is undefined out of range. */
+    public Double at(double i) {
+        int idx = (int) i;
+        if (idx != i || idx < 0 || idx >= n) {
+            return null;
+        }
+        double v = a[idx];
+        return isHole(v) ? null : v;
+    }
+
+    // The loops of JsArray's methods, with calls this class's own, so that they don't add a receiver type to the
+    // generic loops' profiles.
+
+    <R> List<R> map(Fn1<? super Double, ? extends R> f) {
+        List<R> r = new ArrayList<>(n);
+        for (int i = 0, k = n; i < k && i < n; i++) {
+            r.add(f.apply(get(i)));
+        }
+        return r;
+    }
+
+    <R> List<R> map(Fn2<? super Double, Double, ? extends R> f) {
+        List<R> r = new ArrayList<>(n);
+        for (int i = 0; i < n; i++) {
+            r.add(f.apply(get(i), (double) i));
+        }
+        return r;
+    }
+
+    JsNumList filter(Fn1<? super Double, Boolean> f) {
+        JsNumList r = new JsNumList();
+        for (int i = 0, k = n; i < k && i < n; i++) {
+            double v = a[i];
+            if (f.apply(isHole(v) ? null : v)) {
+                r.push(v);
+            }
+        }
+        return r;
+    }
+
+    void forEach(VFn1<? super Double> f) {
+        for (int i = 0, k = n; i < k && i < n; i++) {
+            f.apply(get(i));
+        }
+    }
+
+    void forEach(VFn2<? super Double, Double> f) {
+        for (int i = 0, k = n; i < k && i < n; i++) {
+            f.apply(get(i), (double) i);
+        }
+    }
+
+    /** The first index whose element f is {@code want} for, or -1. */
+    int findIndex(Fn1<? super Double, Boolean> f, boolean want) {
+        for (int i = 0, k = n; i < k && i < n; i++) {
+            if (f.apply(get(i)) == want) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    <R> R reduce(Fn2<? super R, ? super Double, ? extends R> f, R initial) {
+        R acc = initial;
+        for (int i = 0, k = n; i < k && i < n; i++) {
+            acc = f.apply(acc, get(i));
+        }
+        return acc;
     }
 }

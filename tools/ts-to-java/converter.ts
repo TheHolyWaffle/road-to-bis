@@ -2046,7 +2046,9 @@ export class Converter {
       return `${this.expr(e.expression)}.e${Number((idx as T.NumericLiteral).text)}`;
     }
     if (this.isFloat64Array(objT)) return `${this.expr(e.expression)}.get(${this.expr(idx)})`;
-    if (this.isArray(objT)) return `${this.rt('JsArray')}.get(${this.expr(e.expression)}, ${this.expr(idx)})`;
+    if (this.isArray(objT)) {
+      return `${this.rt('JsArray')}.${this.isNumArray(e.expression) ? 'numAt' : 'get'}(${this.expr(e.expression)}, ${this.expr(idx)})`;
+    }
     const map = this.mapTypes(objT);
     if (map) return `${this.expr(e.expression)}.get(${this.mapKey(map.key, idx)})`;
     if (this.isMap(objT)) return `${this.expr(e.expression)}.get(${this.expr(idx)})`;
