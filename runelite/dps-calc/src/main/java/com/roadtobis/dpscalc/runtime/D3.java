@@ -14,7 +14,8 @@ public final class D3 {
 
     public static <T> double sum(List<T> a, Fn1<? super T, Double> f) {
         double s = 0;
-        for (T x : a) {
+        for (int i = 0, n = a.size(); i < n && i < a.size(); i++) {
+            T x = a.get(i);
             Double v = f.apply(x);
             if (v != null && !v.isNaN()) {
                 s += v;
@@ -29,7 +30,8 @@ public final class D3 {
 
     public static <T> Double max(List<T> a, Fn1<? super T, Double> f) {
         Double r = null;
-        for (T x : a) {
+        for (int i = 0, n = a.size(); i < n && i < a.size(); i++) {
+            T x = a.get(i);
             Double v = f.apply(x);
             if (v != null && !v.isNaN() && (r == null || v > r)) {
                 r = v;
@@ -44,7 +46,8 @@ public final class D3 {
 
     public static <T> Double min(List<T> a, Fn1<? super T, Double> f) {
         Double r = null;
-        for (T x : a) {
+        for (int i = 0, n = a.size(); i < n && i < a.size(); i++) {
+            T x = a.get(i);
             Double v = f.apply(x);
             if (v != null && !v.isNaN() && (r == null || v < r)) {
                 r = v;
@@ -59,7 +62,8 @@ public final class D3 {
 
     public static <A, B> List<Tuple2<A, B>> cross(List<A> a, List<B> b) {
         List<Tuple2<A, B>> r = new ArrayList<>(a.size() * b.size());
-        for (A x : a) {
+        for (int i = 0, n = a.size(); i < n && i < a.size(); i++) {
+            A x = a.get(i);
             for (B y : b) {
                 r.add(new Tuple2<>(x, y));
             }

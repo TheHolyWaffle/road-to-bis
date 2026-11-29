@@ -48,6 +48,7 @@ From `runelite/dps-calc/bench/results.jsonl`, on the golden cases' loadouts:
 | `JsBigInt`: bigints as longs until they overflow | 81 | 99 | 25 | Times are CPU time from here on |
 | Indexed `find`/`includes`, single-copy `JsArray.of` | 77 | 88 | 23 | |
 | Merge `dps-java-perf/data` (settled): shared `JsData` layouts, faster JSON reader | 63 | 66 | ~22 | Data heap 32.3 → 4.58 MB, load 175 → ~100 ms |
+| Constant array literals that are only read become shared unmodifiable lists; runtime list loops by index | ~63 | 63 | ~21 | A/B time neutral; iterator loops had let the JIT keep allocating once two list classes met |
 
 Runs before "Bench each workload in its own JVM" shared one JVM, so their `ttk`/`bossTtk` numbers are not comparable.
 

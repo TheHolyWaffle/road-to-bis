@@ -188,3 +188,33 @@ export function caseBigInts(): string {
   out.push(`${typeof acc} ${(acc ^ (acc >> 3n)) >> 60n} ${Number(acc >> 50n)}`);
   return out.join(' ');
 }
+
+const readsOnly = (names: string | string[]): boolean => (Array.isArray(names) ? (names as string[]).some((n) => n === 'b') : names === 'b');
+const hasB = (names: string[]): boolean => names.includes('b');
+const appends = (names: string[]): number => {
+  names.push('x');
+  return names.length;
+};
+
+class Checker {
+  has(names: string[]): boolean {
+    return names.includes('a');
+  }
+}
+
+class MutatingChecker extends Checker {
+  has(names: string[]): boolean {
+    names.push('a');
+    return true;
+  }
+}
+
+export function caseSharedArrayLiterals(): string {
+  const out: string[] = [];
+  for (let i = 0; i < 2; i++) {
+    // The callees that push must each get a fresh array, every time.
+    out.push(`${readsOnly(['a', 'b'])} ${appends(['a'])} ${new Checker().has(['b'])} ${new MutatingChecker().has(['b'])}`);
+    out.push(`${['p', 'q'].includes('q')} ${[1, 2, 3].map((x) => x * 2).join('/')} ${hasB(['a', 'b'])}`);
+  }
+  return out.join(' ');
+}

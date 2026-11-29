@@ -22,11 +22,67 @@ import com.roadtobis.dpscalc.types.Player;
 import com.roadtobis.dpscalc.types.PlayerCombatStyleModule;
 import com.roadtobis.dpscalc.types.PlayerEquipment;
 import com.roadtobis.dpscalc.types.SpellModule;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
 public class BaseCalc {
+    private static final List<String> $CONST0 = Collections.unmodifiableList(Arrays.asList("slash", "crush", "stab"));
+    private static final List<String> $CONST1 = Collections.unmodifiableList(Arrays.asList("Void knight top", "Void knight top (or)", "Elite void top", "Elite void top (or)"));
+    private static final List<String> $CONST2 = Collections.unmodifiableList(Arrays.asList("Void knight robe", "Void knight robe (or)", "Elite void robe", "Elite void robe (or)"));
+    private static final List<String> $CONST3 = Collections.unmodifiableList(Arrays.asList("Elite void top", "Elite void top (or)"));
+    private static final List<String> $CONST4 = Collections.unmodifiableList(Arrays.asList("Elite void robe", "Elite void robe (or)"));
+    private static final List<String> $CONST5 = Collections.unmodifiableList(Arrays.asList("Void melee helm", "Void melee helm (or)"));
+    private static final List<String> $CONST6 = Collections.unmodifiableList(Arrays.asList("Void ranger helm", "Void ranger helm (or)"));
+    private static final List<String> $CONST7 = Collections.unmodifiableList(Arrays.asList("Void mage helm", "Void mage helm (or)"));
+    private static final List<String> $CONST8 = Collections.unmodifiableList(Arrays.asList("Slayer helmet", "Slayer helmet (i)"));
+    private static final List<String> $CONST9 = Collections.unmodifiableList(Arrays.asList("Black mask", "Slayer helmet"));
+    private static final List<String> $CONST10 = Collections.unmodifiableList(Arrays.asList("Black mask (i)", "Slayer helmet (i)", "V's helm"));
+    private static final List<String> $CONST11 = Collections.unmodifiableList(Arrays.asList("Smoke battlestaff", "Mystic smoke staff", "Twinflame staff"));
+    private static final List<String> $CONST12 = Collections.unmodifiableList(Arrays.asList("Tzhaar-ket-em", "Tzhaar-ket-om", "Tzhaar-ket-om (t)", "Toktz-xil-ak", "Toktz-xil-ek", "Toktz-mej-tal"));
+    private static final List<String> $CONST13 = Collections.unmodifiableList(Arrays.asList("Obsidian helmet", "Obsidian platelegs", "Obsidian platebody"));
+    private static final List<String> $CONST14 = Collections.unmodifiableList(Arrays.asList("Berserker necklace", "Berserker necklace (or)"));
+    private static final List<String> $CONST15 = Collections.unmodifiableList(Arrays.asList("Osmumten's fang", "Osmumten's fang (or)"));
+    private static final List<String> $CONST16 = Collections.unmodifiableList(Arrays.asList("Accursed sceptre", "Accursed sceptre (a)"));
+    private static final List<String> $CONST17 = Collections.unmodifiableList(Arrays.asList("Toxic blowpipe", "Blazing blowpipe"));
+    private static final List<String> $CONST18 = Collections.unmodifiableList(Arrays.asList("Ancient godsword", "Armadyl godsword", "Bandos godsword", "Saradomin godsword", "Zamorak godsword"));
+    private static final List<String> $CONST19 = Collections.unmodifiableList(Arrays.asList("Torag's hammers", "Sulphur blades", "Glacial temotli", "Earthbound tecpatl"));
+    private static final List<String> $CONST20 = Collections.unmodifiableList(Arrays.asList("Dharok's helm", "Dharok's platebody", "Dharok's platelegs", "Dharok's greataxe"));
+    private static final List<String> $CONST21 = Collections.unmodifiableList(Arrays.asList("Verac's helm", "Verac's brassard", "Verac's plateskirt", "Verac's flail"));
+    private static final List<String> $CONST22 = Collections.unmodifiableList(Arrays.asList("Karil's coif", "Karil's leathertop", "Karil's leatherskirt", "Karil's crossbow", "Amulet of the Damned"));
+    private static final List<String> $CONST23 = Collections.unmodifiableList(Arrays.asList("Ahrim's staff", "Ahrim's hood", "Ahrim's robetop", "Ahrim's robeskirt", "Amulet of the Damned"));
+    private static final List<String> $CONST24 = Collections.unmodifiableList(Arrays.asList("Torag's helm", "Torag's platebody", "Torag's platelegs", "Torag's hammers", "Amulet of the Damned"));
+    private static final List<String> $CONST25 = Collections.unmodifiableList(Arrays.asList("Dual macuahuitl", "Blood Moon helm", "Blood Moon chestplate", "Blood Moon tassets"));
+    private static final List<String> $CONST26 = Collections.unmodifiableList(Arrays.asList("Silver bolts", "Blisterwood stake"));
+    private static final List<String> $CONST27 = Collections.unmodifiableList(Arrays.asList("Blessed axe", "Ivandis flail", "Blisterwood flail", "Hallowed flail", "Silver sickle", "Silver sickle (b)", "Emerald sickle", "Emerald sickle (b)", "Enchanted emerald sickle (b)", "Ruby sickle (b)", "Enchanted ruby sickle (b)", "Blisterwood sickle", "Silverlight", "Darklight", "Arclight", "Rod of Ivandis", "Wolfbane"));
+    private static final List<String> $CONST28 = Collections.unmodifiableList(Arrays.asList("Magic shortbow", "Magic shortbow (i)"));
+    private static final List<String> $CONST29 = Collections.unmodifiableList(Arrays.asList("Magic longbow", "Magic comp bow"));
+    private static final List<String> $CONST30 = Collections.unmodifiableList(Arrays.asList("Leaf-bladed battleaxe", "Leaf-bladed spear", "Leaf-bladed sword"));
+    private static final List<String> $CONST31 = Collections.unmodifiableList(Arrays.asList("Broad arrows", "Broad bolts", "Amethyst broad bolts", "Seeking broad arrows"));
+    private static final List<String> $CONST32 = Collections.unmodifiableList(Arrays.asList("Accursed sceptre", "Accursed sceptre (a)", "Thammaron's sceptre", "Thammaron's sceptre (a)"));
+    private static final List<String> $CONST33 = Collections.unmodifiableList(Arrays.asList("Craw's bow", "Webweaver bow"));
+    private static final List<String> $CONST34 = Collections.unmodifiableList(Arrays.asList("Ursine chainmace", "Viggora's chainmace"));
+    private static final List<String> $CONST35 = Collections.unmodifiableList(Arrays.asList("Bone mace", "Bone shortbow", "Bone staff"));
+    private static final List<String> $CONST36 = Collections.unmodifiableList(Arrays.asList("Saradomin cape", "Imbued Saradomin cape", "Saradomin max cape", "Imbued Saradomin max cape"));
+    private static final List<String> $CONST37 = Collections.unmodifiableList(Arrays.asList("Guthix cape", "Imbued Guthix cape", "Guthix max cape", "Imbued Guthix max cape"));
+    private static final List<String> $CONST38 = Collections.unmodifiableList(Arrays.asList("Zamorak cape", "Imbued Zamorak cape", "Zamorak max cape", "Imbued Zamorak max cape"));
+    private static final List<String> $CONST39 = Collections.unmodifiableList(Arrays.asList("Justiciar faceguard", "Justiciar chestguard", "Justiciar legguards"));
+    private static final List<String> $CONST40 = Collections.unmodifiableList(Arrays.asList("Scorching bow"));
+    private static final List<String> $CONST41 = Collections.unmodifiableList(Arrays.asList("Silverlight", "Darklight", "Arclight", "Emberlight", "Bone claws", "Burning claws"));
+    private static final List<String> $CONST42 = Collections.unmodifiableList(Arrays.asList("Abyssal bludgeon", "Abyssal dagger", "Abyssal whip", "Abyssal tentacle"));
+    private static final List<String> $CONST43 = Collections.unmodifiableList(Arrays.asList("Ogre bow", "Comp ogre bow"));
+    private static final List<String> $CONST44 = Collections.unmodifiableList(Arrays.asList("Ocellus", "Xarth"));
+    private static final List<String> $CONST45 = Collections.unmodifiableList(Arrays.asList("Accursed sceptre (a)", "Eldritch Nightmare staff", "Volatile Nightmare staff"));
+    private static final List<String> $CONST46 = Collections.unmodifiableList(Arrays.asList("Iban's staff", "Iban's staff (u)"));
+    private static final List<String> $CONST47 = Collections.unmodifiableList(Arrays.asList("Saradomin staff", "Staff of Light"));
+    private static final List<String> $CONST48 = Collections.unmodifiableList(Arrays.asList("Guthix staff", "Void knight mace", "Staff of Balance"));
+    private static final List<String> $CONST49 = Collections.unmodifiableList(Arrays.asList("Zamorak staff", "Staff of the Dead", "Toxic Staff of the Dead", "Thammaron's sceptre (a)", "Accursed sceptre (a)"));
+    private static final List<String> $CONST50 = Collections.unmodifiableList(Arrays.asList("Slayer's staff", "Slayer's staff (e)", "Staff of the Dead", "Toxic Staff of the Dead", "Staff of Light", "Staff of Balance"));
+    private static final List<String> $CONST51 = Collections.unmodifiableList(Arrays.asList("Blue Moon helm", "Blue Moon chestplate", "Blue Moon tassets", "Blue Moon spear"));
+    private static final List<String> $CONST52 = Collections.unmodifiableList(Arrays.asList("Eclipse Moon helm", "Eclipse Moon chestplate", "Eclipse Moon tassets", "Eclipse atlatl"));
+
     protected InternalOpts opts;
 
     private CalcDetails _details;
@@ -209,63 +265,63 @@ public class BaseCalc {
     }
 
     protected boolean isUsingMeleeStyle() {
-        return JsArray.includes(JsArray.<String>of("slash", "crush", "stab"), Js.or(this.player.style.type, ""));
+        return JsArray.includes($CONST0, Js.or(this.player.style.type, ""));
     }
 
     protected boolean isWearingVoidRobes() {
-        return this.wearing(JsArray.<String>of("Void knight top", "Void knight top (or)", "Elite void top", "Elite void top (or)")) && this.wearing(JsArray.<String>of("Void knight robe", "Void knight robe (or)", "Elite void robe", "Elite void robe (or)")) && this.wearing("Void knight gloves");
+        return this.wearing($CONST1) && this.wearing($CONST2) && this.wearing("Void knight gloves");
     }
 
     protected boolean isWearingEliteVoidRobes() {
-        return this.wearing(JsArray.<String>of("Elite void top", "Elite void top (or)")) && this.wearing(JsArray.<String>of("Elite void robe", "Elite void robe (or)")) && this.wearing("Void knight gloves");
+        return this.wearing($CONST3) && this.wearing($CONST4) && this.wearing("Void knight gloves");
     }
 
     protected boolean isWearingMeleeVoid() {
-        return this.isWearingVoidRobes() && this.wearing(JsArray.<String>of("Void melee helm", "Void melee helm (or)"));
+        return this.isWearingVoidRobes() && this.wearing($CONST5);
     }
 
     protected boolean isWearingEliteRangedVoid() {
-        return this.isWearingEliteVoidRobes() && this.wearing(JsArray.<String>of("Void ranger helm", "Void ranger helm (or)"));
+        return this.isWearingEliteVoidRobes() && this.wearing($CONST6);
     }
 
     protected boolean isWearingEliteMagicVoid() {
-        return this.isWearingEliteVoidRobes() && this.wearing(JsArray.<String>of("Void mage helm", "Void mage helm (or)"));
+        return this.isWearingEliteVoidRobes() && this.wearing($CONST7);
     }
 
     protected boolean isWearingRangedVoid() {
-        return this.isWearingVoidRobes() && this.wearing(JsArray.<String>of("Void ranger helm", "Void ranger helm (or)"));
+        return this.isWearingVoidRobes() && this.wearing($CONST6);
     }
 
     protected boolean isWearingMagicVoid() {
-        return this.isWearingVoidRobes() && this.wearing(JsArray.<String>of("Void mage helm", "Void mage helm (or)"));
+        return this.isWearingVoidRobes() && this.wearing($CONST7);
     }
 
     protected boolean isWearingSlayerHelmet() {
-        return this.wearing(JsArray.<String>of("Slayer helmet", "Slayer helmet (i)"));
+        return this.wearing($CONST8);
     }
 
     protected boolean isWearingBlackMask() {
-        return this.isWearingImbuedBlackMask() || this.wearing(JsArray.<String>of("Black mask", "Slayer helmet"));
+        return this.isWearingImbuedBlackMask() || this.wearing($CONST9);
     }
 
     protected boolean isWearingImbuedBlackMask() {
-        return this.wearing(JsArray.<String>of("Black mask (i)", "Slayer helmet (i)", "V's helm"));
+        return this.wearing($CONST10);
     }
 
     protected boolean isWearingSmokeStaff() {
-        return this.wearing(JsArray.<String>of("Smoke battlestaff", "Mystic smoke staff", "Twinflame staff"));
+        return this.wearing($CONST11);
     }
 
     protected boolean isWearingTzhaarWeapon() {
-        return this.wearing(JsArray.<String>of("Tzhaar-ket-em", "Tzhaar-ket-om", "Tzhaar-ket-om (t)", "Toktz-xil-ak", "Toktz-xil-ek", "Toktz-mej-tal"));
+        return this.wearing($CONST12);
     }
 
     protected boolean isWearingObsidian() {
-        return this.wearingAll(JsArray.<String>of("Obsidian helmet", "Obsidian platelegs", "Obsidian platebody"));
+        return this.wearingAll($CONST13);
     }
 
     protected boolean isWearingBerserkerNecklace() {
-        return this.wearing(JsArray.<String>of("Berserker necklace", "Berserker necklace (or)"));
+        return this.wearing($CONST14);
     }
 
     protected boolean isWearingCrystalBow() {
@@ -273,19 +329,19 @@ public class BaseCalc {
     }
 
     protected boolean isWearingFang() {
-        return this.wearing(JsArray.<String>of("Osmumten's fang", "Osmumten's fang (or)"));
+        return this.wearing($CONST15);
     }
 
     protected boolean isWearingAccursedSceptre() {
-        return this.wearing(JsArray.<String>of("Accursed sceptre", "Accursed sceptre (a)"));
+        return this.wearing($CONST16);
     }
 
     protected boolean isWearingBlowpipe() {
-        return this.wearing(JsArray.<String>of("Toxic blowpipe", "Blazing blowpipe"));
+        return this.wearing($CONST17);
     }
 
     protected boolean isWearingGodsword() {
-        return this.wearing(JsArray.<String>of("Ancient godsword", "Armadyl godsword", "Bandos godsword", "Saradomin godsword", "Zamorak godsword"));
+        return this.wearing($CONST18);
     }
 
     protected boolean isWearingScythe() {
@@ -293,7 +349,7 @@ public class BaseCalc {
     }
 
     protected boolean isWearingTwoHitWeapon() {
-        return this.wearing(JsArray.<String>of("Torag's hammers", "Sulphur blades", "Glacial temotli", "Earthbound tecpatl"));
+        return this.wearing($CONST19);
     }
 
     protected boolean isWearingKeris() {
@@ -301,34 +357,34 @@ public class BaseCalc {
     }
 
     protected boolean isWearingDharok() {
-        return this.wearingAll(JsArray.<String>of("Dharok's helm", "Dharok's platebody", "Dharok's platelegs", "Dharok's greataxe"));
+        return this.wearingAll($CONST20);
     }
 
     protected boolean isWearingVeracs() {
-        return this.wearingAll(JsArray.<String>of("Verac's helm", "Verac's brassard", "Verac's plateskirt", "Verac's flail"));
+        return this.wearingAll($CONST21);
     }
 
     protected boolean isWearingKarils() {
-        return this.wearingAll(JsArray.<String>of("Karil's coif", "Karil's leathertop", "Karil's leatherskirt", "Karil's crossbow", "Amulet of the Damned"));
+        return this.wearingAll($CONST22);
     }
 
     protected boolean isWearingAhrims() {
-        return this.wearingAll(JsArray.<String>of("Ahrim's staff", "Ahrim's hood", "Ahrim's robetop", "Ahrim's robeskirt", "Amulet of the Damned"));
+        return this.wearingAll($CONST23);
     }
 
     protected boolean isWearingTorags() {
-        return this.wearingAll(JsArray.<String>of("Torag's helm", "Torag's platebody", "Torag's platelegs", "Torag's hammers", "Amulet of the Damned"));
+        return this.wearingAll($CONST24);
     }
 
     protected boolean isWearingBloodMoonSet() {
-        return this.wearingAll(JsArray.<String>of("Dual macuahuitl", "Blood Moon helm", "Blood Moon chestplate", "Blood Moon tassets"));
+        return this.wearingAll($CONST25);
     }
 
     protected boolean isWearingSilverWeapon() {
-        if ("ranged".equals(this.player.style.type) && this.wearing(JsArray.<String>of("Silver bolts", "Blisterwood stake"))) {
+        if ("ranged".equals(this.player.style.type) && this.wearing($CONST26)) {
             return true;
         }
-        return this.isUsingMeleeStyle() && this.wearing(JsArray.<String>of("Blessed axe", "Ivandis flail", "Blisterwood flail", "Hallowed flail", "Silver sickle", "Silver sickle (b)", "Emerald sickle", "Emerald sickle (b)", "Enchanted emerald sickle (b)", "Ruby sickle (b)", "Enchanted ruby sickle (b)", "Blisterwood sickle", "Silverlight", "Darklight", "Arclight", "Rod of Ivandis", "Wolfbane"));
+        return this.isUsingMeleeStyle() && this.wearing($CONST27);
     }
 
     protected boolean wearingVampyrebane(String tier) {
@@ -340,21 +396,21 @@ public class BaseCalc {
     }
 
     protected boolean isWearingMsb() {
-        return this.wearing(JsArray.<String>of("Magic shortbow", "Magic shortbow (i)"));
+        return this.wearing($CONST28);
     }
 
     protected boolean isWearingMlb() {
-        return this.wearing(JsArray.<String>of("Magic longbow", "Magic comp bow"));
+        return this.wearing($CONST29);
     }
 
     protected boolean isWearingLeafBladedWeapon() {
-        if (this.isUsingMeleeStyle() && this.wearing(JsArray.<String>of("Leaf-bladed battleaxe", "Leaf-bladed spear", "Leaf-bladed sword"))) {
+        if (this.isUsingMeleeStyle() && this.wearing($CONST30)) {
             return true;
         }
         if ("Magic Dart".equals((this.player.spell == null ? null : this.player.spell.name))) {
             return true;
         }
-        if (this.wearing(JsArray.<String>of("Broad arrows", "Broad bolts", "Amethyst broad bolts", "Seeking broad arrows")) && "ranged".equals(this.player.style.type)) {
+        if (this.wearing($CONST31) && "ranged".equals(this.player.style.type)) {
             return true;
         }
         return false;
@@ -388,17 +444,17 @@ public class BaseCalc {
         $switch0: {
             String $s1 = this.player.style.type;
             if ("magic".equals($s1)) {
-                return this.wearing(JsArray.<String>of("Accursed sceptre", "Accursed sceptre (a)", "Thammaron's sceptre", "Thammaron's sceptre (a)"));
+                return this.wearing($CONST32);
             } else if ("ranged".equals($s1)) {
-                return this.wearing(JsArray.<String>of("Craw's bow", "Webweaver bow"));
+                return this.wearing($CONST33);
             } else {
-                return this.wearing(JsArray.<String>of("Ursine chainmace", "Viggora's chainmace"));
+                return this.wearing($CONST34);
             }
         }
     }
 
     protected boolean isWearingRatBoneWeapon() {
-        return this.wearing(JsArray.<String>of("Bone mace", "Bone shortbow", "Bone staff"));
+        return this.wearing($CONST35);
     }
 
     protected boolean isChargeSpellApplicable() {
@@ -408,11 +464,11 @@ public class BaseCalc {
         $switch0: {
             String $s1 = (this.player.spell == null ? null : this.player.spell.name);
             if ("Saradomin Strike".equals($s1)) {
-                return this.wearing(JsArray.<String>of("Saradomin cape", "Imbued Saradomin cape", "Saradomin max cape", "Imbued Saradomin max cape"));
+                return this.wearing($CONST36);
             } else if ("Claws of Guthix".equals($s1)) {
-                return this.wearing(JsArray.<String>of("Guthix cape", "Imbued Guthix cape", "Guthix max cape", "Imbued Guthix max cape"));
+                return this.wearing($CONST37);
             } else if ("Flames of Zamorak".equals($s1)) {
-                return this.wearing(JsArray.<String>of("Zamorak cape", "Imbued Zamorak cape", "Zamorak max cape", "Imbued Zamorak max cape"));
+                return this.wearing($CONST38);
             } else {
                 return false;
             }
@@ -443,7 +499,7 @@ public class BaseCalc {
     }
 
     protected boolean isWearingJusticiarArmour() {
-        return this.wearingAll(JsArray.<String>of("Justiciar faceguard", "Justiciar chestguard", "Justiciar legguards"));
+        return this.wearingAll($CONST39);
     }
 
     protected boolean isUsingDemonbane() {
@@ -452,19 +508,19 @@ public class BaseCalc {
             if ("magic".equals($s1)) {
                 return Js.truthy((this.player.spell == null ? null : this.player.spell.name.contains("Demonbane"))) || false;
             } else if ("ranged".equals($s1)) {
-                return this.wearing(JsArray.<String>of("Scorching bow"));
+                return this.wearing($CONST40);
             } else {
-                return this.wearing(JsArray.<String>of("Silverlight", "Darklight", "Arclight", "Emberlight", "Bone claws", "Burning claws"));
+                return this.wearing($CONST41);
             }
         }
     }
 
     protected boolean isUsingAbyssal() {
-        return this.isUsingMeleeStyle() && this.wearing(JsArray.<String>of("Abyssal bludgeon", "Abyssal dagger", "Abyssal whip", "Abyssal tentacle"));
+        return this.isUsingMeleeStyle() && this.wearing($CONST42);
     }
 
     protected boolean isWearingOgreBow() {
-        return this.wearing(JsArray.<String>of("Ogre bow", "Comp ogre bow"));
+        return this.wearing($CONST43);
     }
 
     protected boolean tdUnshieldedBonusApplies() {
@@ -520,7 +576,7 @@ public class BaseCalc {
         if ("Duke Sucellus".equals(this.monster.name)) {
             return 70.0;
         }
-        if (JsArray.includes(JsArray.<String>of("Ocellus", "Xarth"), this.monster.name)) {
+        if (JsArray.includes($CONST44, this.monster.name)) {
             return 80.0;
         }
         if ("Dreadnoth the Jellied".equals(this.monster.name) || this.monster.id == ConstantsModule.DREADNOTH_JELLY_ID) {
@@ -556,7 +612,7 @@ public class BaseCalc {
             if ("Manual Cast".equals(this.player.style.stance)) {
                 this.player = this.player.copy().setStyle(JsArray.get(UtilsModule.getCombatStylesForCategory(Js.or((eq.weapon == null ? null : eq.weapon.category), EquipmentCategory.UNARMED)), 0.0)).setSpell(null);
             }
-            if (JsArray.includes(JsArray.<String>of("Accursed sceptre (a)", "Eldritch Nightmare staff", "Volatile Nightmare staff"), Js.or((eq.weapon == null ? null : eq.weapon.name), ""))) {
+            if (JsArray.includes($CONST45, Js.or((eq.weapon == null ? null : eq.weapon.name), ""))) {
                 this.player = this.player.copy().setStyle(JsArray.get(UtilsModule.getCombatStylesForCategory(EquipmentCategory.POWERED_STAFF), 0.0)).setSpell(null);
             }
         }
@@ -571,7 +627,7 @@ public class BaseCalc {
             }
         }
         String spellName = (this.player.spell == null ? null : this.player.spell.name);
-        if (("Iban Blast".equals(spellName) && !(this.wearing(JsArray.<String>of("Iban's staff", "Iban's staff (u)")))) || ("Saradomin Strike".equals(spellName) && !(this.wearing(JsArray.<String>of("Saradomin staff", "Staff of Light")))) || ("Claws of Guthix".equals(spellName) && !(this.wearing(JsArray.<String>of("Guthix staff", "Void knight mace", "Staff of Balance")))) || ("Flames of Zamorak".equals(spellName) && !(this.wearing(JsArray.<String>of("Zamorak staff", "Staff of the Dead", "Toxic Staff of the Dead", "Thammaron's sceptre (a)", "Accursed sceptre (a)")))) || ("Magic Dart".equals(spellName) && !(this.wearing(JsArray.<String>of("Slayer's staff", "Slayer's staff (e)", "Staff of the Dead", "Toxic Staff of the Dead", "Staff of Light", "Staff of Balance"))))) {
+        if (("Iban Blast".equals(spellName) && !this.wearing($CONST46)) || ("Saradomin Strike".equals(spellName) && !this.wearing($CONST47)) || ("Claws of Guthix".equals(spellName) && !this.wearing($CONST48)) || ("Flames of Zamorak".equals(spellName) && !this.wearing($CONST49)) || ("Magic Dart".equals(spellName) && !this.wearing($CONST50))) {
             this.player = this.player.copy().setSpell(null);
             this.addIssue(UserIssueType.SPELL_WRONG_WEAPON, "This spell needs a specific weapon equipped to cast.");
         }
@@ -582,7 +638,7 @@ public class BaseCalc {
         if ((this.wearing("Dawnbringer") && (!"Verzik Vitur".equals(this.monster.name) || !(Js.truthy((this.monster.version == null ? null : this.monster.version.contains("Phase 1"))))) || (this.wearing("Holy water") && !(JsArray.includes(this.monster.attributes, MonsterAttribute.DEMON))))) {
             this.addIssue(UserIssueType.WEAPON_WRONG_MONSTER, "This weapon cannot be used against the select monster.");
         }
-        if (this.wearingAll(JsArray.<String>of("Blue Moon helm", "Blue Moon chestplate", "Blue Moon tassets", "Blue Moon spear")) || this.wearingAll(JsArray.<String>of("Eclipse Moon helm", "Eclipse Moon chestplate", "Eclipse Moon tassets", "Eclipse atlatl"))) {
+        if (this.wearingAll($CONST51) || this.wearingAll($CONST52)) {
             this.addIssue(UserIssueType.EQUIPMENT_SET_EFFECT_UNSUPPORTED, "The calculator currently does not account for your equipment set effect.");
         }
         if (this.wearing("Ring of recoil") || this.wearing("Ring of suffering (i)") || this.wearing("Ring of suffering")) {

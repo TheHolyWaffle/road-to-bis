@@ -33,11 +33,53 @@ import com.roadtobis.dpscalc.types.PlayerCombatStyleModule;
 import com.roadtobis.dpscalc.types.Spell;
 import com.roadtobis.dpscalc.types.SpellMaxModule;
 import com.roadtobis.dpscalc.types.SpellModule;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
 public class PlayerVsNPCCalc extends BaseCalc {
+    private static final List<String> $CONST0 = Collections.unmodifiableList(Arrays.asList("Dragon claws", "Dragon dagger", "Dragon halberd", "Dragon longsword", "Dragon scimitar", "Crystal halberd", "Abyssal dagger", "Saradomin sword", "Arkan blade"));
+    private static final List<String> $CONST1 = Collections.unmodifiableList(Arrays.asList("Arclight", "Emberlight", "Dragon sword"));
+    private static final List<String> $CONST2 = Collections.unmodifiableList(Arrays.asList("Voidwaker", "Saradomin's blessed sword"));
+    private static final List<String> $CONST3 = Collections.unmodifiableList(Arrays.asList("Dragon mace", "Crimson kisten"));
+    private static final List<String> $CONST4 = Collections.unmodifiableList(Arrays.asList("Salve amulet (e)", "Salve amulet(ei)"));
+    private static final List<String> $CONST5 = Collections.unmodifiableList(Arrays.asList("Salve amulet", "Salve amulet(i)"));
+    private static final List<String> $CONST6 = Collections.unmodifiableList(Arrays.asList("Arclight", "Emberlight"));
+    private static final List<String> $CONST7 = Collections.unmodifiableList(Arrays.asList("Silverlight", "Darklight"));
+    private static final List<String> $CONST8 = Collections.unmodifiableList(Arrays.asList("Bone claws", "Burning claws"));
+    private static final List<String> $CONST9 = Collections.unmodifiableList(Arrays.asList("Blisterwood flail", "Blisterwood sickle"));
+    private static final List<String> $CONST10 = Collections.unmodifiableList(Arrays.asList("Hallowed flail", "Sunspear"));
+    private static final List<String> $CONST11 = Collections.unmodifiableList(Arrays.asList("Elder maul", "Dragon mace", "Dragon sword", "Dragon scimitar", "Abyssal whip"));
+    private static final List<String> $CONST12 = Collections.unmodifiableList(Arrays.asList("Magic secateurs", "Magic secateurs (nz)"));
+    private static final List<String> $CONST13 = Collections.unmodifiableList(Arrays.asList("Silverlight", "Darklight", "Silverlight (dyed)"));
+    private static final List<String> $CONST14 = Collections.unmodifiableList(Arrays.asList("Bandos godsword", "Saradomin sword"));
+    private static final List<String> $CONST15 = Collections.unmodifiableList(Arrays.asList("Armadyl godsword", "Dragon sword", "Dragon longsword", "Saradomin's blessed sword"));
+    private static final List<String> $CONST16 = Collections.unmodifiableList(Arrays.asList("Dragon mace", "Dragon warhammer", "Arkan blade"));
+    private static final List<String> $CONST17 = Collections.unmodifiableList(Arrays.asList("Dragon halberd", "Crystal halberd"));
+    private static final List<String> $CONST18 = Collections.unmodifiableList(Arrays.asList("Zaryte crossbow", "Webweaver bow"));
+    private static final List<String> $CONST19 = Collections.unmodifiableList(Arrays.asList("Heavy ballista", "Light ballista"));
+    private static final List<String> $CONST20 = Collections.unmodifiableList(Arrays.asList("Eclipse atlatl", "Hunter's spear"));
+    private static final List<String> $CONST21 = Collections.unmodifiableList(Arrays.asList("Trident of the Seas", "Trident of the Seas (e)"));
+    private static final List<String> $CONST22 = Collections.unmodifiableList(Arrays.asList("Trident of the Swamp", "Trident of the Swamp (e)"));
+    private static final List<String> $CONST23 = Collections.unmodifiableList(Arrays.asList("Sanguinesti staff", "Holy sanguinesti staff"));
+    private static final List<String> $CONST24 = Collections.unmodifiableList(Arrays.asList("Crystal staff (basic)", "Corrupted staff (basic)"));
+    private static final List<String> $CONST25 = Collections.unmodifiableList(Arrays.asList("Crystal staff (attuned)", "Corrupted staff (attuned)"));
+    private static final List<String> $CONST26 = Collections.unmodifiableList(Arrays.asList("Crystal staff (perfected)", "Corrupted staff (perfected)"));
+    private static final List<String> $CONST27 = Collections.unmodifiableList(Arrays.asList("Voidwaker", "Dawnbringer"));
+    private static final List<String> $CONST28 = Collections.unmodifiableList(Arrays.asList("Dragon dagger", "Dragon knife", "Rosewood blowpipe"));
+    private static final List<String> $CONST29 = Collections.unmodifiableList(Arrays.asList("Blisterwood flail", "Hallowed flail", "Blisterwood stake"));
+    private static final List<String> $CONST30 = Collections.unmodifiableList(Arrays.asList("Opal bolts (e)", "Opal dragon bolts (e)"));
+    private static final List<String> $CONST31 = Collections.unmodifiableList(Arrays.asList("Pearl bolts (e)", "Pearl dragon bolts (e)"));
+    private static final List<String> $CONST32 = Collections.unmodifiableList(Arrays.asList("Diamond bolts (e)", "Diamond dragon bolts (e)", "Diamond ascension bolts (e)"));
+    private static final List<String> $CONST33 = Collections.unmodifiableList(Arrays.asList("Dragonstone bolts (e)", "Dragonstone dragon bolts (e)"));
+    private static final List<String> $CONST34 = Collections.unmodifiableList(Arrays.asList("Onyx bolts (e)", "Onyx dragon bolts (e)", "Onyx ascension bolts (e)"));
+    private static final List<String> $CONST35 = Collections.unmodifiableList(Arrays.asList("Bolt", "Blast", "Wave"));
+    private static final List<String> $CONST36 = Collections.unmodifiableList(Arrays.asList("Ruby bolts (e)", "Ruby dragon bolts (e)"));
+    private static final List<String> $CONST37 = Collections.unmodifiableList(Arrays.asList("Kraken", "Cave kraken"));
+    private static final List<String> $CONST38 = Collections.unmodifiableList(Arrays.asList("Slash Bash", "Zogre", "Skogre"));
+
     private AttackDistribution memoizedDist;
 
     public PlayerVsNPCCalc(Player player, Monster monster, CalcOpts opts) {
@@ -57,13 +99,13 @@ public class PlayerVsNPCCalc extends BaseCalc {
         }
         String defenceStyle = this.player.style.type;
         if (this.opts.usingSpecialAttack) {
-            if (this.wearing(JsArray.<String>of("Dragon claws", "Dragon dagger", "Dragon halberd", "Dragon longsword", "Dragon scimitar", "Crystal halberd", "Abyssal dagger", "Saradomin sword", "Arkan blade")) || this.isWearingGodsword()) {
+            if (this.wearing($CONST0) || this.isWearingGodsword()) {
                 defenceStyle = "slash";
-            } else if (this.wearing(JsArray.<String>of("Arclight", "Emberlight", "Dragon sword"))) {
+            } else if (this.wearing($CONST1)) {
                 defenceStyle = "stab";
-            } else if (this.wearing(JsArray.<String>of("Voidwaker", "Saradomin's blessed sword"))) {
+            } else if (this.wearing($CONST2)) {
                 defenceStyle = "magic";
-            } else if (this.wearing(JsArray.<String>of("Dragon mace", "Crimson kisten"))) {
+            } else if (this.wearing($CONST3)) {
                 defenceStyle = "crush";
             }
         }
@@ -110,9 +152,9 @@ public class PlayerVsNPCCalc extends BaseCalc {
         if (this.wearing("Amulet of avarice") && this.monster.name.startsWith("Revenant")) {
             Tuple2<Double, Double> factor = new Tuple2<>(buffs.forinthrySurge ? 27.0 : 24.0, 20.0);
             attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_FORINTHRY_SURGE, attackRoll, factor);
-        } else if (this.wearing(JsArray.<String>of("Salve amulet (e)", "Salve amulet(ei)")) && JsArray.includes(mattrs, MonsterAttribute.UNDEAD)) {
+        } else if (this.wearing($CONST4) && JsArray.includes(mattrs, MonsterAttribute.UNDEAD)) {
             attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_SALVE, attackRoll, new Tuple2<>(6.0, 5.0));
-        } else if (this.wearing(JsArray.<String>of("Salve amulet", "Salve amulet(i)")) && JsArray.includes(mattrs, MonsterAttribute.UNDEAD)) {
+        } else if (this.wearing($CONST5) && JsArray.includes(mattrs, MonsterAttribute.UNDEAD)) {
             attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_SALVE, attackRoll, new Tuple2<>(7.0, 6.0));
         } else if (this.isWearingBlackMask() && this.isSlayerMonster() && buffs.onSlayerTask) {
             attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_BLACK_MASK, attackRoll, new Tuple2<>(7.0, 6.0));
@@ -124,13 +166,13 @@ public class PlayerVsNPCCalc extends BaseCalc {
         if (this.isRevWeaponBuffApplicable()) {
             attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_REV_WEAPON, attackRoll, new Tuple2<>(3.0, 2.0));
         }
-        if (this.wearing(JsArray.<String>of("Arclight", "Emberlight")) && JsArray.includes(mattrs, MonsterAttribute.DEMON)) {
+        if (this.wearing($CONST6) && JsArray.includes(mattrs, MonsterAttribute.DEMON)) {
             attackRoll = this.trackAddFactor(DetailKey.PLAYER_ACCURACY_DEMONBANE, attackRoll, this.demonbaneFactor(70.0));
         }
-        if (this.wearing(JsArray.<String>of("Silverlight", "Darklight")) && JsArray.includes(mattrs, MonsterAttribute.DEMON)) {
+        if (this.wearing($CONST7) && JsArray.includes(mattrs, MonsterAttribute.DEMON)) {
             attackRoll = this.trackAddFactor(DetailKey.PLAYER_ACCURACY_DEMONBANE, attackRoll, this.demonbaneFactor(60.0));
         }
-        if (this.wearing(JsArray.<String>of("Bone claws", "Burning claws")) && JsArray.includes(mattrs, MonsterAttribute.DEMON)) {
+        if (this.wearing($CONST8) && JsArray.includes(mattrs, MonsterAttribute.DEMON)) {
             attackRoll = this.trackAddFactor(DetailKey.PLAYER_ACCURACY_DEMONBANE, attackRoll, this.demonbaneFactor(5.0));
         }
         if (JsArray.includes(mattrs, MonsterAttribute.DRAGON)) {
@@ -146,10 +188,10 @@ public class PlayerVsNPCCalc extends BaseCalc {
         if (this.wearing("Keris partisan of the sun") && JsArray.includes(ConstantsModule.TOMBS_OF_AMASCUT_MONSTER_IDS, this.monster.id) && this.monster.inputs.monsterCurrentHp < Js.trunc(this.monster.skills.hp / 4.0)) {
             attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_KERIS, attackRoll, new Tuple2<>(5.0, 4.0));
         }
-        if (this.wearing(JsArray.<String>of("Blisterwood flail", "Blisterwood sickle")) && MonsterAttributeModule.isVampyre(mattrs)) {
+        if (this.wearing($CONST9) && MonsterAttributeModule.isVampyre(mattrs)) {
             attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_VAMPYREBANE, attackRoll, new Tuple2<>(105.0, 100.0));
         }
-        if (this.wearing(JsArray.<String>of("Hallowed flail", "Sunspear")) && MonsterAttributeModule.isVampyre(mattrs)) {
+        if (this.wearing($CONST10) && MonsterAttributeModule.isVampyre(mattrs)) {
             attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_VAMPYREBANE, attackRoll, new Tuple2<>(125.0, 100.0));
         }
         if (this.isWearingSilverWeapon() && this.wearing("Efaritay's aid") && MonsterAttributeModule.isVampyre(mattrs)) {
@@ -178,7 +220,7 @@ public class PlayerVsNPCCalc extends BaseCalc {
                 attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_SPEC, attackRoll, new Tuple2<>(2.0, 1.0));
             } else if (this.isWearingFang() || this.wearing("Arkan blade") || this.wearing("Granite hammer")) {
                 attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_SPEC, attackRoll, new Tuple2<>(3.0, 2.0));
-            } else if (this.wearing(JsArray.<String>of("Elder maul", "Dragon mace", "Dragon sword", "Dragon scimitar", "Abyssal whip"))) {
+            } else if (this.wearing($CONST11)) {
                 attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_SPEC, attackRoll, new Tuple2<>(5.0, 4.0));
             } else if (this.wearing("Dragon dagger")) {
                 attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_SPEC, attackRoll, new Tuple2<>(23.0, 20.0));
@@ -205,7 +247,7 @@ public class PlayerVsNPCCalc extends BaseCalc {
         PlayerBuffs buffs = this.player.buffs;
         double baseLevel = this.trackAdd(DetailKey.DAMAGE_LEVEL, this.player.skills.str, this.player.boosts.str);
         double gearBonus = this.trackAdd(DetailKey.DAMAGE_GEAR_BONUS, this.player.bonuses.str, 64.0);
-        if (JsArray.includes(ConstantsModule.TANGLEFOOT_IDS, this.monster.id) && this.wearing(JsArray.<String>of("Magic secateurs", "Magic secateurs (nz)"))) {
+        if (JsArray.includes(ConstantsModule.TANGLEFOOT_IDS, this.monster.id) && this.wearing($CONST12)) {
             double farmingLevel = this.player.skills.farming + this.player.boosts.farming;
             double farmingBonus = Js.trunc(farmingLevel / 5.0);
             double farmingGearBonus = this.track(DetailKey.DAMAGE_GEAR_BONUS_FARMING, gearBonus + farmingBonus, Js.str(gearBonus) + " + (" + Js.str(farmingLevel) + " / 5) = " + Js.str(gearBonus + farmingBonus));
@@ -249,17 +291,17 @@ public class PlayerVsNPCCalc extends BaseCalc {
         if (this.wearing("Amulet of avarice") && this.monster.name.startsWith("Revenant")) {
             Tuple2<Double, Double> factor = new Tuple2<>(buffs.forinthrySurge ? 27.0 : 24.0, 20.0);
             maxHit = this.trackFactor(DetailKey.MAX_HIT_FORINTHRY_SURGE, maxHit, factor);
-        } else if (this.wearing(JsArray.<String>of("Salve amulet (e)", "Salve amulet(ei)")) && JsArray.includes(mattrs, MonsterAttribute.UNDEAD)) {
+        } else if (this.wearing($CONST4) && JsArray.includes(mattrs, MonsterAttribute.UNDEAD)) {
             maxHit = this.trackFactor(DetailKey.MAX_HIT_SALVE, maxHit, new Tuple2<>(6.0, 5.0));
-        } else if (this.wearing(JsArray.<String>of("Salve amulet", "Salve amulet(i)")) && JsArray.includes(mattrs, MonsterAttribute.UNDEAD)) {
+        } else if (this.wearing($CONST5) && JsArray.includes(mattrs, MonsterAttribute.UNDEAD)) {
             maxHit = this.trackFactor(DetailKey.MAX_HIT_SALVE, maxHit, new Tuple2<>(7.0, 6.0));
         } else if (this.isWearingBlackMask() && this.isSlayerMonster() && buffs.onSlayerTask) {
             maxHit = this.trackFactor(DetailKey.MAX_HIT_BLACK_MASK, maxHit, new Tuple2<>(7.0, 6.0));
         }
-        if (this.wearing(JsArray.<String>of("Arclight", "Emberlight")) && JsArray.includes(mattrs, MonsterAttribute.DEMON)) {
+        if (this.wearing($CONST6) && JsArray.includes(mattrs, MonsterAttribute.DEMON)) {
             maxHit = this.trackAddFactor(DetailKey.MAX_HIT_DEMONBANE, maxHit, this.demonbaneFactor(70.0));
         }
-        if (this.wearing(JsArray.<String>of("Bone claws", "Burning claws")) && JsArray.includes(mattrs, MonsterAttribute.DEMON)) {
+        if (this.wearing($CONST8) && JsArray.includes(mattrs, MonsterAttribute.DEMON)) {
             maxHit = this.trackAddFactor(DetailKey.MAX_HIT_DEMONBANE, maxHit, this.demonbaneFactor(5.0));
         }
         if (this.isWearingTzhaarWeapon() && this.isWearingObsidian()) {
@@ -288,7 +330,7 @@ public class PlayerVsNPCCalc extends BaseCalc {
         if (this.isRevWeaponBuffApplicable()) {
             maxHit = this.trackFactor(DetailKey.MAX_HIT_REV_WEAPON, maxHit, new Tuple2<>(3.0, 2.0));
         }
-        if (this.wearing(JsArray.<String>of("Silverlight", "Darklight", "Silverlight (dyed)")) && JsArray.includes(mattrs, MonsterAttribute.DEMON)) {
+        if (this.wearing($CONST13) && JsArray.includes(mattrs, MonsterAttribute.DEMON)) {
             maxHit = this.trackAddFactor(DetailKey.MAX_HIT_DEMONBANE, maxHit, this.demonbaneFactor(60.0));
         }
         if (this.wearing("Leaf-bladed battleaxe") && JsArray.includes(mattrs, MonsterAttribute.LEAFY)) {
@@ -332,16 +374,16 @@ public class PlayerVsNPCCalc extends BaseCalc {
             if (this.isWearingGodsword()) {
                 maxHit = this.trackFactor(DetailKey.MAX_HIT_GODSWORD_SPEC, maxHit, new Tuple2<>(11.0, 10.0));
             }
-            if (this.wearing(JsArray.<String>of("Bandos godsword", "Saradomin sword"))) {
+            if (this.wearing($CONST14)) {
                 maxHit = this.trackFactor(DetailKey.MAX_HIT_SPEC, maxHit, new Tuple2<>(11.0, 10.0));
-            } else if (this.wearing(JsArray.<String>of("Armadyl godsword", "Dragon sword", "Dragon longsword", "Saradomin's blessed sword"))) {
+            } else if (this.wearing($CONST15)) {
                 maxHit = this.trackFactor(DetailKey.MAX_HIT_SPEC, maxHit, new Tuple2<>(5.0, 4.0));
-            } else if (this.wearing(JsArray.<String>of("Dragon mace", "Dragon warhammer", "Arkan blade"))) {
+            } else if (this.wearing($CONST16)) {
                 maxHit = this.trackFactor(DetailKey.MAX_HIT_SPEC, maxHit, new Tuple2<>(3.0, 2.0));
             } else if (this.wearing("Voidwaker")) {
                 minHit = this.trackFactor(DetailKey.MIN_HIT_SPEC, maxHit, new Tuple2<>(1.0, 2.0));
                 maxHit = this.trackAdd(DetailKey.MAX_HIT_SPEC, maxHit, minHit);
-            } else if (this.wearing(JsArray.<String>of("Dragon halberd", "Crystal halberd"))) {
+            } else if (this.wearing($CONST17)) {
                 maxHit = this.trackFactor(DetailKey.MAX_HIT_SPEC, maxHit, new Tuple2<>(11.0, 10.0));
             } else if (this.wearing("Dragon dagger")) {
                 maxHit = this.trackFactor(DetailKey.MAX_HIT_SPEC, maxHit, new Tuple2<>(23.0, 20.0));
@@ -440,11 +482,11 @@ public class PlayerVsNPCCalc extends BaseCalc {
             attackRoll = this.trackAddFactor(DetailKey.PLAYER_ACCURACY_DEMONBANE, attackRoll, this.demonbaneFactor(30.0));
         }
         if (this.opts.usingSpecialAttack) {
-            if (this.wearing(JsArray.<String>of("Zaryte crossbow", "Webweaver bow")) || this.isWearingBlowpipe()) {
+            if (this.wearing($CONST18) || this.isWearingBlowpipe()) {
                 attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_SPEC, attackRoll, new Tuple2<>(2.0, 1.0));
             } else if (this.isWearingMsb()) {
                 attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_SPEC, attackRoll, new Tuple2<>(10.0, 7.0));
-            } else if (this.wearing(JsArray.<String>of("Heavy ballista", "Light ballista"))) {
+            } else if (this.wearing($CONST19)) {
                 attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_SPEC, attackRoll, new Tuple2<>(5.0, 4.0));
             } else if (this.wearing("Tonalztics of Ralos")) {
                 attackRoll = this.trackFactor(DetailKey.PLAYER_ACCURACY_SPEC, attackRoll, new Tuple2<>(150.0, 100.0));
@@ -459,7 +501,7 @@ public class PlayerVsNPCCalc extends BaseCalc {
     private Tuple2<Double, Double> getPlayerMaxRangedHit() {
         PlayerCombatStyle style = this.player.style;
         double effectiveLevel = this.player.skills.ranged + this.player.boosts.ranged;
-        boolean scalesWithStr = this.wearing(JsArray.<String>of("Eclipse atlatl", "Hunter's spear"));
+        boolean scalesWithStr = this.wearing($CONST20);
         if (scalesWithStr) {
             effectiveLevel = this.player.skills.str + this.player.boosts.str;
         }
@@ -567,7 +609,7 @@ public class PlayerVsNPCCalc extends BaseCalc {
             } else if (this.wearing("Webweaver bow")) {
                 double maxReduction = Js.trunc(maxHit * 6.0 / 10.0);
                 maxHit = this.trackAdd(DetailKey.MAX_HIT_SPEC, maxHit, -maxReduction);
-            } else if (this.wearing(JsArray.<String>of("Heavy ballista", "Light ballista"))) {
+            } else if (this.wearing($CONST19)) {
                 maxHit = this.trackFactor(DetailKey.MAX_HIT_SPEC, maxHit, new Tuple2<>(5.0, 4.0));
             }
         }
@@ -695,15 +737,15 @@ public class PlayerVsNPCCalc extends BaseCalc {
             }
         } else if (this.wearing("Starter staff")) {
             maxHit = 8.0;
-        } else if (this.wearing(JsArray.<String>of("Trident of the Seas", "Trident of the Seas (e)"))) {
+        } else if (this.wearing($CONST21)) {
             maxHit = Js.max(1.0, Js.trunc(magicLevel / 3.0 - 5.0));
         } else if (this.wearing("Thammaron's sceptre")) {
             maxHit = Js.max(1.0, Js.trunc(magicLevel / 3.0 - 8.0));
         } else if (this.wearing("Accursed sceptre") || (this.wearing("Accursed sceptre (a)") && this.opts.usingSpecialAttack)) {
             maxHit = Js.max(1.0, Js.trunc(magicLevel / 3.0 - 6.0));
-        } else if (this.wearing(JsArray.<String>of("Trident of the Swamp", "Trident of the Swamp (e)"))) {
+        } else if (this.wearing($CONST22)) {
             maxHit = Js.max(1.0, Js.trunc(magicLevel / 3.0 - 2.0));
-        } else if (this.wearing(JsArray.<String>of("Sanguinesti staff", "Holy sanguinesti staff"))) {
+        } else if (this.wearing($CONST23)) {
             maxHit = Js.max(1.0, Js.trunc(magicLevel / 3.0));
         } else if (this.wearing("Dawnbringer")) {
             maxHit = Js.max(1.0, Js.trunc(magicLevel / 3.0 - 2.0));
@@ -724,11 +766,11 @@ public class PlayerVsNPCCalc extends BaseCalc {
             maxHit = Js.max(1.0, Js.min(44.0, Js.trunc((99.0 + 44.0 * magicLevel) / 99.0)));
         } else if (this.wearing("Volatile Nightmare staff") && this.opts.usingSpecialAttack) {
             maxHit = Js.max(1.0, Js.min(58.0, Js.trunc((99.0 + 58.0 * magicLevel) / 99.0)));
-        } else if (this.wearing(JsArray.<String>of("Crystal staff (basic)", "Corrupted staff (basic)"))) {
+        } else if (this.wearing($CONST24)) {
             maxHit = 23.0;
-        } else if (this.wearing(JsArray.<String>of("Crystal staff (attuned)", "Corrupted staff (attuned)"))) {
+        } else if (this.wearing($CONST25)) {
             maxHit = 31.0;
-        } else if (this.wearing(JsArray.<String>of("Crystal staff (perfected)", "Corrupted staff (perfected)"))) {
+        } else if (this.wearing($CONST26)) {
             maxHit = 39.0;
         } else if (this.wearing("Swamp lizard")) {
             maxHit = Js.trunc((magicLevel * (56.0 + 64.0) + 320.0) / 640.0);
@@ -957,7 +999,7 @@ public class PlayerVsNPCCalc extends BaseCalc {
         if (this.isUsingMeleeStyle() && JsArray.includes(ConstantsModule.ALWAYS_MAX_HIT_MONSTERS.melee, this.monster.id)) {
             return this.track(DetailKey.PLAYER_ACCURACY_FINAL, 1.0);
         }
-        if (this.opts.usingSpecialAttack && this.wearing(JsArray.<String>of("Voidwaker", "Dawnbringer"))) {
+        if (this.opts.usingSpecialAttack && this.wearing($CONST27)) {
             return this.track(DetailKey.PLAYER_ACCURACY_FINAL, 1.0);
         }
         if (this.opts.usingSpecialAttack && (this.wearing("Seercull") || this.isWearingMlb())) {
@@ -970,7 +1012,7 @@ public class PlayerVsNPCCalc extends BaseCalc {
             if ("Noxious halberd".equals((this.player.equipment.weapon == null ? null : this.player.equipment.weapon.name))) {
                 return this.track(DetailKey.PLAYER_ACCURACY_FINAL, 1.0);
             }
-            if ("ranged".equals(this.player.style.type) && "ranged".equals(EquipmentModule.getHighestOffensiveStyle(this.player.offensive)) && !this.isAmmoInvalid() && (this.wearing(JsArray.<String>of("Heavy ballista", "Light ballista")) || Objects.equals((this.player.equipment.weapon == null ? null : this.player.equipment.weapon.category), EquipmentCategory.CROSSBOW))) {
+            if ("ranged".equals(this.player.style.type) && "ranged".equals(EquipmentModule.getHighestOffensiveStyle(this.player.offensive)) && !this.isAmmoInvalid() && (this.wearing($CONST19) || Objects.equals((this.player.equipment.weapon == null ? null : this.player.equipment.weapon.category), EquipmentCategory.CROSSBOW))) {
                 return this.track(DetailKey.PLAYER_ACCURACY_FINAL, 1.0);
             }
             if ("crush".equals(this.player.style.type) && "crush".equals(EquipmentModule.getHighestOffensiveStyle(this.player.offensive))) {
@@ -1010,7 +1052,7 @@ public class PlayerVsNPCCalc extends BaseCalc {
     public double getDoTExpected() {
         double ret = 0.0;
         if (this.opts.usingSpecialAttack) {
-            if (this.wearing(JsArray.<String>of("Bone claws", "Burning claws")) && !this.isImmuneToNormalBurns()) {
+            if (this.wearing($CONST8) && !this.isImmuneToNormalBurns()) {
                 ret = ClawsModule.burningClawDoT(this.getHitChance());
             } else if (this.wearing("Scorching bow") && !this.isImmuneToNormalBurns()) {
                 ret = JsArray.includes(this.monster.attributes, MonsterAttribute.DEMON) ? 5.0 : 1.0;
@@ -1027,7 +1069,7 @@ public class PlayerVsNPCCalc extends BaseCalc {
     public double getDoTMax() {
         double ret = 0.0;
         if (this.opts.usingSpecialAttack) {
-            if (this.wearing(JsArray.<String>of("Bone claws", "Burning claws")) && !this.isImmuneToNormalBurns()) {
+            if (this.wearing($CONST8) && !this.isImmuneToNormalBurns()) {
                 ret = 29.0;
             } else if (this.wearing("Scorching bow") && !this.isImmuneToNormalBurns()) {
                 ret = JsArray.includes(this.monster.attributes, MonsterAttribute.DEMON) ? 5.0 : 1.0;
@@ -1172,19 +1214,19 @@ public class PlayerVsNPCCalc extends BaseCalc {
             if (this.wearing("Dragon claws")) {
                 accurateZeroApplicable = false;
                 dist = ClawsModule.dClawDist(acc, max);
-            } else if (this.wearing(JsArray.<String>of("Bone claws", "Burning claws"))) {
+            } else if (this.wearing($CONST8)) {
                 accurateZeroApplicable = false;
                 dist = ClawsModule.burningClawSpec(acc, max);
             }
         }
-        if (this.opts.usingSpecialAttack && this.wearing(JsArray.<String>of("Dragon halberd", "Crystal halberd")) && this.monster.size > 1.0) {
+        if (this.opts.usingSpecialAttack && this.wearing($CONST17) && this.monster.size > 1.0) {
             double secondHitAttackRoll = Js.trunc(this.getMaxAttackRoll() * 3.0 / 4.0);
             double secondHitAcc = this.noInitSubCalc(this.player, this.monster, new PartialInternalOpts().setOverrides(new CalcOptsOverrides().setAttackRoll(secondHitAttackRoll))).getHitChance();
             dist = new AttackDistribution(JsArray.<HitDistribution>of(standardHitDist, HitDistribution.linear(secondHitAcc, min, max)));
         }
         if (this.opts.usingSpecialAttack) {
             double hitCount = 1.0;
-            if (this.wearing(JsArray.<String>of("Dragon dagger", "Dragon knife", "Rosewood blowpipe")) || this.isWearingMsb()) {
+            if (this.wearing($CONST28) || this.isWearingMsb()) {
                 hitCount = 2.0;
             } else if (this.wearing("Webweaver bow")) {
                 hitCount = 4.0;
@@ -1222,7 +1264,7 @@ public class PlayerVsNPCCalc extends BaseCalc {
             if ("Noxious halberd".equals((this.player.equipment.weapon == null ? null : this.player.equipment.weapon.name))) {
                 return new AttackDistribution(JsArray.<HitDistribution>of(HitDistribution.single(1.0, JsArray.<Hitsplat>of(new Hitsplat(max)))));
             }
-            if ("ranged".equals(style) && "ranged".equals(EquipmentModule.getHighestOffensiveStyle(this.player.offensive)) && (this.wearing(JsArray.<String>of("Heavy ballista", "Light ballista")) || Objects.equals((this.player.equipment.weapon == null ? null : this.player.equipment.weapon.category), EquipmentCategory.CROSSBOW))) {
+            if ("ranged".equals(style) && "ranged".equals(EquipmentModule.getHighestOffensiveStyle(this.player.offensive)) && (this.wearing($CONST19) || Objects.equals((this.player.equipment.weapon == null ? null : this.player.equipment.weapon.category), EquipmentCategory.CROSSBOW))) {
                 return new AttackDistribution(JsArray.<HitDistribution>of(HitDistribution.single(1.0, JsArray.<Hitsplat>of(new Hitsplat(max)))));
             }
             if ("crush".equals(style) && "crush".equals(EquipmentModule.getHighestOffensiveStyle(this.player.offensive))) {
@@ -1293,7 +1335,7 @@ public class PlayerVsNPCCalc extends BaseCalc {
             this.track(DetailKey.GUARDIANS_DMG_BONUS, factor / divisor);
             dist = dist.transform(HitDistModule.multiplyTransformer(factor, divisor));
         }
-        if (this.wearing(JsArray.<String>of("Sanguinesti staff", "Holy sanguinesti staff"))) {
+        if (this.wearing($CONST23)) {
             dist = dist.transform(h -> new HitDistribution(JsArray.<WeightedHit>of(new WeightedHit(0.8, JsArray.<Hitsplat>of(h)), new WeightedHit(0.2, JsArray.<Hitsplat>of(new Hitsplat(h.damage + 8.0, h.accurate))))), new TransformOpts().setTransformInaccurate(false));
         }
         if (this.player.buffs.markOfDarknessSpell && Js.truthy((this.player.spell == null ? null : this.player.spell.name.contains("Demonbane"))) && JsArray.includes(mattrs, MonsterAttribute.DEMON)) {
@@ -1321,7 +1363,7 @@ public class PlayerVsNPCCalc extends BaseCalc {
         if (MonsterAttributeModule.isVampyre(mattrs)) {
             boolean efaritay = this.wearing("Efaritay's aid");
             Fn1<AttackDistribution, AttackDistribution> doEfaritay = d -> (efaritay ? d.scaleDamage(11.0, 10.0) : d);
-            if (this.wearing(JsArray.<String>of("Blisterwood flail", "Hallowed flail", "Blisterwood stake"))) {
+            if (this.wearing($CONST29)) {
                 dist = doEfaritay.apply(dist);
                 dist = dist.scaleDamage(125.0, 100.0);
             } else if (this.wearing("Sunspear")) {
@@ -1343,15 +1385,15 @@ public class PlayerVsNPCCalc extends BaseCalc {
         }
         BoltContext boltContext = new BoltContext().setMaxHit(max).setRangedLvl(this.player.skills.ranged + this.player.boosts.ranged).setZcb(this.wearing("Zaryte crossbow")).setSpec(this.opts.usingSpecialAttack).setKandarinDiary(this.player.buffs.kandarinDiary).setAscensions(this.wearing("Ascension crossbows")).setMonster(this.monster);
         if ("ranged".equals(this.player.style.type) && Objects.equals((this.player.equipment.weapon == null ? null : this.player.equipment.weapon.category), EquipmentCategory.CROSSBOW)) {
-            if (this.wearing(JsArray.<String>of("Opal bolts (e)", "Opal dragon bolts (e)"))) {
+            if (this.wearing($CONST30)) {
                 dist = dist.transform(BoltsModule.opalBolts(boltContext));
-            } else if (this.wearing(JsArray.<String>of("Pearl bolts (e)", "Pearl dragon bolts (e)"))) {
+            } else if (this.wearing($CONST31)) {
                 dist = dist.transform(BoltsModule.pearlBolts(boltContext));
-            } else if (this.wearing(JsArray.<String>of("Diamond bolts (e)", "Diamond dragon bolts (e)", "Diamond ascension bolts (e)"))) {
+            } else if (this.wearing($CONST32)) {
                 dist = dist.transform(BoltsModule.diamondBolts(boltContext));
-            } else if (this.wearing(JsArray.<String>of("Dragonstone bolts (e)", "Dragonstone dragon bolts (e)"))) {
+            } else if (this.wearing($CONST33)) {
                 dist = dist.transform(BoltsModule.dragonstoneBolts(boltContext));
-            } else if (this.wearing(JsArray.<String>of("Onyx bolts (e)", "Onyx dragon bolts (e)", "Onyx ascension bolts (e)")) && !(JsArray.includes(mattrs, MonsterAttribute.UNDEAD))) {
+            } else if (this.wearing($CONST34) && !(JsArray.includes(mattrs, MonsterAttribute.UNDEAD))) {
                 dist = dist.transform(BoltsModule.onyxBolts(boltContext));
             }
         }
@@ -1365,7 +1407,7 @@ public class PlayerVsNPCCalc extends BaseCalc {
             dist = dist.transform(h -> HitDistribution.single(1.0, JsArray.<Hitsplat>of(new Hitsplat(Js.max(h.damage, 1.0)))), new TransformOpts().setTransformInaccurate(false));
         }
         if ("magic".equals(this.player.style.type) && "standard".equals((this.player.spell == null ? null : this.player.spell.spellbook))) {
-            boolean twinflameCompat = JsArray.some(JsArray.<String>of("Bolt", "Blast", "Wave"), spellClass -> Js.coalesce((this.player.spell == null ? null : this.player.spell.name.contains(spellClass)), () -> false));
+            boolean twinflameCompat = JsArray.some($CONST35, spellClass -> Js.coalesce((this.player.spell == null ? null : this.player.spell.name.contains(spellClass)), () -> false));
             if ((this.wearing("Twinflame staff") && twinflameCompat)) {
                 dist = dist.transform(h -> HitDistribution.single(1.0, JsArray.<Hitsplat>of(new Hitsplat(h.damage), new Hitsplat(Js.trunc(h.damage * 4.0 / 10.0)))));
             }
@@ -1375,7 +1417,7 @@ public class PlayerVsNPCCalc extends BaseCalc {
         }
         if ("ranged".equals(this.player.style.type) && Objects.equals((this.player.equipment.weapon == null ? null : this.player.equipment.weapon.category), EquipmentCategory.CROSSBOW)) {
             double currentHp = this.player.skills.hp + this.player.boosts.hp;
-            if (this.wearing(JsArray.<String>of("Ruby bolts (e)", "Ruby dragon bolts (e)")) && currentHp >= 10.0) {
+            if (this.wearing($CONST36) && currentHp >= 10.0) {
                 dist = dist.transform(BoltsModule.rubyBolts(boltContext));
             }
         }
@@ -1394,7 +1436,7 @@ public class PlayerVsNPCCalc extends BaseCalc {
                 double demonbaneFactor = this.wearing("Purging staff") ? 50.0 : 25.0;
                 return new AttackDistribution(JsArray.<HitDistribution>of(HitDistribution.single(1.0, JsArray.<Hitsplat>of(new Hitsplat(max + Js.trunc(Js.trunc(max * demonbaneFactor / 100.0) * this.demonbaneVulnerability() / 100.0))))));
             }
-            if (this.wearing(JsArray.<String>of("Sanguinesti staff", "Holy sanguinesti staff"))) {
+            if (this.wearing($CONST23)) {
                 return new AttackDistribution(JsArray.<HitDistribution>of(new HitDistribution(JsArray.<WeightedHit>of(new WeightedHit(0.8, JsArray.<Hitsplat>of(new Hitsplat(dist.getMax() - 8.0))), new WeightedHit(0.2, JsArray.<Hitsplat>of(new Hitsplat(dist.getMax())))))));
             }
             return new AttackDistribution(JsArray.<HitDistribution>of(HitDistribution.single(1.0, JsArray.<Hitsplat>of(new Hitsplat(dist.getMax())))));
@@ -1439,7 +1481,7 @@ public class PlayerVsNPCCalc extends BaseCalc {
         if ("Fragment of Seren".equals(this.monster.name)) {
             relevantEffects.add(new Tuple2<>(HitDistModule.linearMinTransformer(2.0, 22.0)));
         }
-        if (JsArray.includes(JsArray.<String>of("Kraken", "Cave kraken"), this.monster.name) && "ranged".equals(styleType)) {
+        if (JsArray.includes($CONST37, this.monster.name) && "ranged".equals(styleType)) {
             relevantEffects.add(new Tuple2<>(HitDistModule.divisionTransformer(7.0, 1.0)));
         }
         if (JsArray.includes(ConstantsModule.VERZIK_P1_IDS, this.monster.id) && !this.wearing("Dawnbringer")) {
@@ -1467,7 +1509,7 @@ public class PlayerVsNPCCalc extends BaseCalc {
         if (JsArray.includes(ConstantsModule.NIGHTMARE_TOTEM_IDS, this.monster.id) && "magic".equals(styleType)) {
             relevantEffects.add(new Tuple2<>(HitDistModule.multiplyTransformer(2.0)));
         }
-        if (JsArray.includes(JsArray.<String>of("Slash Bash", "Zogre", "Skogre"), this.monster.name)) {
+        if (JsArray.includes($CONST38, this.monster.name)) {
             if ("Crumble Undead".equals((this.player.spell == null ? null : this.player.spell.name))) {
                 relevantEffects.add(new Tuple2<>(HitDistModule.divisionTransformer(2.0)));
             } else if (!"ranged".equals(this.player.style.type) || !(Js.truthy((this.player.equipment.ammo == null ? null : this.player.equipment.ammo.name.contains(" brutal")))) || !"Comp ogre bow".equals((this.player.equipment.weapon == null ? null : this.player.equipment.weapon.name))) {
@@ -1590,7 +1632,7 @@ public class PlayerVsNPCCalc extends BaseCalc {
         if (JsArray.includes(ConstantsModule.ECLIPSE_MOON_IDS, this.monster.id) && "Clone".equals(this.monster.version) && !this.isUsingMeleeStyle()) {
             return true;
         }
-        if (JsArray.includes(ConstantsModule.TANGLEFOOT_IDS, this.monster.id) && !((this.wearing(JsArray.<String>of("Magic secateurs", "Magic secateurs (nz)")) && this.isUsingMeleeStyle()))) {
+        if (JsArray.includes(ConstantsModule.TANGLEFOOT_IDS, this.monster.id) && !((this.wearing($CONST12) && this.isUsingMeleeStyle()))) {
             return true;
         }
         return false;
@@ -1780,7 +1822,7 @@ public class PlayerVsNPCCalc extends BaseCalc {
         if (!(this.distIsCurrentHpDependent(this.player, this.monster)) || hp == this.monster.inputs.monsterCurrentHp) {
             return baseDist;
         }
-        if ("ranged".equals(this.player.style.type) && Objects.equals((this.player.equipment.weapon == null ? null : this.player.equipment.weapon.category), EquipmentCategory.CROSSBOW) && JsArray.includes(JsArray.<String>of("Ruby bolts (e)", "Ruby dragon bolts (e)"), Js.or((this.player.equipment.ammo == null ? null : this.player.equipment.ammo.name), "")) && this.monster.inputs.monsterCurrentHp >= 500.0 && hp >= 500.0) {
+        if ("ranged".equals(this.player.style.type) && Objects.equals((this.player.equipment.weapon == null ? null : this.player.equipment.weapon.category), EquipmentCategory.CROSSBOW) && JsArray.includes($CONST36, Js.or((this.player.equipment.ammo == null ? null : this.player.equipment.ammo.name), "")) && this.monster.inputs.monsterCurrentHp >= 500.0 && hp >= 500.0) {
             return baseDist;
         }
         if (this.wearing("Keris partisan of the sun") && JsArray.includes(ConstantsModule.TOMBS_OF_AMASCUT_MONSTER_IDS, this.monster.id) && hp >= Js.trunc(this.monster.skills.hp / 4.0)) {
@@ -1811,7 +1853,7 @@ public class PlayerVsNPCCalc extends BaseCalc {
         if ("Vardorvis".equals(monster.name)) {
             return true;
         }
-        if ("ranged".equals(this.player.style.type) && Objects.equals((loadout.equipment.weapon == null ? null : loadout.equipment.weapon.category), EquipmentCategory.CROSSBOW) && this.wearing(JsArray.<String>of("Ruby bolts (e)", "Ruby dragon bolts (e)"))) {
+        if ("ranged".equals(this.player.style.type) && Objects.equals((loadout.equipment.weapon == null ? null : loadout.equipment.weapon.category), EquipmentCategory.CROSSBOW) && this.wearing($CONST36)) {
             return true;
         }
         if (this.wearing("Keris partisan of the sun") && JsArray.includes(ConstantsModule.TOMBS_OF_AMASCUT_MONSTER_IDS, monster.id)) {

@@ -9,9 +9,13 @@ import com.roadtobis.dpscalc.runtime.D3;
 import com.roadtobis.dpscalc.runtime.Js;
 import com.roadtobis.dpscalc.runtime.JsArray;
 import com.roadtobis.dpscalc.runtime.Tuple3;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 public final class ClawsModule {
+    private static final List<Double> $CONST0 = Collections.unmodifiableList(Arrays.asList(0.0, 1.0, 2.0));
+
     private ClawsModule() {
     }
 
@@ -81,7 +85,7 @@ public final class ClawsModule {
 
     public static final List<List<Double>> BURN_MATRIX = JsArray.<List<Double>>of(JsArray.<Double>of(0.0, 0.0, 0.0), JsArray.<Double>of(0.0, 0.0, 1.0), JsArray.<Double>of(0.0, 1.0, 0.0), JsArray.<Double>of(0.0, 1.0, 1.0), JsArray.<Double>of(1.0, 0.0, 0.0), JsArray.<Double>of(1.0, 0.0, 1.0), JsArray.<Double>of(1.0, 1.0, 0.0), JsArray.<Double>of(1.0, 1.0, 1.0));
 
-    public static final List<Double> BURN_EXPECTED = JsArray.map(JsArray.<Double>of(0.0, 1.0, 2.0), accRoll -> D3.sum(ClawsModule.BURN_MATRIX, row -> {
+    public static final List<Double> BURN_EXPECTED = JsArray.map($CONST0, accRoll -> D3.sum(ClawsModule.BURN_MATRIX, row -> {
         double burnChance = 0.15 * (accRoll + 1.0);
         double burn1 = (Js.same(JsArray.get(row, 0.0), 1.0) ? burnChance : (1.0 - burnChance));
         double burn2 = (Js.same(JsArray.get(row, 1.0), 1.0) ? burnChance : (1.0 - burnChance));

@@ -19,10 +19,15 @@ import com.roadtobis.dpscalc.types.PlayerBonuses;
 import com.roadtobis.dpscalc.types.PlayerDefensive;
 import com.roadtobis.dpscalc.types.PlayerEquipment;
 import com.roadtobis.dpscalc.types.PlayerOffensive;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
 public final class EquipmentModule {
+    private static final List<String> $CONST0 = Collections.unmodifiableList(Arrays.asList("Bone mace", "Bone shortbow", "Bone staff"));
+    private static final List<String> $CONST1 = Collections.unmodifiableList(Arrays.asList("Heavy ballista", "Light ballista", "Eclipse atlatl"));
+
     private EquipmentModule() {
     }
 
@@ -204,7 +209,7 @@ public final class EquipmentModule {
             }
         }
         if (monster.id == 7223.0 && !"Manual Cast".equals(player.style.stance)) {
-            if (JsArray.includes(JsArray.<String>of("Bone mace", "Bone shortbow", "Bone staff"), Js.or((player.equipment.weapon == null ? null : player.equipment.weapon.name), ""))) {
+            if (JsArray.includes($CONST0, Js.or((player.equipment.weapon == null ? null : player.equipment.weapon.name), ""))) {
                 attackSpeed = 1.0;
             }
         }
@@ -268,7 +273,7 @@ public final class EquipmentModule {
         EquipmentPiece cape = playerEquipment.cape;
         boolean dizanasQuiverCharged = "Dizana's max cape".equals((cape == null ? null : cape.name)) || "Blessed Dizana's quiver".equals((cape == null ? null : cape.name)) || ("Dizana's quiver".equals((cape == null ? null : cape.name)) && "Charged".equals((cape == null ? null : cape.version)));
         EquipmentPiece weapon = playerEquipment.weapon;
-        boolean firesQuiverAmmo = !(weapon == null) && JsArray.includes(JsArray.<String>of(EquipmentCategory.BOW, EquipmentCategory.CROSSBOW), weapon.category) && !(JsArray.includes(JsArray.<String>of("Heavy ballista", "Light ballista", "Eclipse atlatl"), weapon.name));
+        boolean firesQuiverAmmo = !(weapon == null) && JsArray.includes(JsArray.<String>of(EquipmentCategory.BOW, EquipmentCategory.CROSSBOW), weapon.category) && !(JsArray.includes($CONST1, weapon.name));
         if (dizanasQuiverCharged && firesQuiverAmmo && EquipmentModule.ammoApplicability((player.equipment.weapon == null ? null : player.equipment.weapon.id), (player.equipment.ammo == null ? null : player.equipment.ammo.id)) == AmmoApplicability.INCLUDED) {
             totals.offensive.ranged += 10.0;
             totals.bonuses.ranged_str += 1.0;
