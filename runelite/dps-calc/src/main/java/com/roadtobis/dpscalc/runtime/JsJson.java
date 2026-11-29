@@ -37,7 +37,18 @@ public final class JsJson {
 
     private static final Map<String, Object> CACHE = new ConcurrentHashMap<>();
 
-    private static final Map<Class<?>, Map<String, Field>> FIELDS = new ConcurrentHashMap<>();
+    /** A data class's field and the key it holds, as the same string the generated code uses. */
+    private static final class Slot {
+        final String key;
+        final Field field;
+
+        Slot(String key, Field field) {
+            this.key = key;
+            this.field = field;
+        }
+    }
+
+    private static final Map<Class<?>, Map<String, Slot>> FIELDS = new ConcurrentHashMap<>();
     private static final Map<Class<?>, java.util.Optional<Type>> REST_TYPES = new ConcurrentHashMap<>();
     private static final Map<Class<?>, java.lang.reflect.Constructor<?>> CONSTRUCTORS = new ConcurrentHashMap<>();
 
@@ -217,12 +228,13 @@ public final class JsJson {
             } catch (ReflectiveOperationException e) {
                 throw new IllegalStateException(e);
             }
-            Map<String, Field> fields = fieldsOf(cls);
+            Map<String, Slot> fields = fieldsOf(cls);
             Type rest = restType(cls);
             Set<String> seen = new HashSet<>();
             object(name -> {
                 seen.add(name);
-                Field f = fields.get(name);
+                Slot slot = fields.get(name);
+                Field f = slot == null ? null : slot.field;
                 if (f == null && rest == null) {
                     untyped(at + "." + name, true);
                     return;
@@ -231,7 +243,7 @@ public final class JsJson {
                 if (v == null && f != null && f.getType().isPrimitive()) {
                     return;
                 }
-                o.set(name, v);
+                o.set(f != null ? slot.key : name, v);
             });
             for (String k : o.fields()) {
                 if (!seen.contains(k) && !o.optional(k)) {
@@ -400,15 +412,16 @@ public final class JsJson {
     }
 
     /** The public fields of a data class by the key they hold: the field's name, less the `_` added to a Java keyword. */
-    private static Map<String, Field> fieldsOf(Class<?> cls) {
+    private static Map<String, Slot> fieldsOf(Class<?> cls) {
         return FIELDS.computeIfAbsent(cls, c -> {
-            Map<String, Field> m = new HashMap<>();
+            Map<String, Slot> m = new HashMap<>();
             for (Field f : c.getFields()) {
                 if (Modifier.isStatic(f.getModifiers()) || f.getName().equals("$rest")) {
                     continue;
                 }
                 String n = f.getName();
-                m.put(n.endsWith("_") ? n.substring(0, n.length() - 1) : n, f);
+                String k = n.endsWith("_") ? n.substring(0, n.length() - 1).intern() : n;
+                m.put(k, new Slot(k, f));
             }
             return m;
         });
