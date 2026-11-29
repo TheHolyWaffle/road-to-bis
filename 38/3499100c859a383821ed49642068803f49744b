@@ -1,0 +1,86 @@
+runelite/dps-calc/bench/results.jsonl
+  h_7743ecf5462a7a 42-49
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/UtilsModule.java
+  h_7743ecf5462a7a 168
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/enums/PrayerData.java
+  h_7743ecf5462a7a 6,15-18,119,123,127,131,179,185,191,197
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/enums/PrayerModule.java
+  h_7743ecf5462a7a 10,30-51
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/AttackDistribution.java
+  h_7743ecf5462a7a 101,104-105,107,116,119-120,126,129
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/BaseCalc.java
+  h_7743ecf5462a7a 16,134,154,614,617
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/CalcDetails.java
+  h_7743ecf5462a7a 7,39
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/EquipmentModule.java
+  h_7743ecf5462a7a 142
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/HitDistribution.java
+  h_7743ecf5462a7a 12-13,142-143,145,149,152,156,172
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/MonstersModule.java
+  h_7743ecf5462a7a 37
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/NPCVsPlayerCalc.java
+  h_7743ecf5462a7a 10,89,116,120
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/PlayerVsNPCCalc.java
+  h_7743ecf5462a7a 26-27,125,128,150,153,158,161,163,165,168,172,185,187,191,194,197,200,203,206,220,225,227,229,231,233,236,238,240,242,244,250,261,275,287,290,299,302,304,306,315,319,322,326,328,332,335,338,344,364,378,382,385,387,389,391,394,396,398,401,403,405,408-409,418,427,445,488,495,497,499,501,505,510,520,531,537,559,572,594,619,624,632,636,646,687,691,693,695,699,709,712,716,718,720,722,728,734-735,766,800,804,835,844,846,848,856,858,867,870,873,883,903,905,908,962,1128,1154,1204-1208,1211,1310,1441,1444,1705,1722,1746,1751,1763,1766,1775-1776,1779,1785,1789,1797,1802,1804-1810,1814-1818,1825,1830-1838,1842-1844,1850,1878,1880-1881,1952,1958,1962,1967,1982
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/WeightedHit.java
+  h_7743ecf5462a7a 30,34-35
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/dists/ClawsModule.java
+  h_7743ecf5462a7a 12,21,27,32-33,39,60-61,67,89-91,94,102-103
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/scaling/DefenceReductionModule.java
+  h_7743ecf5462a7a 13,95,103-104
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/scaling/PhasesModule.java
+  h_7743ecf5462a7a 27
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/scaling/TheatreOfBloodModule.java
+  h_7743ecf5462a7a 9,19-25,37
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/scaling/VardNumbers.java
+  h_7743ecf5462a7a 6,10-11,56,60,74,80
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/scaling/VardorvisModule.java
+  h_7743ecf5462a7a 6,19,21,23
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/tuple/TupleDD.java
+  h_7743ecf5462a7a 1-34
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/tuple/TupleDDD.java
+  h_7743ecf5462a7a 1-38
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/tuple/TupleOD.java
+  h_7743ecf5462a7a 1-34
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/types/SpellMaxModule.java
+  h_7743ecf5462a7a 19
+runelite/dps-calc/src/main/java/com/roadtobis/dpscalc/runtime/Float64Array.java
+  h_7743ecf5462a7a 85-124
+runelite/dps-calc/src/main/java/com/roadtobis/dpscalc/runtime/JsArray.java
+  h_7743ecf5462a7a 137-158
+runelite/dps-calc/src/main/java/com/roadtobis/dpscalc/runtime/JsNumList.java
+  h_7743ecf5462a7a 316-323,327-330
+runelite/dps-calc/src/main/java/com/roadtobis/dpscalc/runtime/JsTuple.java
+  h_7743ecf5462a7a 1-8
+runelite/dps-calc/src/main/java/com/roadtobis/dpscalc/runtime/Tuple2.java
+  h_7743ecf5462a7a 4,22-38
+runelite/dps-calc/src/main/java/com/roadtobis/dpscalc/runtime/Tuple3.java
+  h_7743ecf5462a7a 4,28-46
+runelite/dps-calc/src/main/java/com/roadtobis/dpscalc/runtime/Tuple4.java
+  h_7743ecf5462a7a 4,34-54
+runelite/dps-calc/src/test/java/com/roadtobis/dpscalc/Golden.java
+  h_7743ecf5462a7a 14,151-157
+runelite/dps-calc/src/test/java/com/roadtobis/dpscalc/HitDistGoldenTest.java
+  h_7743ecf5462a7a 17-18,94,96-97,131,136
+tools/ts-to-java/__tests__/fixtures/element-access.ts
+  h_7743ecf5462a7a 291-347
+tools/ts-to-java/__tests__/fixtures/int-locals.ts
+  h_7743ecf5462a7a 1-38
+tools/ts-to-java/__tests__/fixtures/tuples.ts
+  h_7743ecf5462a7a 1-37
+tools/ts-to-java/converter.ts
+  h_7743ecf5462a7a 81-91,153-154,212,584-634,790-794,1271-1279,1283,1286,1299-1302,1430-1434,1438-1439,1441,1444,1607-1615,1635-1638,1937-1941,2154,2156,2200-2201,2251-2591,2778-2780,2827-2831,2868-2870,2999-3029,3352,3410,3501
+tools/ts-to-java/perf-plan.md
+  h_7743ecf5462a7a 58,105-112
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "383499100c859a383821ed49642068803f49744b",
+  "prompts": {},
+  "humans": {
+    "h_7743ecf5462a7a": {
+      "author": "bert.degeyter <787914+TheHolyWaffle@users.noreply.github.com>"
+    }
+  }
+}
