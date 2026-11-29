@@ -1,0 +1,26 @@
+runelite/dps-calc/bench/results.jsonl
+  h_7743ecf5462a7a 5
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/HitDistribution.java
+  h_7743ecf5462a7a 8,68-69,71,81-82
+runelite/dps-calc/src/generated/java/com/roadtobis/dpscalc/lib/WeightedHit.java
+  h_7743ecf5462a7a 8,64-65,68,70
+runelite/dps-calc/src/main/java/com/roadtobis/dpscalc/runtime/Js.java
+  h_7743ecf5462a7a 205-207,382
+runelite/dps-calc/src/main/java/com/roadtobis/dpscalc/runtime/JsBigInt.java
+  h_7743ecf5462a7a 1-133
+tools/ts-to-java/__tests__/fixtures/builtins.ts
+  h_7743ecf5462a7a 170-190
+tools/ts-to-java/converter.ts
+  h_7743ecf5462a7a 709,1725,2610
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "88e520387c32c3ed11e5749f0ffbc91af4611479",
+  "prompts": {},
+  "humans": {
+    "h_7743ecf5462a7a": {
+      "author": "bert.degeyter <787914+TheHolyWaffle@users.noreply.github.com>"
+    }
+  }
+}
