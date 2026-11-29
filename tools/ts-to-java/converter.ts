@@ -1280,6 +1280,10 @@ export class Converter {
         this.fail(s, 'For-of without a single declaration');
       }
       const d = (s.initializer as T.VariableDeclarationList).declarations[0];
+      if (ts.isCallExpression(it) && ts.isPropertyAccessExpression(it.expression) && ts.isIdentifier(it.expression.expression)
+        && it.expression.expression.text === 'Object' && ['keys', 'entries'].includes(it.expression.name.text)) {
+        this.consumedOnly.add(it);
+      }
       // Map.entries() / Object.entries() style iteration over a JsMap.
       if (ts.isCallExpression(it) && ts.isPropertyAccessExpression(it.expression)
         && this.isMap(this.typeOf(it.expression.expression)) && ['entries', 'keys', 'values'].includes(it.expression.name.text)) {
@@ -1651,6 +1655,9 @@ export class Converter {
   }
 
   private chainInner = new Set<T.Node>();
+
+  /** `Object.keys/entries(x)` calls that only a for-of reads, which may share a record's cached, read-only list. */
+  private consumedOnly = new Set<T.Node>();
 
   /** Expressions emitted as statements, whose value is unused. */
   private stmtExprs = new Set<T.Node>();
@@ -2654,7 +2661,8 @@ export class Converter {
           const jt = vt ? this.jtype(vt, e, true) : 'Object';
           if (jt !== 'Object') targ = `<${jt}>`;
         }
-        return `${Js()}.${targ}${name}(${this.expr(a[0])})`;
+        const fn = name !== 'values' && this.consumedOnly.has(e) ? `${name}View` : name;
+        return `${Js()}.${targ}${fn}(${this.expr(a[0])})`;
       }
       if (g === 'console' && ['log', 'warn', 'error', 'info', 'debug'].includes(name)) {
         if (a.some(ts.isSpreadElement)) this.fail(e, 'Spread argument');

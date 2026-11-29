@@ -151,7 +151,7 @@ public final class EquipmentModule {
     }
 
     public static double getCanonicalItemId(double itemId) {
-        for (Tuple2<String, List<Double>> $x0 : Js.<List<Double>>entries(EquipmentModule.equipmentAliases)) {
+        for (Tuple2<String, List<Double>> $x0 : Js.<List<Double>>entriesView(EquipmentModule.equipmentAliases)) {
             String k = $x0.e0;
             List<Double> v = $x0.e1;
             if (JsArray.includes(v, itemId)) {

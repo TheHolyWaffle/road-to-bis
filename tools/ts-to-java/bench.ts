@@ -85,7 +85,10 @@ try {
   for (const only of ['dps', 'ttk', 'bossTtk', 'npc']) {
     run('./gradlew', ['-q', 'bench', `-PbenchOut=${out}`, `-PbenchOnly=${only}`], gradleDir);
     const r = JSON.parse(readFileSync(out, 'utf8')) as Run;
-    for (const [k, v] of Object.entries(r)) if (!(k in numbers)) numbers[k] = v;
+    for (const [k, v] of Object.entries(r)) {
+      // Every JVM loads the data, and the fastest load is the least noisy.
+      if (!(k in numbers) || (k === 'dataLoadMs' && (v as number) < (numbers[k] as number))) numbers[k] = v;
+    }
   }
 } finally {
   rmSync(lock, { recursive: true, force: true });

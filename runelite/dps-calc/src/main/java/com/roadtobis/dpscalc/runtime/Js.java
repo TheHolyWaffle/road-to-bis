@@ -447,8 +447,23 @@ public final class Js {
         if (i == start) {
             return Double.NaN;
         }
-        double v = new java.math.BigInteger(s.substring(start, i), r).doubleValue();
+        double v = exactDigits(s, start, i, r);
+        if (Double.isNaN(v)) {
+            v = new java.math.BigInteger(s.substring(start, i), r).doubleValue();
+        }
         return negative ? -v : v;
+    }
+
+    /** The digits' value if it is below 2^53, so a double holds it exactly, or NaN. */
+    private static double exactDigits(String s, int start, int end, int radix) {
+        long v = 0;
+        for (int i = start; i < end; i++) {
+            if (v > (1L << 53) / radix) {
+                return Double.NaN;
+            }
+            v = v * radix + Character.digit(s.charAt(i), radix);
+        }
+        return v < 1L << 53 ? v : Double.NaN;
     }
 
     /** Integer-like keys first, ascending, then the rest in their order, as JavaScript orders an object's keys. */
@@ -553,11 +568,8 @@ public final class Js {
     private static <V> List<Tuple2<String, V>> mapEntries(Map<?, ?> m) {
         List<Tuple2<String, V>> entries = new ArrayList<>(m.size());
         if (m instanceof JsRecord) {
-            JsRecord<?, ?> r = (JsRecord<?, ?>) m;
-            List<String> keys = r.keys();
-            List<? extends Map.Entry<?, ?>> ordered = r.ordered();
-            for (int i = 0; i < keys.size(); i++) {
-                entries.add(new Tuple2<>(keys.get(i), (V) ordered.get(i).getValue()));
+            for (Tuple2<String, ?> e : ((JsRecord<?, ?>) m).entries()) {
+                entries.add(new Tuple2<>(e.e0, (V) e.e1));
             }
             return entries;
         }
@@ -588,6 +600,17 @@ public final class Js {
             r.add((V) valueAt(o, k));
         }
         return r;
+    }
+
+    /** {@code Object.keys(o)} for a for-of, which only reads the list. */
+    public static List<String> keysView(Object o) {
+        return o instanceof JsRecord ? ((JsRecord<?, ?>) o).keys() : keys(o);
+    }
+
+    /** {@code Object.entries(o)} for a for-of, which only reads the list and copies out of its tuples. */
+    @SuppressWarnings("unchecked")
+    public static <V> List<Tuple2<String, V>> entriesView(Object o) {
+        return o instanceof JsRecord ? ((JsRecord<?, V>) o).entries() : entries(o);
     }
 
     /** {@code Object.entries(o)}. */

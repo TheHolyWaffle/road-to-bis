@@ -151,3 +151,19 @@ export function caseSparseFloat64Array(): string {
   view[0] = -0;
   return `${a[399_999_999]} ${a[5]} ${a[6]} ${1 / view[0]} ${view.length}`;
 }
+
+export function caseEntriesLoopSnapshot(): string {
+  const byId: Record<number, number> = { 9: 1, 2: 2 };
+  const out: string[] = [];
+  // Each loop reads the entries as they were when it started, while it changes the record.
+  for (let round = 0; round < 3; round++) {
+    for (const [k, v] of Object.entries(byId)) {
+      out.push(`${k}=${v}`);
+      byId[Number(k)] = v * 10;
+      byId[round] = round;
+    }
+    for (const k of Object.keys(byId)) out.push(k);
+    out.push(`${parseInt('  -0012abc')} ${parseInt('9007199254740993')} ${parseInt('ff', 16)} ${1 / parseInt('-0')}`);
+  }
+  return out.join(' ');
+}

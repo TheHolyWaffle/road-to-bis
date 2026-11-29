@@ -18,6 +18,7 @@ public final class JsRecord<K, V> extends AbstractMap<K, V> {
     private final LinkedHashMap<K, V> map = new LinkedHashMap<>();
     private List<Map.Entry<K, V>> ordered;
     private List<String> keys;
+    private List<Tuple2<String, V>> entries;
 
     @Override
     public int size() {
@@ -38,6 +39,7 @@ public final class JsRecord<K, V> extends AbstractMap<K, V> {
     public V put(K k, V v) {
         int size = map.size();
         V old = map.put(k, v);
+        entries = null;
         if (map.size() != size) {
             changed();
         }
@@ -63,6 +65,7 @@ public final class JsRecord<K, V> extends AbstractMap<K, V> {
     private void changed() {
         ordered = null;
         keys = null;
+        entries = null;
     }
 
     /** The entries in JavaScript order; don't modify the list. */
@@ -90,6 +93,19 @@ public final class JsRecord<K, V> extends AbstractMap<K, V> {
     List<String> keys() {
         ordered();
         return keys;
+    }
+
+    /** {@code Object.entries} as of now, shared until the record next changes; don't modify the list or its tuples. */
+    List<Tuple2<String, V>> entries() {
+        if (entries == null) {
+            List<Map.Entry<K, V>> es = ordered();
+            List<Tuple2<String, V>> r = new ArrayList<>(es.size());
+            for (int i = 0; i < es.size(); i++) {
+                r.add(new Tuple2<>(keys.get(i), es.get(i).getValue()));
+            }
+            entries = Collections.unmodifiableList(r);
+        }
+        return entries;
     }
 
     @Override
