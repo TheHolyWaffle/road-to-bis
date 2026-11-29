@@ -200,11 +200,7 @@ public final class JsArray {
         return r;
     }
 
-    @SuppressWarnings("unchecked")
     public static <T, R> List<R> map(List<T> a, Fn1<? super T, ? extends R> f) {
-        if (a instanceof JsNumList) {
-            return ((JsNumList) a).map((Fn1<? super Double, ? extends R>) f);
-        }
         List<R> r = new ArrayList<>(a.size());
         for (int i = 0, n = a.size(); i < n && i < a.size(); i++) {
             T x = a.get(i);
@@ -213,11 +209,7 @@ public final class JsArray {
         return r;
     }
 
-    @SuppressWarnings("unchecked")
     public static <T, R> List<R> map(List<T> a, Fn2<? super T, Double, ? extends R> f) {
-        if (a instanceof JsNumList) {
-            return ((JsNumList) a).map((Fn2<? super Double, Double, ? extends R>) f);
-        }
         List<R> r = new ArrayList<>(a.size());
         for (int i = 0; i < a.size(); i++) {
             r.add(f.apply(a.get(i), (double) i));
@@ -225,11 +217,7 @@ public final class JsArray {
         return r;
     }
 
-    @SuppressWarnings("unchecked")
     public static <T> List<T> filter(List<T> a, Fn1<? super T, Boolean> f) {
-        if (a instanceof JsNumList) {
-            return (List<T>) ((JsNumList) a).filter((Fn1<? super Double, Boolean>) f);
-        }
         List<T> r = new ArrayList<>();
         for (int i = 0, n = a.size(); i < n && i < a.size(); i++) {
             T x = a.get(i);
@@ -241,35 +229,21 @@ public final class JsArray {
     }
 
     /** Visits the indexes the list had when the call began, reading each element when it is reached, as JavaScript does. */
-    @SuppressWarnings("unchecked")
     public static <T> void forEach(List<T> a, VFn1<? super T> f) {
-        if (a instanceof JsNumList) {
-            ((JsNumList) a).forEach((VFn1<? super Double>) f);
-            return;
-        }
         int n = a.size();
         for (int i = 0; i < n && i < a.size(); i++) {
             f.apply(a.get(i));
         }
     }
 
-    @SuppressWarnings("unchecked")
     public static <T> void forEach(List<T> a, VFn2<? super T, Double> f) {
-        if (a instanceof JsNumList) {
-            ((JsNumList) a).forEach((VFn2<? super Double, Double>) f);
-            return;
-        }
         int n = a.size();
         for (int i = 0; i < n && i < a.size(); i++) {
             f.apply(a.get(i), (double) i);
         }
     }
 
-    @SuppressWarnings("unchecked")
     public static <T> boolean some(List<T> a, Fn1<? super T, Boolean> f) {
-        if (a instanceof JsNumList) {
-            return ((JsNumList) a).findIndex((Fn1<? super Double, Boolean>) f, true) >= 0;
-        }
         for (int i = 0, n = a.size(); i < n && i < a.size(); i++) {
             T x = a.get(i);
             if (f.apply(x)) {
@@ -279,11 +253,7 @@ public final class JsArray {
         return false;
     }
 
-    @SuppressWarnings("unchecked")
     public static <T> boolean every(List<T> a, Fn1<? super T, Boolean> f) {
-        if (a instanceof JsNumList) {
-            return ((JsNumList) a).findIndex((Fn1<? super Double, Boolean>) f, false) < 0;
-        }
         for (int i = 0, n = a.size(); i < n && i < a.size(); i++) {
             T x = a.get(i);
             if (!f.apply(x)) {
@@ -293,12 +263,7 @@ public final class JsArray {
         return true;
     }
 
-    @SuppressWarnings("unchecked")
     public static <T> T find(List<T> a, Fn1<? super T, Boolean> f) {
-        if (a instanceof JsNumList) {
-            int i = ((JsNumList) a).findIndex((Fn1<? super Double, Boolean>) f, true);
-            return i < 0 ? null : (T) a.get(i);
-        }
         for (int i = 0, n = a.size(); i < n && i < a.size(); i++) {
             T x = a.get(i);
             if (f.apply(x)) {
@@ -308,11 +273,7 @@ public final class JsArray {
         return null;
     }
 
-    @SuppressWarnings("unchecked")
     public static <T> double findIndex(List<T> a, Fn1<? super T, Boolean> f) {
-        if (a instanceof JsNumList) {
-            return ((JsNumList) a).findIndex((Fn1<? super Double, Boolean>) f, true);
-        }
         for (int i = 0; i < a.size(); i++) {
             if (f.apply(a.get(i))) {
                 return i;
@@ -417,11 +378,7 @@ public final class JsArray {
         return acc;
     }
 
-    @SuppressWarnings("unchecked")
     public static <T, R> R reduce(List<T> a, Fn2<? super R, ? super T, ? extends R> f, R initial) {
-        if (a instanceof JsNumList) {
-            return ((JsNumList) a).reduce((Fn2<? super R, ? super Double, ? extends R>) f, initial);
-        }
         R acc = initial;
         for (int i = 0, n = a.size(); i < n && i < a.size(); i++) {
             T x = a.get(i);

@@ -313,29 +313,53 @@ public final class JsNumList extends AbstractList<Double> implements RandomAcces
         return isHole(v) ? null : v;
     }
 
-    // The loops of JsArray's methods, with calls this class's own, so that they don't add a receiver type to the
-    // generic loops' profiles.
+    // Array methods with callbacks, for arrays the converter knows hold numbers. They loop over a JsNumList by its own
+    // calls, and leave other lists to JsArray, so JsArray's loops keep the receiver profiles they had.
 
-    <R> List<R> map(Fn1<? super Double, ? extends R> f) {
-        List<R> r = new ArrayList<>(n);
-        for (int i = 0, k = n; i < k && i < n; i++) {
-            r.add(f.apply(get(i)));
+    public static <R> List<R> map(List<Double> l, Fn1<? super Double, ? extends R> f) {
+        if (!(l instanceof JsNumList)) {
+            return JsArray.map(l, f);
+        }
+        JsNumList a = (JsNumList) l;
+        List<R> r = new ArrayList<>(a.n);
+        for (int i = 0, k = a.n; i < k && i < a.n; i++) {
+            r.add(f.apply(a.get(i)));
         }
         return r;
     }
 
-    <R> List<R> map(Fn2<? super Double, Double, ? extends R> f) {
-        List<R> r = new ArrayList<>(n);
-        for (int i = 0; i < n; i++) {
-            r.add(f.apply(get(i), (double) i));
+    public static <R> List<R> map(List<Double> l, Fn2<? super Double, Double, ? extends R> f) {
+        if (!(l instanceof JsNumList)) {
+            return JsArray.map(l, f);
+        }
+        JsNumList a = (JsNumList) l;
+        List<R> r = new ArrayList<>(a.n);
+        for (int i = 0; i < a.n; i++) {
+            r.add(f.apply(a.get(i), (double) i));
         }
         return r;
     }
 
-    JsNumList filter(Fn1<? super Double, Boolean> f) {
+    public static List<Double> mapNum(List<Double> l, NumFn1<? super Double> f) {
+        if (!(l instanceof JsNumList)) {
+            return JsArray.mapNum(l, f);
+        }
+        JsNumList a = (JsNumList) l;
+        JsNumList r = new JsNumList(a.n);
+        for (int i = 0, k = a.n; i < k && i < a.n; i++) {
+            r.push(f.apply(a.get(i)));
+        }
+        return r;
+    }
+
+    public static List<Double> filter(List<Double> l, Fn1<? super Double, Boolean> f) {
+        if (!(l instanceof JsNumList)) {
+            return JsArray.filter(l, f);
+        }
+        JsNumList a = (JsNumList) l;
         JsNumList r = new JsNumList();
-        for (int i = 0, k = n; i < k && i < n; i++) {
-            double v = a[i];
+        for (int i = 0, k = a.n; i < k && i < a.n; i++) {
+            double v = a.a[i];
             if (f.apply(isHole(v) ? null : v)) {
                 r.push(v);
             }
@@ -343,32 +367,66 @@ public final class JsNumList extends AbstractList<Double> implements RandomAcces
         return r;
     }
 
-    void forEach(VFn1<? super Double> f) {
-        for (int i = 0, k = n; i < k && i < n; i++) {
-            f.apply(get(i));
+    public static void forEach(List<Double> l, VFn1<? super Double> f) {
+        if (!(l instanceof JsNumList)) {
+            JsArray.forEach(l, f);
+            return;
+        }
+        JsNumList a = (JsNumList) l;
+        for (int i = 0, k = a.n; i < k && i < a.n; i++) {
+            f.apply(a.get(i));
         }
     }
 
-    void forEach(VFn2<? super Double, Double> f) {
-        for (int i = 0, k = n; i < k && i < n; i++) {
-            f.apply(get(i), (double) i);
+    public static void forEach(List<Double> l, VFn2<? super Double, Double> f) {
+        if (!(l instanceof JsNumList)) {
+            JsArray.forEach(l, f);
+            return;
+        }
+        JsNumList a = (JsNumList) l;
+        for (int i = 0, k = a.n; i < k && i < a.n; i++) {
+            f.apply(a.get(i), (double) i);
         }
     }
 
-    /** The first index whose element f is {@code want} for, or -1. */
-    int findIndex(Fn1<? super Double, Boolean> f, boolean want) {
-        for (int i = 0, k = n; i < k && i < n; i++) {
-            if (f.apply(get(i)) == want) {
+    /** The first index of a JsNumList whose element f is {@code want} for, or -1. */
+    private static int indexWhere(JsNumList a, Fn1<? super Double, Boolean> f, boolean want) {
+        for (int i = 0, k = a.n; i < k && i < a.n; i++) {
+            if (f.apply(a.get(i)) == want) {
                 return i;
             }
         }
         return -1;
     }
 
-    <R> R reduce(Fn2<? super R, ? super Double, ? extends R> f, R initial) {
+    public static boolean some(List<Double> l, Fn1<? super Double, Boolean> f) {
+        return l instanceof JsNumList ? indexWhere((JsNumList) l, f, true) >= 0 : JsArray.some(l, f);
+    }
+
+    public static boolean every(List<Double> l, Fn1<? super Double, Boolean> f) {
+        return l instanceof JsNumList ? indexWhere((JsNumList) l, f, false) < 0 : JsArray.every(l, f);
+    }
+
+    public static Double find(List<Double> l, Fn1<? super Double, Boolean> f) {
+        if (!(l instanceof JsNumList)) {
+            return JsArray.find(l, f);
+        }
+        int i = indexWhere((JsNumList) l, f, true);
+        return i < 0 ? null : l.get(i);
+    }
+
+    public static double findIndex(List<Double> l, Fn1<? super Double, Boolean> f) {
+        return l instanceof JsNumList ? indexWhere((JsNumList) l, f, true) : JsArray.findIndex(l, f);
+    }
+
+    public static <R> R reduce(List<Double> l, Fn2<? super R, ? super Double, ? extends R> f, R initial) {
+        if (!(l instanceof JsNumList)) {
+            return JsArray.reduce(l, f, initial);
+        }
+        JsNumList a = (JsNumList) l;
         R acc = initial;
-        for (int i = 0, k = n; i < k && i < n; i++) {
-            acc = f.apply(acc, get(i));
+        for (int i = 0, k = a.n; i < k && i < a.n; i++) {
+            acc = f.apply(acc, a.get(i));
         }
         return acc;
     }

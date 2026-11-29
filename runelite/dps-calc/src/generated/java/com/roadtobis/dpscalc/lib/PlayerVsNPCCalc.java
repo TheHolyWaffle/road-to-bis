@@ -18,6 +18,7 @@ import com.roadtobis.dpscalc.runtime.Fn1;
 import com.roadtobis.dpscalc.runtime.Fn3;
 import com.roadtobis.dpscalc.runtime.Js;
 import com.roadtobis.dpscalc.runtime.JsArray;
+import com.roadtobis.dpscalc.runtime.JsNumList;
 import com.roadtobis.dpscalc.runtime.JsNumberMap;
 import com.roadtobis.dpscalc.runtime.JsObject;
 import com.roadtobis.dpscalc.runtime.JsRecord;
@@ -882,7 +883,7 @@ public class PlayerVsNPCCalc extends BaseCalc {
 
     private List<PrayerData> getCombatPrayers(String filter) {
         String style = this.player.style.type;
-        List<PrayerData> prayers = JsArray.map(this.player.prayers, p -> PrayerModule.PrayerMap.get(Js.key(p)));
+        List<PrayerData> prayers = JsNumList.map(this.player.prayers, p -> PrayerModule.PrayerMap.get(Js.key(p)));
         if (this.isUsingMeleeStyle()) {
             prayers = JsArray.filter(prayers, p -> "melee".equals(p.combatStyle));
         } else if ("ranged".equals(style)) {
@@ -1778,7 +1779,7 @@ public class PlayerVsNPCCalc extends BaseCalc {
         double h = iterMax + 20.0;
         double w = this.monster.skills.hp + 1.0;
         Float64Array tickHpsRoot = new Float64Array(h * w);
-        List<Float64Array> tickHps = JsArray.map(D3.range(0.0, h), i -> tickHpsRoot.subarray(w * i, w * (i + 1.0)));
+        List<Float64Array> tickHps = JsNumList.map(D3.range(0.0, h), i -> tickHpsRoot.subarray(w * i, w * (i + 1.0)));
         JsArray.get(tickHps, 1.0).set(Js.or(this.monster.inputs.monsterCurrentHp, this.monster.skills.hp), 1.0);
         JsNumberMap ttks = new JsNumberMap();
         double epsilon = 1.0;

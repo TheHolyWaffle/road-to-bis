@@ -84,7 +84,7 @@ public final class ClawsModule {
 
     public static final List<List<Double>> BURN_MATRIX = JsArray.<List<Double>>of(JsNumList.of(0.0, 0.0, 0.0), JsNumList.of(0.0, 0.0, 1.0), JsNumList.of(0.0, 1.0, 0.0), JsNumList.of(0.0, 1.0, 1.0), JsNumList.of(1.0, 0.0, 0.0), JsNumList.of(1.0, 0.0, 1.0), JsNumList.of(1.0, 1.0, 0.0), JsNumList.of(1.0, 1.0, 1.0));
 
-    public static final List<Double> BURN_EXPECTED = JsArray.mapNum($CONST0, accRoll -> D3.sum(ClawsModule.BURN_MATRIX, row -> {
+    public static final List<Double> BURN_EXPECTED = JsNumList.mapNum($CONST0, accRoll -> D3.sum(ClawsModule.BURN_MATRIX, row -> {
         double burnChance = 0.15 * (accRoll + 1.0);
         double burn1 = (Js.same(JsArray.numAt(row, 0.0), 1.0) ? burnChance : (1.0 - burnChance));
         double burn2 = (Js.same(JsArray.numAt(row, 1.0), 1.0) ? burnChance : (1.0 - burnChance));

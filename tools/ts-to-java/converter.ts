@@ -2945,11 +2945,12 @@ export class Converter {
         case 'map': case 'filter': case 'some': case 'every': case 'find': case 'findIndex': case 'forEach':
           if (a.length !== 1) this.fail(e, `${name} with a thisArg`);
           if (name === 'map' && this.isNumArray(e)) {
-            return `${JsArray()}.${this.returnsNumber(a[0]) ? 'mapNum' : 'mapNumBoxed'}(${this.expr(objNode)}, ${cb(0)})`;
+            if (!this.returnsNumber(a[0])) return `${JsArray()}.mapNumBoxed(${this.expr(objNode)}, ${cb(0)})`;
+            return `${this.isNumArray(objNode) ? this.rt('JsNumList') : JsArray()}.mapNum(${this.expr(objNode)}, ${cb(0)})`;
           }
-          return `${JsArray()}.${name}(${this.expr(objNode)}, ${cb(0)})`;
+          return `${this.isNumArray(objNode) ? this.rt('JsNumList') : JsArray()}.${name}(${this.expr(objNode)}, ${cb(0)})`;
         case 'reduce':
-          return `${JsArray()}.reduce(${this.expr(objNode)}, ${a.map((_, i) => cb(i)).join(', ')})`;
+          return `${a.length === 2 && this.isNumArray(objNode) ? this.rt('JsNumList') : JsArray()}.reduce(${this.expr(objNode)}, ${a.map((_, i) => cb(i)).join(', ')})`;
         case 'includes': case 'indexOf':
           if (a.length !== 1) this.fail(e, `${name} with a start index`);
           return `${JsArray()}.${name}(${this.expr(objNode)}, ${this.expr(a[0])})`;
