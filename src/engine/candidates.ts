@@ -5,7 +5,7 @@ import {
 import {
   type OwnedQuantities, partCost, priceFor, type PriceIndex, type PriceQuote, UNTRADEABLE_COST,
 } from './prices';
-import type { Family, Upgrade } from './types';
+import type { Family, RequiredGear, Upgrade } from './types';
 
 export interface CandidateOptions {
   families: Family[];
@@ -57,6 +57,31 @@ export const buyBackCosts = (ownedIds: number[], prices: PriceIndex): [id: numbe
   const q = geQuote(id, prices);
   return q ? [[id, q.cost] as [number, number]] : [];
 });
+
+/**
+ * The required items you don't own yet, each with its cost: for every required slot you own none of the items for, the
+ * cheapest of them. The path gets these before anything else, so setups are planned as if you wore them already.
+ */
+export const requiredPurchases = (
+  required: RequiredGear[],
+  ownedIds: number[],
+  prices: PriceIndex,
+  quantities: OwnedQuantities,
+): [id: number, cost: number][] => {
+  const owned = new Set(ownedIds);
+  const all = withOwnedEquipment(ownedIds, quantities);
+  const costOf = (id: number) => {
+    const piece = itemById(id);
+    return (piece && priceFor(piece, prices, all)?.cost) ?? UNTRADEABLE_COST;
+  };
+  const picks = new Map<number, number>();
+  for (const ids of required.flatMap((r) => Object.values(r))) {
+    if (!ids.length || ids.some((id) => owned.has(id) || picks.has(id))) continue;
+    const cheapest = ids.reduce((a, b) => (costOf(b) < costOf(a) ? b : a));
+    picks.set(cheapest, costOf(cheapest));
+  }
+  return [...picks];
+};
 
 /** An owned item or material that making an upgrade uses up, like an imbue's ring or a faceguard's helm. */
 export interface PartUse {

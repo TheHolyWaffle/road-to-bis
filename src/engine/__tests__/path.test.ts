@@ -59,6 +59,21 @@ describe('path', () => {
     expect(path.steps[0].gain).toBeCloseTo(2 / 3);
   });
 
+  it('gets required items you lack first, and plans the rest as if you wore them', () => {
+    const REQUIRED = 9;
+    const path = buildPath({
+      ...input([spec(serpentine, { required: { feet: [REQUIRED] } })]),
+      frontiers: { [serpentine]: { ranged: frontier(5, FOR_SERPENTINE, 10) } },
+      ownedIds: [OWNED, REQUIRED],
+      required: [[REQUIRED, 3e6]],
+    });
+    expect(path.start[0].score).toBe(5);
+    expect(path.steps.map((s) => s.buy)).toEqual([[REQUIRED], [FOR_SERPENTINE]]);
+    expect(path.steps[0].requiredFor).toEqual([serpentine]);
+    expect(path.steps.map((s) => s.totalSpent)).toEqual([3e6, 13e6]);
+    expect(path.steps[0].gain).toBe(0);
+  });
+
   it('splits a bundle into parts that pay off on their own', () => {
     const curve = (withBodyAlone: boolean): Frontier => ({
       baseline: { loadout: ref(), dps: 5 },

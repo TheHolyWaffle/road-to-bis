@@ -464,8 +464,10 @@ tbody th { font-weight: 500; }
   gap: 3px;
 }
 .loadout-items > span { display: grid; place-items: center; border-radius: 3px; background: var(--slate); border: 1px solid var(--line); }
+.loadout-items > .is-missing { border: 1px dashed var(--loss); background: rgb(224 87 74 / 0.15); }
 .loadout-items > .is-new { background: rgb(233 185 58 / 0.25); outline: 1px solid var(--gold-deep); }
-.loadout-style { color: var(--muted); font-size: 0.85rem; }
+.loadout-style { display: grid; gap: 4px; color: var(--muted); font-size: 0.85rem; }
+.missing-note { max-width: 36ch; }
 
 
 @media (max-width: 640px) {

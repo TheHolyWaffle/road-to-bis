@@ -9,7 +9,7 @@ import { PathView } from './components/path-view';
 import { ProgressPanel } from './components/progress-panel';
 import { StatsStep } from './components/stats-step';
 import {
-  buildCandidates, buyBackCosts, ownedParts, type PartUse, resaleValues,
+  buildCandidates, buyBackCosts, ownedParts, type PartUse, requiredPurchases, resaleValues,
 } from './engine/candidates';
 import { Potion } from './engine/dps-calc';
 import {
@@ -54,7 +54,10 @@ const DEFAULT_OPTIONS: SearchOptions = { includeEarned: false };
 interface SearchRun {
   out: SearchOutput;
   monsters: MonsterSpec[];
+  /** What you own, plus the required items you don't, which the path gets first. */
   ownedIds: number[];
+  /** Those required items you don't own, with their cost. */
+  required: [id: number, cost: number][];
   /** What each item you don't own cost when the search ran. */
   candidates: [id: number, cost: number][];
   /** What buying back each tradeable item you own costs. */
@@ -134,11 +137,16 @@ export const App = () => {
   const required = useMemo(() => new Set(monsters.flatMap((m) => requiredIds(m.required))), [monsters]);
   // A monster demanding an item overrides not suggesting it.
   const excluded = useMemo(() => new Set(excludedIds.filter((id) => !required.has(id))), [excludedIds, required]);
+  const toGet = useMemo(() => (prices.status === 'ready'
+    ? requiredPurchases(monsters.flatMap((m) => m.required ?? []), ownedIds, prices.index, ownedQuantities)
+    : []), [prices, monsters, ownedIds, ownedQuantities]);
+  // Setups are planned as if you wore the required items already; the path gets them first.
+  const plannedIds = useMemo(() => [...ownedIds, ...toGet.map(([id]) => id)], [ownedIds, toGet]);
   const candidates = useMemo(() => (prices.status === 'ready'
-    ? buildCandidates(ownedIds, prices.index, {
+    ? buildCandidates(plannedIds, prices.index, {
       families, excluded, ownedQuantities, includeEarned: options.includeEarned, required,
     })
-    : null), [prices, ownedIds, families, excluded, ownedQuantities, options.includeEarned, required]);
+    : null), [prices, plannedIds, families, excluded, ownedQuantities, options.includeEarned, required]);
 
   // Monster weights only affect the path, so changing them rebuilds it without a new search.
   const signature = useMemo(
@@ -161,7 +169,7 @@ export const App = () => {
     const resale = [...resaleValues(ownedIds, prices.index, candidates)];
     const owned = new Set(ownedIds);
     const ctx: SearchContext = {
-      ownedIds,
+      ownedIds: plannedIds,
       settings,
       monsters,
       candidates: costs,
@@ -176,12 +184,13 @@ export const App = () => {
     const started = Date.now();
     setStartedAt(started);
     try {
-      const out = await runSearch({ monsters, ownedIds }, pool.run, (p) => setProgress(p));
+      const out = await runSearch({ monsters, ownedIds: plannedIds }, pool.run, (p) => setProgress(p));
       const { parts, stock } = ownedParts(candidates, ownedIds, prices.index, ownedQuantities, options.includeEarned);
       const finished: SearchRun = {
         out,
         monsters,
-        ownedIds,
+        ownedIds: plannedIds,
+        required: toGet,
         candidates: costs,
         buyBack: buyBackCosts(ownedIds, prices.index),
         resale,
@@ -221,6 +230,7 @@ export const App = () => {
       }),
       frontiers: run.out.frontiers,
       ownedIds: run.ownedIds,
+      required: run.required,
       buyCost: new Map([...run.buyBack, ...keep(run.candidates)]),
       resale: new Map(run.resale.filter(([id]) => !excluded.has(id) || owned.has(id))),
       parts: keep(run.parts),
@@ -302,7 +312,7 @@ export const App = () => {
             <>
               <EncountersPanel
                 path={path}
-                monsters={run.monsters}
+                missing={run.required.map(([id]) => id)}
                 atBudget={budgetM === null ? null : statesAfter(path, within)}
               />
               <PathView

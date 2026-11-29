@@ -74,38 +74,46 @@ const StepDetail = ({
 }: { path: Path; step: PathStep; before: EncounterState[]; onBought: () => void; onExclude: () => void }) => (
   <div className="upgrade-detail">
     <FightTimes path={path} before={before} after={step.states} />
-    <table>
-      <thead>
-        <tr>
-          <th scope="col">Monster</th>
-          <th scope="col">Style</th>
-          <th scope="col" className="num">Before (DPS)</th>
-          <th scope="col" className="num">After</th>
-          <th scope="col" className="num">Change</th>
-        </tr>
-      </thead>
-      <tbody>
-        {step.states.map((after, i) => {
-          const b = before[i];
-          const change = b.score > 0 ? after.score / b.score - 1 : 0;
-          const changed = after.score > b.score + 1e-9;
-          return [
-            <tr key={after.monster}>
-              <th scope="row"><MonsterLink monsterKey={after.monster} /></th>
-              <td>{b.family === after.family ? styleText(after) : `${styleText(b)} to ${styleText(after)}`}</td>
-              <td className="num">{formatDps(b.score)}</td>
-              <td className="num">{formatDps(after.score)}</td>
-              <td className={`num ${changed ? 'up' : 'muted'}`}>{changed ? formatPercent(change) : '–'}</td>
-            </tr>,
-            changed && (
-              <tr key={`${after.monster}/loadout`} className="detail-loadout">
-                <td colSpan={5}><LoadoutIcons loadout={after.loadout} highlight={step.buy} /></td>
-              </tr>
-            ),
-          ];
-        })}
-      </tbody>
-    </table>
+    {step.requiredFor && (
+      <p className="hint">
+        Every setup at these monsters wears it, so the setups under Now already count it, and the rest of the path builds
+        on it.
+      </p>
+    )}
+    {!step.requiredFor && (
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Monster</th>
+            <th scope="col">Style</th>
+            <th scope="col" className="num">Before (DPS)</th>
+            <th scope="col" className="num">After</th>
+            <th scope="col" className="num">Change</th>
+          </tr>
+        </thead>
+        <tbody>
+          {step.states.map((after, i) => {
+            const b = before[i];
+            const change = b.score > 0 ? after.score / b.score - 1 : 0;
+            const changed = after.score > b.score + 1e-9;
+            return [
+              <tr key={after.monster}>
+                <th scope="row"><MonsterLink monsterKey={after.monster} /></th>
+                <td>{b.family === after.family ? styleText(after) : `${styleText(b)} to ${styleText(after)}`}</td>
+                <td className="num">{formatDps(b.score)}</td>
+                <td className="num">{formatDps(after.score)}</td>
+                <td className={`num ${changed ? 'up' : 'muted'}`}>{changed ? formatPercent(change) : '–'}</td>
+              </tr>,
+              changed && (
+                <tr key={`${after.monster}/loadout`} className="detail-loadout">
+                  <td colSpan={5}><LoadoutIcons loadout={after.loadout} highlight={step.buy} /></td>
+                </tr>
+              ),
+            ];
+          })}
+        </tbody>
+      </table>
+    )}
     {step.consumed.length > 0 && (
       <div className="row">
         <span className="hint">Uses up your</span>
@@ -121,7 +129,7 @@ const StepDetail = ({
     <div className="row">
       <ItemLinks ids={step.buy} />
       <button type="button" onClick={onBought}>I did this</button>
-      <button type="button" className="quiet" onClick={onExclude}>Don&apos;t suggest these</button>
+      {!step.requiredFor && <button type="button" className="quiet" onClick={onExclude}>Don&apos;t suggest these</button>}
     </div>
   </div>
 );
@@ -238,11 +246,15 @@ export const PathView = ({
                       </InfoTip>
                     </small>
                   )}
-                  <small>
-                    {`For ${monsterLabel(step.target.monster)} (${FAMILY_LABEL[step.target.family].toLowerCase()})`}
-                    {helped > 1 && `, helps ${helped} fights`}
-                    {`, ${formatPercent(step.gain - (i === 0 ? 0 : path.steps[i - 1].gain))}`}
-                  </small>
+                  {step.requiredFor ? (
+                    <small>{`Required for ${step.requiredFor.map(monsterLabel).join(', ')}, so it comes first`}</small>
+                  ) : (
+                    <small>
+                      {`For ${monsterLabel(step.target.monster)} (${FAMILY_LABEL[step.target.family].toLowerCase()})`}
+                      {helped > 1 && `, helps ${helped} fights`}
+                      {`, ${formatPercent(step.gain - (i === 0 ? 0 : path.steps[i - 1].gain))}`}
+                    </small>
+                  )}
                   {step.sell.length > 0 && <small className="sell-note">{`Sell ${names(step.sell)}`}</small>}
                 </span>
                 <span className="upgrade-cost">
@@ -253,7 +265,7 @@ export const PathView = ({
                 <span className="upgrade-total"><Gp amount={Math.max(0, step.totalSpent)} /></span>
                 <span className="upgrade-value">
                   <span className="value-bar" aria-hidden><span style={{ width: `${Math.max(2, (step.gain / maxGain) * 100)}%` }} /></span>
-                  <span className="value-number">{formatPercent(step.gain)}</span>
+                  <span className="value-number">{step.requiredFor ? 'Required' : formatPercent(step.gain)}</span>
                 </span>
               </div>
               {isOpen && (
