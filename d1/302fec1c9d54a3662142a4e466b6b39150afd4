@@ -1,0 +1,18 @@
+src/components/monsters-step.tsx
+  h_7743ecf5462a7a 11,25,194-195
+src/lib/__tests__/monster-presets.test.ts
+  h_7743ecf5462a7a 2
+src/lib/monster-presets.ts
+  h_7743ecf5462a7a 2
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d1302fec1c9d54a3662142a4e466b6b39150afd4",
+  "prompts": {},
+  "humans": {
+    "h_7743ecf5462a7a": {
+      "author": "bert.degeyter <787914+TheHolyWaffle@users.noreply.github.com>"
+    }
+  }
+}
