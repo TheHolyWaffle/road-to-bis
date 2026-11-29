@@ -1,0 +1,16 @@
+runelite/dps-calc/bench/results.jsonl
+  h_7743ecf5462a7a 32
+tools/ts-to-java/perf-plan.md
+  h_7743ecf5462a7a 36,53,59-68,99-103
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "55fa5f8f9cd7a453f03f86c23e38309df7034fbd",
+  "prompts": {},
+  "humans": {
+    "h_7743ecf5462a7a": {
+      "author": "bert.degeyter <787914+TheHolyWaffle@users.noreply.github.com>"
+    }
+  }
+}
