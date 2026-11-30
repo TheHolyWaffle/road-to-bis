@@ -34,7 +34,8 @@ interface Props {
   refining: boolean;
   durationMs?: number;
   onBought: (step: PathStep) => void;
-  onExclude: (ids: number[]) => void;
+  /** Blocks the items at every monster and searches again. */
+  onBlock: (ids: number[]) => void;
 }
 
 const names = (ids: number[]) => ids.map((id) => itemById(id)?.name ?? `#${id}`).join(' + ');
@@ -75,8 +76,8 @@ const FightTimes = ({ path, before, after }: { path: Path; before: EncounterStat
 };
 
 const StepDetail = ({
-  path, step, before, onBought, onExclude,
-}: { path: Path; step: PathStep; before: EncounterState[]; onBought: () => void; onExclude: () => void }) => (
+  path, step, before, onBought, onBlock,
+}: { path: Path; step: PathStep; before: EncounterState[]; onBought: () => void; onBlock: () => void }) => (
   <div className="upgrade-detail">
     <FightTimes path={path} before={before} after={step.states} />
     {step.requiredFor && (
@@ -134,13 +135,13 @@ const StepDetail = ({
     <div className="row">
       <ItemLinks ids={step.buy} />
       <button type="button" onClick={onBought}>I did this</button>
-      {!step.requiredFor && <button type="button" className="quiet" onClick={onExclude}>Don&apos;t suggest these</button>}
+      {!step.requiredFor && <button type="button" className="quiet" onClick={onBlock}>{step.buy.length > 1 ? 'Block these everywhere' : 'Block everywhere'}</button>}
     </div>
   </div>
 );
 
 export const PathView = ({
-  path, budgetM, onBudgetM, within, sell, onSell, stale, runBlocker, onRun, refining, durationMs, onBought, onExclude,
+  path, budgetM, onBudgetM, within, sell, onSell, stale, runBlocker, onRun, refining, durationMs, onBought, onBlock,
 }: Props) => {
   const [open, setOpen] = useState<number | null>(null);
   const reached = within > 0 ? path.steps[within - 1] : null;
@@ -268,7 +269,7 @@ export const PathView = ({
                   step={step}
                   before={before}
                   onBought={() => onBought(step)}
-                  onExclude={() => onExclude(step.buy)}
+                  onBlock={() => onBlock(step.buy)}
                 />
               )}
             </li>,
