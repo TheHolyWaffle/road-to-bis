@@ -1,0 +1,22 @@
+src/app.tsx
+  h_7743ecf5462a7a 24,53-55,82,144,240-241,250,360,389
+src/components/encounters-panel.tsx
+  h_7743ecf5462a7a 19
+src/components/monsters-step.tsx
+  h_7743ecf5462a7a 177
+src/components/path-view.tsx
+  h_7743ecf5462a7a 13,41-42,83-96,99-111,113-114,119,128-148,152-153,156,162,206-212,263,289
+src/engine/task-runner.ts
+  h_7743ecf5462a7a 287,310
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c765ed28fe1477253d5f19d2c636b864c5a9b436",
+  "prompts": {},
+  "humans": {
+    "h_7743ecf5462a7a": {
+      "author": "bert.degeyter <787914+TheHolyWaffle@users.noreply.github.com>"
+    }
+  }
+}
