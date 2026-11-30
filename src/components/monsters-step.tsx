@@ -52,6 +52,8 @@ export const MonstersStep = ({ monsters, onMonsters }: Props) => {
   }));
 
   const groups = fightsOf(monsters).map(({ encounter, phases }) => ({ encounter, specs: phases.map((i) => monsters[i]) }));
+  // Weights only matter between fights, so a lone fight hides them unless it's set to be ignored.
+  const weighted = (spec: MonsterSpec) => groups.length > 1 || spec.weight === 0;
 
   // Raid scaling applies to the whole raid, so editing it on one boss updates every boss from that raid.
   const setRaidScaling = (raid: Raid, value: number) => onMonsters(monsters.map((m) => (
@@ -101,7 +103,7 @@ export const MonstersStep = ({ monsters, onMonsters }: Props) => {
                   onChange={(e) => update(spec.key, { hp: e.target.value.trim() === '' ? undefined : Math.max(0, Number(e.target.value) || 0) })}
                 />
               </label>
-            ) : (
+            ) : weighted(spec) && (
               <label className="weight">
                 <span>Weight</span>
                 <input
@@ -159,7 +161,7 @@ export const MonstersStep = ({ monsters, onMonsters }: Props) => {
           <button key={raid.name} type="button" className="quiet" onClick={() => addPreset(raid.monsters, raid.name)}>{`Add ${raid.name}`}</button>
         ))}
       </div>
-      {monsters.length > 1 && (
+      {groups.length > 1 && (
         <button type="button" className="link" onClick={() => onMonsters([])}>Remove all monsters</button>
       )}
       {monsters.length === 0 && <p className="hint">Add the monsters you kill most. The path aims to speed up all of them, each counting by its weight.</p>}
@@ -172,14 +174,16 @@ export const MonstersStep = ({ monsters, onMonsters }: Props) => {
               can switch you to another style when that&apos;s better value. Untick styles you&apos;d never use here.
             </InfoTip>
           </span>
-          <span>
-            Weight
-            <InfoTip label="weight">
-              How much of your time goes to this monster or fight. Set 2 for one you spend twice as long at, or 0 to ignore
-              it. The phases of a fight share one weight, and count by how much of each kill they take. Changing weights
-              rebuilds the path without a new search.
-            </InfoTip>
-          </span>
+          {groups.length > 1 && (
+            <span>
+              Weight
+              <InfoTip label="weight">
+                How much of your time goes to this monster or fight. Set 2 for one you spend twice as long at, or 0 to ignore
+                it. The phases of a fight share one weight, and count by how much of each kill they take. Changing weights
+                rebuilds the path without a new search.
+              </InfoTip>
+            </span>
+          )}
           {groups.some((g) => g.encounter) && (
             <span>
               HP per kill
@@ -231,16 +235,18 @@ export const MonstersStep = ({ monsters, onMonsters }: Props) => {
             <li key={`fight:${encounter}`} className="fight">
               <div className="fight-head">
                 <span className="monster-name">{encounter}</span>
-                <label className="weight">
-                  <span>Weight</span>
-                  <input
-                    type="number"
-                    min={0}
-                    step={0.5}
-                    value={group.specs[0].weight}
-                    onChange={(e) => updateFight(encounter, { weight: Math.max(0, Number(e.target.value) || 0) })}
-                  />
-                </label>
+                {weighted(group.specs[0]) && (
+                  <label className="weight">
+                    <span>Weight</span>
+                    <input
+                      type="number"
+                      min={0}
+                      step={0.5}
+                      value={group.specs[0].weight}
+                      onChange={(e) => updateFight(encounter, { weight: Math.max(0, Number(e.target.value) || 0) })}
+                    />
+                  </label>
+                )}
                 <button type="button" className="link" onClick={() => updateFight(encounter, { encounter: undefined, hp: undefined })}>
                   Count phases separately
                 </button>

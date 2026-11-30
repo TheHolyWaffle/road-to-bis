@@ -41,6 +41,12 @@ interface Props {
 
 const names = (ids: number[]) => ids.map((id) => itemById(id)?.name ?? `#${id}`).join(' + ');
 
+/** The name of the only fight, or of its only monster. */
+const fightName = (path: Path) => {
+  const [e] = path.encounters;
+  return e.phases.length === 1 ? monsterLabel(path.start[e.phases[0]].monster) : e.name;
+};
+
 const styleText = (s: EncounterState) => (s.family ? FAMILY_LABEL[s.family] : 'No usable setup');
 
 const ItemLinks = ({ ids }: { ids: number[] }) => (
@@ -143,7 +149,11 @@ const StepDetail = ({
           </div>
         )}
       </div>
-      {!step.requiredFor && <button type="button" className="quiet" onClick={onBlock}>{step.buy.length > 1 ? 'Block these everywhere' : 'Block everywhere'}</button>}
+      {!step.requiredFor && (
+        <button type="button" className="quiet" onClick={onBlock}>
+          {`Block ${step.buy.length > 1 ? 'these ' : ''}${path.encounters.length > 1 ? 'everywhere' : `at ${fightName(path)}`}`}
+        </button>
+      )}
     </div>
   </div>
 );
@@ -155,6 +165,7 @@ export const PathView = ({
   const reached = within > 0 ? path.steps[within - 1] : null;
   const last = path.steps.at(-1);
   const maxGain = Math.max(1e-9, ...path.steps.map((s) => s.gain));
+  const oneFight = path.encounters.length === 1;
 
   return (
     <section className="results" aria-labelledby="results-title">
@@ -183,7 +194,7 @@ export const PathView = ({
       )}
       <p className="hint">
         {last
-          ? `Every step to best in slot, best value first: ${plural(path.steps.length, 'step')}, ${formatGp(last.totalSpent).text} gp in all, ${formatPercent(last.gain)} faster on average.`
+          ? `Every step to best in slot, best value first: ${plural(path.steps.length, 'step')}, ${formatGp(last.totalSpent).text} gp in all, ${formatPercent(last.gain)} faster${oneFight ? '' : ' on average'}.`
           : 'Your gear is already the best this search could find.'}
         {budgetM !== null && ` With ${formatGp(budgetM * 1e6).text} gp: ${reached ? `${plural(within, 'step')}, ${formatPercent(reached.gain)} faster.` : 'not enough for the first step.'}`}
         {durationMs !== undefined && ` Search took ${(durationMs / 1000).toFixed(1)}s.`}
@@ -197,12 +208,19 @@ export const PathView = ({
           <span className="upgrade-cost">Cost</span>
           <span className="upgrade-total">Spent so far</span>
           <span className="upgrade-header-value">
-            Faster on average
-            <InfoTip label="faster on average">
-              How much faster you kill, on average over your monsters and weighted by how much you fight each, than with
-              your gear now. Each counts by its own speed-up, so a slow kill matters as much as a fast one. The phases of
-              a fight count together, by how long a whole kill takes.
-            </InfoTip>
+            {oneFight ? 'Faster' : 'Faster on average'}
+            {oneFight ? (
+              <InfoTip label="faster">
+                How much faster you kill than with your gear now. The phases of a fight count together, by how long a whole
+                kill takes.
+              </InfoTip>
+            ) : (
+              <InfoTip label="faster on average">
+                How much faster you kill, on average over your monsters and weighted by how much you fight each, than with
+                your gear now. Each counts by its own speed-up, so a slow kill matters as much as a fast one. The phases of
+                a fight count together, by how long a whole kill takes.
+              </InfoTip>
+            )}
           </span>
         </div>
       )}
@@ -253,7 +271,9 @@ export const PathView = ({
                     <small>{`Required for ${step.requiredFor.map(monsterLabel).join(', ')}, so it comes first`}</small>
                   ) : (
                     <small>
-                      {`For ${monsterLabel(step.target.monster)} (${FAMILY_LABEL[step.target.family].toLowerCase()})`}
+                      {path.start.length > 1
+                        ? `For ${monsterLabel(step.target.monster)} (${FAMILY_LABEL[step.target.family].toLowerCase()})`
+                        : FAMILY_LABEL[step.target.family]}
                       {helped > 1 && `, helps ${helped} fights`}
                       {`, ${formatPercent(step.gain - (i === 0 ? 0 : path.steps[i - 1].gain))}`}
                     </small>

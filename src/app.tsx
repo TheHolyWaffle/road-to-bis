@@ -353,7 +353,7 @@ export const App = () => {
             onCancel={cancel}
           />
           {candidates && !runBlocker && (
-            <p className="hint">{`${plural(candidates.length, 'item')} you could get, across ${plural(monsters.length, 'monster')}.`}</p>
+            <p className="hint">{`${plural(candidates.length, 'item')} you could get${monsters.length > 1 ? `, across ${plural(monsters.length, 'monster')}` : ''}.`}</p>
           )}
           {error && <p className="error">{error}</p>}
         </div>
