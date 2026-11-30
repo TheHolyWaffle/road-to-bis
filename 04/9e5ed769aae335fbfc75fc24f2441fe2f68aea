@@ -1,0 +1,16 @@
+src/components/budget-curve.tsx
+  h_7743ecf5462a7a 98,100-102,111-118,120-130,166,180,186,190,197-199,203,221
+src/styles.css
+  h_7743ecf5462a7a 442
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "049e5ed769aae335fbfc75fc24f2441fe2f68aea",
+  "prompts": {},
+  "humans": {
+    "h_7743ecf5462a7a": {
+      "author": "bert.degeyter <787914+TheHolyWaffle@users.noreply.github.com>"
+    }
+  }
+}
