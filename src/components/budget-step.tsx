@@ -1,3 +1,4 @@
+import { BudgetInput } from './budget-input';
 import { InfoTip } from './info-tip';
 import { Step } from './step';
 
@@ -7,18 +8,23 @@ export interface SearchOptions {
 }
 
 interface Props {
+  budgetM: number | null;
+  onBudgetM: (m: number | null) => void;
   options: SearchOptions;
   onOptions: (o: SearchOptions) => void;
-  canRun: string | null;
+  /** Why the search can't run yet, or null when it can. */
+  runBlocker: string | null;
   running: boolean;
   onRun: () => void;
   onCancel: () => void;
 }
 
 export const BudgetStep = ({
-  options, onOptions, canRun, running, onRun, onCancel,
+  budgetM, onBudgetM, options, onOptions, runBlocker, running, onRun, onCancel,
 }: Props) => (
   <Step index={4} title="Search">
+    <BudgetInput budgetM={budgetM} onBudgetM={onBudgetM} />
+
     <label className="check">
       <input type="checkbox" checked={options.includeEarned} onChange={(e) => onOptions({ ...options, includeEarned: e.target.checked })} />
       Untradeables to earn
@@ -35,8 +41,8 @@ export const BudgetStep = ({
       </div>
     ) : (
       <>
-        <button type="button" className="primary" disabled={!!canRun} onClick={onRun}>Plan my upgrades</button>
-        {canRun && <p className="hint">{canRun}</p>}
+        <button type="button" className="primary" disabled={!!runBlocker} onClick={onRun}>Plan my upgrades</button>
+        {runBlocker && <p className="hint">{runBlocker}</p>}
       </>
     )}
   </Step>

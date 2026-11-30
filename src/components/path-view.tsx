@@ -9,6 +9,7 @@ import { FAMILY_LABEL } from '../engine/types';
 import {
   equipmentImage, formatDps, formatGp, formatPercent, formatSeconds, plural, wikiLink,
 } from '../lib/format';
+import { BudgetInput } from './budget-input';
 import { Gp } from './gp';
 import { InfoTip } from './info-tip';
 import { ItemIcon } from './item-icon';
@@ -26,6 +27,9 @@ interface Props {
   sell: boolean;
   onSell: (sell: boolean) => void;
   stale: boolean;
+  /** Why the search can't run yet, or null when it can. */
+  runBlocker: string | null;
+  onRun: () => void;
   /** Still looking for a better order than the one shown. */
   refining: boolean;
   durationMs?: number;
@@ -136,7 +140,7 @@ const StepDetail = ({
 );
 
 export const PathView = ({
-  path, budgetM, onBudgetM, within, sell, onSell, stale, refining, durationMs, onBought, onExclude,
+  path, budgetM, onBudgetM, within, sell, onSell, stale, runBlocker, onRun, refining, durationMs, onBought, onExclude,
 }: Props) => {
   const [open, setOpen] = useState<number | null>(null);
   const reached = within > 0 ? path.steps[within - 1] : null;
@@ -159,32 +163,22 @@ export const PathView = ({
               setups that are cheap after selling.
             </InfoTip>
           </label>
-          <label className="budget-inline">
-            <span>Budget</span>
-            <input
-              type="number"
-              min={0}
-              placeholder="No limit"
-              value={budgetM ?? ''}
-              onChange={(e) => onBudgetM(e.target.value.trim() === '' ? null : Math.max(0, Number(e.target.value)))}
-            />
-            <span className="unit">M gp</span>
-            <InfoTip label="budget">
-              How much gp you can put in, after selling what the path replaces. The steps within it are planned for that
-              amount, so they can differ from the plan without a budget. Steps past your budget are dimmed, and the
-              table above shows your setups once you&apos;ve done them.
-            </InfoTip>
-          </label>
+          <BudgetInput budgetM={budgetM} onBudgetM={onBudgetM} />
         </div>
       </header>
-      {stale && <p className="notice">Your gear, levels, monsters or selling choice changed since this search. Run it again to update.</p>}
+      {stale && (
+        <div className="notice row spread">
+          <span>Your gear, levels, monsters or search options changed since this search.</span>
+          {runBlocker ?? <button type="button" className="primary" onClick={onRun}>Search again</button>}
+        </div>
+      )}
       <p className="hint">
         {last
           ? `Every step to best in slot, best value first: ${plural(path.steps.length, 'step')}, ${formatGp(last.totalSpent).text} gp in all, ${formatPercent(last.gain)} faster on average.`
           : 'Your gear is already the best this search could find.'}
         {budgetM !== null && ` With ${formatGp(budgetM * 1e6).text} gp: ${reached ? `${plural(within, 'step')}, ${formatPercent(reached.gain)} faster.` : 'not enough for the first step.'}`}
         {durationMs !== undefined && ` Search took ${(durationMs / 1000).toFixed(1)}s.`}
-        {refining && ' Looking for a better order…'}
+        <span className={refining ? undefined : 'invisible'}> Looking for a better order…</span>
       </p>
 
       {path.steps.length > 0 && (
