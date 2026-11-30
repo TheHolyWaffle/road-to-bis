@@ -36,6 +36,8 @@ export interface PathInput {
   budget?: number | null;
   /** The beam's path for every budget at once, from an earlier call with the same input, so it isn't searched again. */
   everyBudget?: PathStep[];
+  /** The best point on the budget curve within `budget`, so its plan is used where it beats the one found for `budget`. */
+  floor?: BudgetPoint;
 }
 
 export interface EncounterState {
@@ -106,7 +108,10 @@ const GE_TAX = 0.02;
 const GE_TAX_CAP = 5_000_000;
 export const afterTax = (price: number) => price - Math.min(Math.floor(price * GE_TAX), GE_TAX_CAP);
 
-const EPS = 1e-9;
+export const EPS = 1e-9;
+
+/** How widely the refined path searches; see `PathInput.beam`. */
+export const BEAM = { width: 4, branching: 4 };
 /**
  * A phase you can't damage yet counts as taking this many times as long as it would in best in slot, which keeps the
  * fight's kill time finite.
@@ -119,12 +124,31 @@ const strip = ({
   monster, family, score, loadout,
 });
 
-/**
- * Orders purchases from your current gear to best in slot. Each step buys whatever moves one monster to a better
- * loadout, choosing the step that adds the most (weighted, relative) speed across all monsters per gp. A step can be
- * one item or several that only pay off together, like switching style or completing a set.
- */
-export const buildPath = (input: PathInput): Path => {
+/** The best gain planning for one budget found, in gp counting required items, as a point on the budget curve. */
+export interface BudgetPoint {
+  budget: number;
+  gain: number;
+  /** Net gp the plan spends, at most `budget`. */
+  spent: number;
+  /** The plan's steps, not counting the first one that gets required items. */
+  steps: PathStep[];
+}
+
+type Trade = Pick<PathStep, 'buy' | 'sell' | 'consumed'>;
+/** What's held after a step's buying, selling and using up. */
+const heldAfter = (held: Iterable<number>, step: Trade) => {
+  const next = new Set([...held, ...step.buy]);
+  [...step.sell, ...step.consumed].forEach((id) => next.delete(id));
+  return next;
+};
+/** Gear bought along `steps` and still held at the end of them. */
+export const itemsGotten = (steps: Trade[]) => [...steps.reduce<Set<number>>(heldAfter, new Set())];
+
+/** What getting the required items you don't own costs. */
+const upfrontOf = (required: PathInput['required']) => (required ?? []).reduce((sum, [, cost]) => sum + cost, 0);
+
+/** The searches behind a path, sharing what they've worked out, so planning many budgets costs less than each alone. */
+const planner = (input: PathInput) => {
   const { monsters } = input;
   const encounters: Encounter[] = fightsOf(monsters).map(({ name, phases }) => ({ name, phases, weight: monsters[phases[0]].weight }));
   const totalWeight = encounters.reduce((s, e) => s + e.weight, 0) || 1;
@@ -304,8 +328,7 @@ export const buildPath = (input: PathInput): Path => {
   const take = (p: Progress, {
     net, ratio, next, stock, ...step
   }: Move): Progress => {
-    const nowHeld = new Set([...p.held, ...step.buy]);
-    [...step.sell, ...step.consumed].forEach((id) => nowHeld.delete(id));
+    const nowHeld = heldAfter(p.held, step);
     const totalSpent = p.totalSpent + net;
     return {
       held: nowHeld,
@@ -394,7 +417,7 @@ export const buildPath = (input: PathInput): Path => {
   };
 
   const required = input.required ?? [];
-  const upfront = required.reduce((sum, [, cost]) => sum + cost, 0);
+  const upfront = upfrontOf(required);
   /** The steps after a first one that gets the required items, which every other step builds on. */
   const withRequired = (rest: PathStep[]): PathStep[] => {
     if (!required.length) return rest;
@@ -417,39 +440,135 @@ export const buildPath = (input: PathInput): Path => {
     return [first, ...rest.map((s) => ({ ...s, totalSpent: s.totalSpent + upfront }))];
   };
 
-  let steps: PathStep[];
-  let everyBudget: PathStep[] | undefined;
-  if (!input.beam) steps = complete(begin).steps;
-  else {
-    const { width, branching } = input.beam;
-    everyBudget = input.everyBudget ?? (() => {
+  const beam = input.beam ?? { width: 1, branching: 1 };
+  let everyBudgetSteps = input.everyBudget;
+  /** The beam's path for every budget at once. */
+  const forEveryBudget = () => {
+    everyBudgetSteps ??= (() => {
       const greedy = complete(begin);
       const horizon = Math.max(0, ...greedy.steps.map((s) => s.totalSpent));
       const score = (p: Progress) => averageGain(p.steps, horizon);
-      return beamSearch(width, Infinity, (moves) => moves.slice(0, branching), (a, b) => score(a) > score(b) + EPS, greedy).steps;
+      return beamSearch(beam.width, Infinity, (moves) => moves.slice(0, beam.branching), (a, b) => score(a) > score(b) + EPS, greedy).steps;
     })();
-    steps = everyBudget;
-
-    // The plan for every budget at once rarely fits a given budget best: its cheap early steps can use up gp that one
-    // bigger step would have used better.
-    const budget = input.budget == null ? input.budget : input.budget - upfront;
-    if (budget != null) {
-      const top = beamSearch(
-        width,
-        budget,
-        // Value per gp, and the biggest gains that fit, which value per gp would only reach late if at all.
-        (moves) => new Set([...moves.slice(0, branching), ...[...moves].sort((a, b) => b.gain - a.gain || a.net - b.net).slice(0, branching)]),
-        (a, b) => (Math.abs(a.gain - b.gain) > EPS ? a.gain > b.gain : a.totalSpent < b.totalSpent),
-        complete(begin, budget),
-      );
-      if (top.gain > gainWithin({ steps }, budget) + EPS) ({ steps } = complete(top));
-    }
-  }
-
-  const everything = new Set(options.flat(2).flatMap((o) => o.items));
-  return {
-    ...timing, start, steps: withRequired(steps), bis: monsters.map((_, i) => strip(bestOverall(i, bestWith(i, everything)))), everyBudget,
+    return everyBudgetSteps;
   };
+  /** The best plan the beam finds for `budget` gp, not counting required items. */
+  const planWithin = (budget: number) => beamSearch(
+    beam.width,
+    budget,
+    // Value per gp, and the biggest gains that fit, which value per gp would only reach late if at all.
+    (moves) => new Set([...moves.slice(0, beam.branching), ...[...moves].sort((a, b) => b.gain - a.gain || a.net - b.net).slice(0, beam.branching)]),
+    (a, b) => (Math.abs(a.gain - b.gain) > EPS ? a.gain > b.gain : a.totalSpent < b.totalSpent),
+    complete(begin, budget),
+  );
+
+  /** The state at the end of steps an earlier plan for this input took, or null if they don't replay. */
+  const replay = (steps: PathStep[]) => {
+    const same = (a: number[], b: number[]) => a.length === b.length && a.every((id) => b.includes(id));
+    let p = begin;
+    for (const s of steps) {
+      const move = movesFrom(p).find((m) => same(m.buy, s.buy));
+      if (!move) return null;
+      p = take(p, move);
+    }
+    return Math.abs(p.gain - (steps.at(-1)?.gain ?? 0)) < EPS ? p : null;
+  };
+
+  /**
+   * The best plan for `rest` gp, not counting required items: the beam's own, `floor`'s, or the path for every budget
+   * cut there. The plan for every budget at once rarely fits a given budget best: its cheap early steps can use up gp
+   * that one bigger step would have used better. `end` is where an own plan leaves off, to carry on from.
+   */
+  const bestWithin = (rest: number, floor?: BudgetPoint) => {
+    let top = planWithin(rest);
+    if (floor && floor.budget - upfront <= rest && floor.gain > top.gain + EPS) top = replay(floor.steps) ?? top;
+    const every = forEveryBudget();
+    const n = stepsWithin({ steps: every }, rest);
+    const general = n ? every[n - 1] : null;
+    return general && top.gain <= general.gain + EPS
+      ? {
+        gain: general.gain, spent: general.totalSpent, steps: every.slice(0, n), end: null,
+      }
+      : {
+        gain: top.gain, spent: top.totalSpent, steps: top.steps, end: top,
+      };
+  };
+
+  const build = (): Path => {
+    let steps: PathStep[];
+    let everyBudget: PathStep[] | undefined;
+    if (!input.beam) steps = complete(begin).steps;
+    else {
+      everyBudget = forEveryBudget();
+      steps = everyBudget;
+      if (input.budget != null) {
+        const { end } = bestWithin(input.budget - upfront, input.floor);
+        if (end) ({ steps } = complete(end));
+      }
+    }
+
+    const everything = new Set(options.flat(2).flatMap((o) => o.items));
+    return {
+      ...timing, start, steps: withRequired(steps), bis: monsters.map((_, i) => strip(bestOverall(i, bestWith(i, everything)))), everyBudget,
+    };
+  };
+
+  /** What planning for exactly `budget` gp gets, as a manual budget would plan it. */
+  const pointAt = (budget: number): BudgetPoint => {
+    const rest = budget - upfront;
+    if (rest < 0) {
+      return {
+        budget, gain: 0, spent: 0, steps: [],
+      };
+    }
+    const { gain, spent, steps } = bestWithin(rest);
+    return {
+      budget, gain, spent: spent + upfront, steps,
+    };
+  };
+
+  return { build, pointAt };
+};
+
+/**
+ * Orders purchases from your current gear to best in slot. Each step buys whatever moves one monster to a better
+ * loadout, choosing the step that adds the most (weighted, relative) speed across all monsters per gp. A step can be
+ * one item or several that only pay off together, like switching style or completing a set.
+ */
+export const buildPath = (input: PathInput): Path => planner(input).build();
+
+const CURVE_POINTS = 24;
+
+/**
+ * Budgets for the curve: log-spaced from the cheapest step that costs anything to the whole path. `steps` is the path
+ * for every budget, which leaves out required items, so their cost is added.
+ */
+export const curveBudgets = (input: Pick<PathInput, 'required'>, steps: Pick<PathStep, 'totalSpent'>[], count = CURVE_POINTS) => {
+  const upfront = upfrontOf(input.required);
+  const costs = steps.map((s) => s.totalSpent + upfront).filter((gp) => gp > 0);
+  if (!costs.length) return [];
+  const lo = Math.min(...costs);
+  const hi = Math.max(...costs);
+  if (hi <= lo) return [hi];
+  const budgets = Array.from({ length: count }, (_, k) => Math.round(lo * (hi / lo) ** (k / (count - 1))));
+  // Ends first, then the middles of ever smaller gaps, so the curve's shape shows early.
+  const coarseness = (k: number) => (k === 0 || k === count - 1 ? Infinity : k & -k);
+  return [...new Set([...budgets.keys()].sort((a, b) => coarseness(b) - coarseness(a)).map((k) => budgets[k]))];
+};
+
+/** Plans each budget as a manual budget would, sharing the work between them. Needs `input.beam`. */
+export function* budgetCurve(input: PathInput, budgets: number[]): Generator<BudgetPoint> {
+  const plan = planner(input);
+  for (const b of budgets) yield plan.pointAt(b);
+}
+
+/** The best gain at each budget: what a smaller budget's plan gets also counts for a bigger one. */
+export const curveEnvelope = (points: BudgetPoint[]) => {
+  let best: BudgetPoint | null = null;
+  return [...points].sort((a, b) => a.budget - b.budget).map((p) => {
+    if (!best || p.gain > best.gain + EPS) best = p;
+    return { ...best, budget: p.budget };
+  });
 };
 
 /** gp come in whole coins, so this is the smallest budget there is; it gives the log scale below somewhere to start. */
@@ -503,3 +622,26 @@ export const stepsWithin = (path: Pick<Path, 'steps'>, budget: number | null) =>
 
 /** How much faster the steps that fit in `budget` gp make you. */
 export const gainWithin = (path: Pick<Path, 'steps'>, budget: number | null) => path.steps[stepsWithin(path, budget) - 1]?.gain ?? 0;
+
+/**
+ * Where the curve bends most: the point furthest above the line from its first to its last point, with gp on a log
+ * scale so each doubling of the budget counts the same. Past it, each doubling adds less than before.
+ */
+export const sweetSpot = (curve: BudgetPoint[]) => {
+  if (curve.length < 3) return null;
+  const first = curve[0];
+  const last = curve.at(-1)!;
+  const span = Math.log(last.budget / first.budget);
+  const rise = last.gain - first.gain;
+  if (span <= 0 || rise <= EPS) return null;
+  let best: BudgetPoint | null = null;
+  let most = EPS;
+  for (const p of curve) {
+    const above = (p.gain - first.gain) / rise - Math.log(p.budget / first.budget) / span;
+    if (above > most + EPS) {
+      best = p;
+      most = above;
+    }
+  }
+  return best;
+};

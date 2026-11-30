@@ -3,12 +3,13 @@ import { monsterLabel } from '../engine/build-player';
 import { bundleReason } from '../engine/bundle-reason';
 import { itemById } from '../engine/items';
 import {
-  type EncounterState, killSeconds, type Path, type PathStep, statesAfter,
+  type BudgetPoint, type EncounterState, killSeconds, type Path, type PathStep, statesAfter,
 } from '../engine/path';
 import { FAMILY_LABEL } from '../engine/types';
 import {
   equipmentImage, formatDps, formatGp, formatPercent, formatSeconds, plural, wikiLink,
 } from '../lib/format';
+import { BudgetCurve } from './budget-curve';
 import { BudgetInput } from './budget-input';
 import { Up } from './encounters-panel';
 import { Gp } from './gp';
@@ -22,8 +23,13 @@ interface Props {
   /** In millions of gp; null shows the whole path. */
   budgetM: number | null;
   onBudgetM: (m: number | null) => void;
-  /** How many steps fit the budget. */
+  /** How many steps fit `shownBudget`. */
   within: number;
+  /** The budget the path shown was planned for, in gp, which lags `budgetM` while its plan is on its way. */
+  shownBudget: number | null;
+  updating: boolean;
+  /** Each budget's own plan, for the chart; null before the path for every budget is known. */
+  curve: { points: BudgetPoint[]; total: number; done: boolean } | null;
   /** Sell gear once the path no longer uses it. */
   sell: boolean;
   onSell: (sell: boolean) => void;
@@ -153,7 +159,7 @@ const StepDetail = ({
 };
 
 export const PathView = ({
-  path, budgetM, onBudgetM, within, sell, onSell, stale, runBlocker, onRun, refining, durationMs, onBlock, actions, onlyFight,
+  path, budgetM, onBudgetM, within, shownBudget, updating, curve, sell, onSell, stale, runBlocker, onRun, refining, durationMs, onBlock, actions, onlyFight,
 }: Props) => {
   const [open, setOpen] = useState<number | null>(null);
   const reached = within > 0 ? path.steps[within - 1] : null;
@@ -190,10 +196,22 @@ export const PathView = ({
         {last
           ? `Every step to best in slot, best value first: ${plural(path.steps.length, 'step')}, ${formatGp(last.totalSpent).text} gp in all, ${formatPercent(last.gain)} faster${oneFight ? '' : ' on average'}.`
           : 'Your gear is already the best this search could find.'}
-        {budgetM !== null && ` With ${formatGp(budgetM * 1e6).text} gp: ${reached ? `${plural(within, 'step')}, ${formatPercent(reached.gain)} faster.` : 'not enough for the first step.'}`}
+        {shownBudget !== null && ` With ${formatGp(shownBudget).text} gp: ${reached ? `${plural(within, 'step')}, ${formatPercent(reached.gain)} faster.` : 'not enough for the first step.'}`}
         {durationMs !== undefined && ` Search took ${(durationMs / 1000).toFixed(1)}s.`}
-        <span className={refining ? undefined : 'invisible'}> Looking for a better order…</span>
+        <span className={refining || updating ? 'planning' : 'planning invisible'} aria-hidden>
+          {updating
+            ? `Planning for ${budgetM === null ? 'no budget' : `${formatGp(budgetM * 1e6).text} gp`}…`
+            : 'Looking for a better order…'}
+        </span>
       </p>
+      <p className="visually-hidden" role="status">
+        {updating
+          ? `Planning for ${budgetM === null ? 'no budget' : `${formatGp(budgetM * 1e6).text} gp`}…`
+          : `Showing the plan for ${shownBudget === null ? 'no budget' : `${formatGp(shownBudget).text} gp`}.`}
+      </p>
+      {curve && curve.total > 1 && (
+        <BudgetCurve points={curve.points} total={curve.total} done={curve.done} budgetM={budgetM} onBudgetM={onBudgetM} />
+      )}
 
       {path.steps.length > 0 && (
         <div className="upgrade-row upgrade-header">
@@ -222,8 +240,8 @@ export const PathView = ({
           const net = step.spent - step.refunded;
           const overBudget = i >= within;
           return [
-            budgetM !== null && i === within && (
-              <li key="budget" className="budget-line">{`Over your ${formatGp(budgetM * 1e6).text} budget`}</li>
+            shownBudget !== null && i === within && (
+              <li key="budget" className="budget-line">{`Over your ${formatGp(shownBudget).text} budget`}</li>
             ),
             <li
               key={i}

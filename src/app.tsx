@@ -13,8 +13,9 @@ import {
 } from './engine/candidates';
 import { Potion } from './engine/dps-calc';
 import {
-  afterTax, type Path, type PathInput, type PathStep, statesAfter, stepsWithin,
+  afterTax, BEAM, type BudgetPoint, curveBudgets, type Path, type PathInput, type PathStep, statesAfter, stepsWithin,
 } from './engine/path';
+import type { CurveReply, CurveRequest } from './engine/curve-worker';
 import type { PathReply } from './engine/path-worker';
 import { loadPrices, type PriceIndex } from './engine/prices';
 import wikiRevision from './data/wiki-revision.json';
@@ -24,7 +25,7 @@ import {
   blockedIds, type CombatSettings, FAMILIES, fightsOf, type MonsterSpec, requiredIds,
 } from './engine/types';
 import { maxedSkills } from './engine/empty-player';
-import { WorkerPool } from './engine/worker-pool';
+import { poolSize, WorkerPool } from './engine/worker-pool';
 import { itemById } from './engine/items';
 import { monsterByKey, monsterLabel } from './engine/build-player';
 import { parseBank } from './lib/bank';
@@ -88,7 +89,7 @@ export const App = () => {
   const [options, setOptions] = usePersisted('search-options', DEFAULT_OPTIONS);
   const [budgetM, setBudgetM] = usePersisted<number | null>('budget-m', null);
   const [sell, setSell] = usePersisted('sell-replaced', true);
-  const budget = budgetM === null ? null : budgetM * 1e6;
+  const budget = budgetM === null ? null : Math.round(budgetM * 1e6);
   // Planning for a budget takes seconds, so it waits for typing to stop.
   const [plannedBudget, setPlannedBudget] = useState(budget);
   useEffect(() => {
@@ -272,8 +273,56 @@ export const App = () => {
       sell,
     };
   }, [run, monsters, sell]);
-  const pathInput = useMemo(() => baseInput && { ...baseInput, budget: plannedBudget }, [baseInput, plannedBudget]);
   const everyBudget = useRef<{ input: PathInput; steps: PathStep[] } | null>(null);
+  // State as well as a ref, so the budget curve starts once it's known.
+  const [everyKnown, setEveryKnown] = useState<{ input: PathInput; steps: PathStep[] } | null>(null);
+
+  // What each budget's own plan gets, planned across workers once the path for every budget is known.
+  const [curve, setCurve] = useState<{ input: PathInput; points: BudgetPoint[]; total: number; done: boolean } | null>(null);
+  useEffect(() => {
+    if (!everyKnown || everyKnown.input !== baseInput) return undefined;
+    const input: PathInput = { ...everyKnown.input, beam: BEAM, everyBudget: everyKnown.steps };
+    const budgets = curveBudgets(everyKnown.input, everyKnown.steps);
+    const size = Math.min(budgets.length, poolSize());
+    setCurve({
+      input: everyKnown.input, points: [], total: budgets.length, done: !budgets.length,
+    });
+    let left = size;
+    const workers = Array.from({ length: size }, (_, k) => {
+      const worker = new Worker(new URL('./engine/curve-worker.ts', import.meta.url), { type: 'module' });
+      let finished = false;
+      const finish = () => {
+        if (finished) return;
+        finished = true;
+        worker.terminate();
+        left -= 1;
+        if (!left) setCurve((c) => c && (c.input === everyKnown.input ? { ...c, done: true } : c));
+      };
+      worker.onmessage = (e: MessageEvent<CurveReply>) => {
+        if ('point' in e.data) {
+          const { point } = e.data;
+          setCurve((c) => c && (c.input === everyKnown.input ? { ...c, points: [...c.points, point] } : c));
+        } else finish();
+      };
+      // A worker that dies leaves gaps, like a budget that fails to plan.
+      worker.onerror = (e) => {
+        e.preventDefault();
+        finish();
+      };
+      // Every worker gets budgets from across the range, so the curve's shape shows early.
+      worker.postMessage({ input, budgets: budgets.filter((_, i) => i % size === k) } satisfies CurveRequest);
+      return worker;
+    });
+    return () => workers.forEach((w) => w.terminate());
+  }, [everyKnown, baseInput]);
+  const curveNow = curve?.input === baseInput ? curve : null;
+
+  // Once the curve is planned, a budget's plan is never worse than the best point on it within that budget.
+  const floor = useMemo(() => {
+    if (plannedBudget === null || !curveNow?.done) return undefined;
+    return curveNow.points.reduce<BudgetPoint | undefined>((best, p) => (p.budget <= plannedBudget && p.gain > (best?.gain ?? 0) ? p : best), undefined);
+  }, [plannedBudget, curveNow]);
+  const pathInput = useMemo(() => baseInput && { ...baseInput, budget: plannedBudget, floor }, [baseInput, plannedBudget, floor]);
 
   // Built in a worker, as the wider search for a better order can take seconds. The last path stays up meanwhile.
   const [planned, setPlanned] = useState<{ input: PathInput; path: Path; refined: boolean } | null>(null);
@@ -292,7 +341,11 @@ export const App = () => {
       if ('error' in e.data) fail(e.data.error);
       else {
         const { path: built, refined } = e.data;
-        if (built.everyBudget) everyBudget.current = { input: baseInput!, steps: built.everyBudget };
+        if (built.everyBudget) {
+          const known = { input: baseInput!, steps: built.everyBudget };
+          everyBudget.current = known;
+          setEveryKnown((prev) => (prev?.input === known.input ? prev : known));
+        }
         setError(null);
         setPlanned({ input: pathInput, path: built, refined });
       }
@@ -309,7 +362,10 @@ export const App = () => {
   const path = pathInput ? planned?.path ?? null : null;
   const refining = !!pathInput && failedPath !== pathInput && !(planned?.input === pathInput && planned.refined);
 
-  const within = path ? stepsWithin(path, budget) : 0;
+  // The path shown keeps the budget it was planned for until the new budget's plan is ready, so it changes in one go.
+  const shownBudget = planned && path ? planned.input.budget ?? null : budget;
+  const updating = !!path && shownBudget !== budget && failedPath !== pathInput;
+  const within = path ? stepsWithin(path, shownBudget) : 0;
 
   return (
     <div className="app">
@@ -353,14 +409,14 @@ export const App = () => {
           {error && <p className="error">{error}</p>}
         </div>
 
-        <main className="output" ref={outputRef}>
+        <main className={updating ? 'output is-updating' : 'output'} ref={outputRef}>
           {running && <ProgressPanel key={startedAt} progress={progress} startedAt={startedAt} onCancel={cancel} />}
           {run && path ? (
             <>
               <EncountersPanel
                 path={path}
                 missing={run.required.map(([id]) => id)}
-                atBudget={budgetM === null ? null : statesAfter(path, within)}
+                atBudget={shownBudget === null ? null : statesAfter(path, within)}
                 actions={itemActions}
               />
               <PathView
@@ -368,6 +424,9 @@ export const App = () => {
                 budgetM={budgetM}
                 onBudgetM={setBudgetM}
                 within={within}
+                shownBudget={shownBudget}
+                updating={updating}
+                curve={curveNow}
                 sell={sell}
                 onSell={setSell}
                 stale={!running && run.signature !== signature}

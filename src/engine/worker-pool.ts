@@ -8,6 +8,9 @@ interface Pending {
   onProgress?: OnProgress;
 }
 
+/** One worker per core, leaving one for the page. */
+export const poolSize = () => Math.max(1, (navigator.hardwareConcurrency || 4) - 1);
+
 export class WorkerPool {
   private workers: Worker[] = [];
 
@@ -25,7 +28,7 @@ export class WorkerPool {
 
   private closed = false;
 
-  constructor(ctx: SearchContext, size = Math.max(1, (navigator.hardwareConcurrency || 4) - 1)) {
+  constructor(ctx: SearchContext, size = poolSize()) {
     for (let i = 0; i < size; i++) {
       const w = new Worker(new URL('./calc-worker.ts', import.meta.url), { type: 'module' });
       w.onmessage = (e: MessageEvent<{ id: number; result?: TaskResult; error?: string; progress?: number }>) => {
