@@ -92,7 +92,7 @@ describe.skipIf(!existsSync(mappingFile) || !process.env.BENCHMARK)('benchmark a
       ownedIds, settings: sampleSettings, monsters, candidates,
     });
     const t = performance.now();
-    const out = await runSearch({ monsters, ownedIds }, async (task) => {
+    const out = await runSearch({ monsters, ownedIds, workers: 1 }, async (task) => {
       // Yields between tasks, or vitest's worker times out.
       await new Promise((r) => { setTimeout(r); });
       return run(task);

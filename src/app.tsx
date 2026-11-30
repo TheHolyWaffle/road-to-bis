@@ -193,7 +193,7 @@ export const App = () => {
     const started = Date.now();
     setStartedAt(started);
     try {
-      const out = await runSearch({ monsters, ownedIds: plannedIds }, pool.run, (p) => setProgress(p));
+      const out = await runSearch({ monsters, ownedIds: plannedIds, workers: pool.size }, pool.run, (p) => setProgress(p));
       const { parts, stock } = ownedParts(candidates, ownedIds, prices.index, ownedQuantities, options.includeEarned);
       const finished: SearchRun = {
         out,
@@ -354,7 +354,7 @@ export const App = () => {
         </div>
 
         <main className="output" ref={outputRef}>
-          {running && <ProgressPanel progress={progress} startedAt={startedAt} onCancel={cancel} />}
+          {running && <ProgressPanel key={startedAt} progress={progress} startedAt={startedAt} onCancel={cancel} />}
           {run && path ? (
             <>
               <EncountersPanel
