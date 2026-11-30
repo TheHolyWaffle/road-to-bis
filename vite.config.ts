@@ -33,7 +33,6 @@ export default defineConfig({
     'process.env.NODE_ENV': JSON.stringify(process.env.NODE_ENV ?? 'development'),
     __APP_COMMIT__: JSON.stringify(execSync('git rev-parse HEAD').toString().trim()),
     __ENGINE_COMMIT__: JSON.stringify(engineCommit),
-    __BUILT_AT__: JSON.stringify(new Date().toISOString()),
   },
   worker: { format: 'es' },
   server: {
