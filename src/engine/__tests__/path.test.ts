@@ -207,24 +207,43 @@ describe('path', () => {
     const points = [...budgetCurve({ ...base, everyBudget }, budgets)];
     for (const p of points) expect(p.gain).toBeCloseTo(gainWithin(buildPath({ ...base, budget: p.budget }), p.budget));
     expect(points.every((p) => p.spent <= p.budget)).toBe(true);
+    // 100M buys the big item alone, and 110M both.
+    const at = (b: number) => points.find((p) => p.budget === b)!.items.sort();
+    expect(at(10e6)).toEqual([FOR_SERPENTINE]);
+    expect(at(110e6)).toEqual([FOR_SERPENTINE, BIG]);
   });
 
   it('never plans a budget worse than a smaller one on the curve', () => {
     const points = curveEnvelope([
-      { budget: 30, gain: 0.5, spent: 25 },
-      { budget: 10, gain: 0.2, spent: 10 },
-      { budget: 20, gain: 0.1, spent: 20 },
+      {
+        budget: 30, gain: 0.5, spent: 25, items: [2],
+      },
+      {
+        budget: 10, gain: 0.2, spent: 10, items: [1],
+      },
+      {
+        budget: 20, gain: 0.1, spent: 20, items: [3],
+      },
     ]);
     expect(points).toEqual([
-      { budget: 10, gain: 0.2, spent: 10 },
-      { budget: 20, gain: 0.2, spent: 10 },
-      { budget: 30, gain: 0.5, spent: 25 },
+      {
+        budget: 10, gain: 0.2, spent: 10, items: [1],
+      },
+      // 20M's own plan is worse, so it keeps 10M's.
+      {
+        budget: 20, gain: 0.2, spent: 10, items: [1],
+      },
+      {
+        budget: 30, gain: 0.5, spent: 25, items: [2],
+      },
     ]);
   });
 
   it('finds where more gp stops paying off', () => {
     // Most of the gain by 100M, then little for each tenfold more.
-    const curve = [1e6, 10e6, 100e6, 1e9, 10e9].map((budget, k) => ({ budget, gain: [0.05, 0.2, 0.5, 0.55, 0.6][k], spent: budget }));
+    const curve = [1e6, 10e6, 100e6, 1e9, 10e9].map((budget, k) => ({
+      budget, gain: [0.05, 0.2, 0.5, 0.55, 0.6][k], spent: budget, items: [],
+    }));
     expect(sweetSpot(curve)?.budget).toBe(100e6);
     // A straight line on the log scale has no bend.
     expect(sweetSpot(curve.map((p, k) => ({ ...p, gain: k * 0.1 })))).toBeNull();

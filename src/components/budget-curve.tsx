@@ -1,8 +1,9 @@
 import {
   useEffect, useMemo, useRef, useState,
 } from 'react';
+import { itemById } from '../engine/items';
 import { type BudgetPoint, curveEnvelope, sweetSpot } from '../engine/path';
-import { formatGp, formatPercent } from '../lib/format';
+import { equipmentImage, formatGp, formatPercent } from '../lib/format';
 import { InfoTip } from './info-tip';
 
 interface Props {
@@ -15,10 +16,16 @@ interface Props {
   onBudgetM: (m: number) => void;
 }
 
-const HEIGHT = 190;
+const HEIGHT = 214;
 const PAD = {
-  top: 14, right: 16, bottom: 26, left: 44,
+  top: 38, right: 16, bottom: 26, left: 44,
 };
+/** Item sprites above each rise in the line. */
+const ICON = 22;
+const MAX_ICONS = 3;
+const MORE_WIDTH = 20;
+/** Room between neighbouring groups of sprites, so each reads as its own rise. */
+const GAP = 10;
 
 /** A budget input takes millions; rounding up keeps every bit of a point's budget. */
 const toM = (gp: number) => Math.ceil(gp / 1e5) / 10;
@@ -42,6 +49,13 @@ const percentTicks = (max: number) => {
 
 const percent = (x: number) => `${Math.round(x * 100)}%`;
 
+/** What each point's plan has that the one before it on the curve doesn't. */
+const newItems = (curve: BudgetPoint[]) => curve.map((p, i) => {
+  if (i && p.gain <= curve[i - 1].gain + 1e-9) return [];
+  const before = new Set(i ? curve[i - 1].items : []);
+  return p.items.filter((id) => !before.has(id) && itemById(id));
+});
+
 const useWidth = () => {
   const ref = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(600);
@@ -62,6 +76,7 @@ export const BudgetCurve = ({
   const [ref, width] = useWidth();
   const [hover, setHover] = useState<number | null>(null);
   const curve = useMemo(() => curveEnvelope(points), [points]);
+  const added = useMemo(() => newItems(curve), [curve]);
   const spot = useMemo(() => (done ? sweetSpot(curve) : null), [curve, done]);
 
   if (curve.length < 2) {
@@ -88,6 +103,21 @@ export const BudgetCurve = ({
   const budget = budgetM === null ? null : budgetM * 1e6;
   const shown = hover === null ? null : curve[hover];
   const full = curve.at(-1)!;
+
+  // Biggest rises first, leaving out any whose sprites would overlap ones already placed.
+  const placed: { i: number; left: number; top: number; w: number }[] = [];
+  curve
+    .map((p, i) => ({ i, rise: p.gain - (i ? curve[i - 1].gain : 0) }))
+    .filter(({ i }) => added[i].length)
+    .sort((a, b) => b.rise - a.rise)
+    .forEach(({ i }) => {
+      const n = added[i].length;
+      const w = Math.min(n, MAX_ICONS) * ICON + (n > MAX_ICONS ? MORE_WIDTH : 0);
+      const left = Math.min(Math.max(x(curve[i].budget) - w / 2, 0), width - w);
+      const top = y(curve[i].gain) - ICON - 4;
+      const clear = placed.every((o) => left + w + GAP <= o.left || o.left + o.w + GAP <= left || top + ICON <= o.top || o.top + ICON <= top);
+      if (clear) placed.push({ i, left, top, w });
+    });
 
   /** The point nearest the pointer, along the gp axis. */
   const nearest = (clientX: number, svg: SVGSVGElement) => {
@@ -169,8 +199,19 @@ export const BudgetCurve = ({
           >
             <strong>{`${formatGp(shown.budget).text} gp`}</strong>
             <span>{`${formatPercent(shown.gain)} faster`}</span>
+            {added[hover!].map((id) => <span key={id} className="curve-tooltip-item">{`+ ${itemById(id)!.name}`}</span>)}
           </div>
         )}
+        {placed.map(({
+          i, left, top, w,
+        }) => (
+          <div key={i} className="curve-items" style={{ left, top, width: w }} aria-hidden>
+            {added[i].slice(0, MAX_ICONS).map((id) => (
+              <img key={id} src={equipmentImage(itemById(id)!.image)} alt="" width={ICON} height={ICON} />
+            ))}
+            {added[i].length > MAX_ICONS && <span>{`+${added[i].length - MAX_ICONS}`}</span>}
+          </div>
+        ))}
       </div>
     </div>
   );

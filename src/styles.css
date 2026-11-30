@@ -435,9 +435,14 @@ button.link {
 .budget-curve .curve-hover line { stroke: var(--muted); stroke-width: 1; }
 .budget-curve .curve-hover circle { fill: var(--gain); stroke: var(--slate-raised); stroke-width: 2; }
 .curve-plot { position: relative; }
+.curve-items { position: absolute; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+.curve-items img { object-fit: contain; filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.6)); }
+.curve-items span { color: var(--muted); font: 600 0.75rem var(--font-numbers); padding-left: 2px; }
+.curve-tooltip-item { color: var(--muted); }
 .sweet-spot { margin: 0; display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; justify-content: space-between; font-size: 0.9rem; }
 .curve-tooltip {
   position: absolute;
+  z-index: 1;
   transform: translate(-50%, -100%);
   display: grid;
   padding: 4px 8px;

@@ -127,7 +127,19 @@ export interface BudgetPoint {
   gain: number;
   /** Net gp the plan spends, at most `budget`. */
   spent: number;
+  /** Gear the plan ends up with that you don't have now, not counting required items. */
+  items: number[];
 }
+
+/** Gear bought along `steps` and still held at the end of them. */
+const gotten = (steps: Pick<PathStep, 'buy' | 'sell' | 'consumed'>[]) => {
+  const held = new Set<number>();
+  for (const s of steps) {
+    s.buy.forEach((id) => held.add(id));
+    [...s.sell, ...s.consumed].forEach((id) => held.delete(id));
+  }
+  return [...held];
+};
 
 /** The searches behind a path, sharing what they've worked out, so planning many budgets costs less than each alone. */
 const planner = (input: PathInput) => {
@@ -479,14 +491,22 @@ const planner = (input: PathInput) => {
   /** The gain planning for exactly `budget` gp gets, as a manual budget would plan it. */
   const pointAt = (budget: number): BudgetPoint => {
     const rest = budget - upfront;
-    if (rest < 0) return { budget, gain: 0, spent: 0 };
+    if (rest < 0) {
+      return {
+        budget, gain: 0, spent: 0, items: [],
+      };
+    }
     const top = planWithin(rest);
     const steps = forEveryBudget();
     const n = stepsWithin({ steps }, rest);
     const general = n ? steps[n - 1] : null;
     return general && general.gain > top.gain + EPS
-      ? { budget, gain: general.gain, spent: general.totalSpent + upfront }
-      : { budget, gain: top.gain, spent: top.totalSpent + upfront };
+      ? {
+        budget, gain: general.gain, spent: general.totalSpent + upfront, items: gotten(steps.slice(0, n)),
+      }
+      : {
+        budget, gain: top.gain, spent: top.totalSpent + upfront, items: gotten(top.steps),
+      };
   };
 
   return { build, pointAt };
@@ -533,7 +553,7 @@ export const curveEnvelope = (points: BudgetPoint[]) => {
   let best: BudgetPoint | null = null;
   return [...points].sort((a, b) => a.budget - b.budget).map((p) => {
     if (!best || p.gain > best.gain + EPS) best = p;
-    return { budget: p.budget, gain: best.gain, spent: best.spent };
+    return { ...best, budget: p.budget };
   });
 };
 
