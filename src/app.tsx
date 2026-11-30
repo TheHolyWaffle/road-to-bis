@@ -76,7 +76,8 @@ type PriceState = { status: 'loading' } | { status: 'ready'; index: PriceIndex }
 
 export const App = () => {
   const [bankText, setBankText] = usePersisted('bank', '');
-  const [extraIds, setExtraIds] = usePersisted<number[]>('extra-ids', []);
+  // Items once marked as bought from a path step, still counted as owned.
+  const [extraIds] = usePersisted<number[]>('extra-ids', []);
   const [removedIds, setRemovedIds] = usePersisted<number[]>('removed-ids', []);
   // Items once hidden from every path; they're moved into each monster's blocked gear.
   const [legacyExcludedIds, setLegacyExcludedIds] = usePersisted<number[]>('excluded-ids', []);
@@ -379,11 +380,6 @@ export const App = () => {
                 onRun={startSearch}
                 refining={refining}
                 durationMs={run.durationMs}
-                onBought={(step) => {
-                  const gone = new Set([...step.sell, ...step.consumed]);
-                  setExtraIds([...new Set([...extraIds.filter((id) => !gone.has(id)), ...step.buy])]);
-                  setRemovedIds([...new Set([...removedIds.filter((id) => !step.buy.includes(id)), ...gone])]);
-                }}
                 onBlock={(ids) => block(ids, () => true)}
               />
             </>

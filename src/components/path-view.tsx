@@ -33,7 +33,6 @@ interface Props {
   /** Still looking for a better order than the one shown. */
   refining: boolean;
   durationMs?: number;
-  onBought: (step: PathStep) => void;
   /** Blocks the items at every monster and searches again. */
   onBlock: (ids: number[]) => void;
 }
@@ -76,8 +75,8 @@ const FightTimes = ({ path, before, after }: { path: Path; before: EncounterStat
 };
 
 const StepDetail = ({
-  path, step, before, onBought, onBlock,
-}: { path: Path; step: PathStep; before: EncounterState[]; onBought: () => void; onBlock: () => void }) => (
+  path, step, before, onBlock,
+}: { path: Path; step: PathStep; before: EncounterState[]; onBlock: () => void }) => (
   <div className="upgrade-detail">
     <FightTimes path={path} before={before} after={step.states} />
     {step.requiredFor && (
@@ -134,14 +133,13 @@ const StepDetail = ({
     )}
     <div className="row">
       <ItemLinks ids={step.buy} />
-      <button type="button" onClick={onBought}>I did this</button>
       {!step.requiredFor && <button type="button" className="quiet" onClick={onBlock}>{step.buy.length > 1 ? 'Block these everywhere' : 'Block everywhere'}</button>}
     </div>
   </div>
 );
 
 export const PathView = ({
-  path, budgetM, onBudgetM, within, sell, onSell, stale, runBlocker, onRun, refining, durationMs, onBought, onBlock,
+  path, budgetM, onBudgetM, within, sell, onSell, stale, runBlocker, onRun, refining, durationMs, onBlock,
 }: Props) => {
   const [open, setOpen] = useState<number | null>(null);
   const reached = within > 0 ? path.steps[within - 1] : null;
@@ -268,7 +266,6 @@ export const PathView = ({
                   path={path}
                   step={step}
                   before={before}
-                  onBought={() => onBought(step)}
                   onBlock={() => onBlock(step.buy)}
                 />
               )}
