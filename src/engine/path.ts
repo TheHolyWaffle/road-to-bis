@@ -452,13 +452,16 @@ const planner = (input: PathInput) => {
     })();
     return everyBudgetSteps;
   };
+  /** Higher gain first, then less gp spent. */
+  const cheaperOrFaster = (a: Pick<Progress, 'gain' | 'totalSpent'>, b: Pick<Progress, 'gain' | 'totalSpent'>) => (
+    Math.abs(a.gain - b.gain) > EPS ? a.gain > b.gain : a.totalSpent < b.totalSpent);
   /** The best plan the beam finds for `budget` gp, not counting required items. */
   const planWithin = (budget: number) => beamSearch(
     beam.width,
     budget,
     // Value per gp, and the biggest gains that fit, which value per gp would only reach late if at all.
     (moves) => new Set([...moves.slice(0, beam.branching), ...[...moves].sort((a, b) => b.gain - a.gain || a.net - b.net).slice(0, beam.branching)]),
-    (a, b) => (Math.abs(a.gain - b.gain) > EPS ? a.gain > b.gain : a.totalSpent < b.totalSpent),
+    cheaperOrFaster,
     complete(begin, budget),
   );
 
@@ -485,7 +488,8 @@ const planner = (input: PathInput) => {
     const every = forEveryBudget();
     const n = stepsWithin({ steps: every }, rest);
     const general = n ? every[n - 1] : null;
-    return general && top.gain <= general.gain + EPS
+    // On equal gain, spending less wins: the path for every budget can buy gear a later step within it replaces.
+    return general && !cheaperOrFaster(top, general)
       ? {
         gain: general.gain, spent: general.totalSpent, steps: every.slice(0, n), end: null,
       }

@@ -256,6 +256,27 @@ describe('path', () => {
     expect(sweetSpot(curve.map((p, k) => ({ ...p, gain: k * 0.1 })))).toBeNull();
   });
 
+  it('buys nothing within a budget that a later step in it replaces', () => {
+    const BIG = 4;
+    const curve: Frontier = {
+      baseline: { loadout: ref(), dps: 5 },
+      points: [
+        { loadout: ref(FOR_SERPENTINE), dps: 6, cost: 1e6 },
+        { loadout: ref(BIG, FOR_MAGMA), dps: 9, cost: 100e6 },
+      ],
+    };
+    const plan = (budget: number | null) => buildPath({
+      ...input([spec(serpentine)]),
+      frontiers: { [serpentine]: { ranged: curve } },
+      buyCost: new Map([[FOR_SERPENTINE, 1e6], [BIG, 90e6], [FOR_MAGMA, 10e6]]),
+      beam: { width: 4, branching: 4 },
+      budget,
+    });
+    // A stepping stone for smaller budgets, but wasted once the budget covers what replaces it.
+    expect(plan(null).steps.map((s) => s.buy)).toEqual([[FOR_SERPENTINE], [FOR_MAGMA, BIG]]);
+    expect(plan(150e6).steps.map((s) => s.buy)).toEqual([[FOR_MAGMA, BIG]]);
+  });
+
   it('tells small budgets apart', () => {
     expect(averageGain([{ totalSpent: 10e3, gain: 0.1 }], 1e6)).toBeGreaterThan(averageGain([{ totalSpent: 500e3, gain: 0.1 }], 1e6));
   });
