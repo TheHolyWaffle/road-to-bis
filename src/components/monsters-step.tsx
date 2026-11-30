@@ -11,6 +11,7 @@ import {
   type Fight, FIGHTS, findMonsterKey, type MonsterRef, PRESETS, type Raid, RAIDS, raidByKey, taskOnly,
 } from '../lib/monster-presets';
 import { InfoTip } from './info-tip';
+import { BlockedGear } from './blocked-gear';
 import { MonsterLink } from './monster-link';
 import { RequiredGear } from './required-gear';
 import { SearchPicker } from './search-picker';
@@ -51,6 +52,8 @@ export const MonstersStep = ({ monsters, onMonsters }: Props) => {
   }));
 
   const groups = fightsOf(monsters).map(({ encounter, phases }) => ({ encounter, specs: phases.map((i) => monsters[i]) }));
+  // Weights only matter between fights, so a lone fight hides them unless it's set to be ignored.
+  const weighted = (spec: MonsterSpec) => groups.length > 1 || spec.weight === 0;
 
   // Raid scaling applies to the whole raid, so editing it on one boss updates every boss from that raid.
   const setRaidScaling = (raid: Raid, value: number) => onMonsters(monsters.map((m) => (
@@ -100,7 +103,7 @@ export const MonstersStep = ({ monsters, onMonsters }: Props) => {
                   onChange={(e) => update(spec.key, { hp: e.target.value.trim() === '' ? undefined : Math.max(0, Number(e.target.value) || 0) })}
                 />
               </label>
-            ) : (
+            ) : weighted(spec) && (
               <label className="weight">
                 <span>Weight</span>
                 <input
@@ -133,7 +136,10 @@ export const MonstersStep = ({ monsters, onMonsters }: Props) => {
             )}
           </div>
           {!inFight && (
-            <RequiredGear required={spec.required} onRequired={(required) => update(spec.key, { required })} label={monsterLabel(spec.key)} />
+            <>
+              <RequiredGear required={spec.required} onRequired={(required) => update(spec.key, { required })} label={monsterLabel(spec.key)} />
+              <BlockedGear blocked={spec.blocked} onBlocked={(blocked) => update(spec.key, { blocked })} label={monsterLabel(spec.key)} />
+            </>
           )}
         </div>
         <button type="button" className="icon-button" aria-label={`Remove ${monsterLabel(spec.key)}`} onClick={() => onMonsters(monsters.filter((x) => x.key !== spec.key))}>×</button>
@@ -155,7 +161,7 @@ export const MonstersStep = ({ monsters, onMonsters }: Props) => {
           <button key={raid.name} type="button" className="quiet" onClick={() => addPreset(raid.monsters, raid.name)}>{`Add ${raid.name}`}</button>
         ))}
       </div>
-      {monsters.length > 1 && (
+      {groups.length > 1 && (
         <button type="button" className="link" onClick={() => onMonsters([])}>Remove all monsters</button>
       )}
       {monsters.length === 0 && <p className="hint">Add the monsters you kill most. The path aims to speed up all of them, each counting by its weight.</p>}
@@ -168,14 +174,16 @@ export const MonstersStep = ({ monsters, onMonsters }: Props) => {
               can switch you to another style when that&apos;s better value. Untick styles you&apos;d never use here.
             </InfoTip>
           </span>
-          <span>
-            Weight
-            <InfoTip label="weight">
-              How much of your time goes to this monster or fight. Set 2 for one you spend twice as long at, or 0 to ignore
-              it. The phases of a fight share one weight, and count by how much of each kill they take. Changing weights
-              rebuilds the path without a new search.
-            </InfoTip>
-          </span>
+          {groups.some((g) => weighted(g.specs[0])) && (
+            <span>
+              Weight
+              <InfoTip label="weight">
+                How much of your time goes to this monster or fight. Set 2 for one you spend twice as long at, or 0 to ignore
+                it. The phases of a fight share one weight, and count by how much of each kill they take. Changing weights
+                rebuilds the path without a new search.
+              </InfoTip>
+            </span>
+          )}
           {groups.some((g) => g.encounter) && (
             <span>
               HP per kill
@@ -193,6 +201,14 @@ export const MonstersStep = ({ monsters, onMonsters }: Props) => {
               don&apos;t own it the path gets it early on. Add several items for one slot when any of them will do, like
               boots of stone or granite boots in the Karuulm dungeon. A fight&apos;s gear counts for all its
               phases.
+            </InfoTip>
+          </span>
+          <span>
+            Blocked gear
+            <InfoTip label="blocked gear">
+              Gear no setup at this monster may use, even if you own it, like a weapon you&apos;d rather not bring. Required
+              gear is used anyway. You can also block an item from the menu on it under Your setups. A fight&apos;s blocked
+              gear counts for all its phases.
             </InfoTip>
           </span>
           <span>
@@ -219,16 +235,18 @@ export const MonstersStep = ({ monsters, onMonsters }: Props) => {
             <li key={`fight:${encounter}`} className="fight">
               <div className="fight-head">
                 <span className="monster-name">{encounter}</span>
-                <label className="weight">
-                  <span>Weight</span>
-                  <input
-                    type="number"
-                    min={0}
-                    step={0.5}
-                    value={group.specs[0].weight}
-                    onChange={(e) => updateFight(encounter, { weight: Math.max(0, Number(e.target.value) || 0) })}
-                  />
-                </label>
+                {weighted(group.specs[0]) && (
+                  <label className="weight">
+                    <span>Weight</span>
+                    <input
+                      type="number"
+                      min={0}
+                      step={0.5}
+                      value={group.specs[0].weight}
+                      onChange={(e) => updateFight(encounter, { weight: Math.max(0, Number(e.target.value) || 0) })}
+                    />
+                  </label>
+                )}
                 <button type="button" className="link" onClick={() => updateFight(encounter, { encounter: undefined, hp: undefined })}>
                   Count phases separately
                 </button>
@@ -237,6 +255,11 @@ export const MonstersStep = ({ monsters, onMonsters }: Props) => {
               <RequiredGear
                 required={group.specs[0].required}
                 onRequired={(required) => updateFight(encounter, { required })}
+                label={encounter}
+              />
+              <BlockedGear
+                blocked={group.specs[0].blocked}
+                onBlocked={(blocked) => updateFight(encounter, { blocked })}
                 label={encounter}
               />
               <ul className="monster-list">{group.specs.map((spec) => row(spec, true))}</ul>

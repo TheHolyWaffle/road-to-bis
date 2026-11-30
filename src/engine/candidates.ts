@@ -16,6 +16,8 @@ export interface CandidateOptions {
   ownedQuantities: OwnedQuantities;
   /** Items a monster demands, which are always candidates, whatever their stats, price or exclusion. */
   required?: Set<number>;
+  /** Owned items blocked at some monster, which don't rule out the items they beat. */
+  blocked?: Set<number>;
 }
 
 const geq = (a: number[], b: number[]) => a.every((v, i) => v >= b[i]);
@@ -136,7 +138,7 @@ export const ownedParts = (
 
 export const buildCandidates = (ownedIds: number[], prices: PriceIndex, opts: CandidateOptions): Upgrade[] => {
   const ownedSet = new Set(ownedIds);
-  const owned = ownedIds.map(itemById).filter(isDefined);
+  const owned = ownedIds.filter((id) => !opts.blocked?.has(id)).map(itemById).filter(isDefined);
   const upgrades: Upgrade[] = [];
   const ownedQuantities = withOwnedEquipment(ownedIds, opts.ownedQuantities);
 

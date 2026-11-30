@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { monsterLabel } from '../engine/build-player';
 import { bundleReason } from '../engine/bundle-reason';
 import { itemById } from '../engine/items';
@@ -10,10 +10,11 @@ import {
   equipmentImage, formatDps, formatGp, formatPercent, formatSeconds, plural, wikiLink,
 } from '../lib/format';
 import { BudgetInput } from './budget-input';
+import { Up } from './encounters-panel';
 import { Gp } from './gp';
 import { InfoTip } from './info-tip';
 import { ItemIcon } from './item-icon';
-import { LoadoutIcons } from './loadout-icons';
+import { type ItemAction, LoadoutIcons } from './loadout-icons';
 import { MonsterLink } from './monster-link';
 
 interface Props {
@@ -33,8 +34,12 @@ interface Props {
   /** Still looking for a better order than the one shown. */
   refining: boolean;
   durationMs?: number;
-  onBought: (step: PathStep) => void;
-  onExclude: (ids: number[]) => void;
+  /** Blocks the items at every monster and searches again. */
+  onBlock: (ids: number[]) => void;
+  /** What an item's menu offers at a monster, besides its wiki page. */
+  actions?: (id: number, monster: string) => ItemAction[];
+  /** The name of the only fight, when there's just one. */
+  onlyFight?: string;
 }
 
 const names = (ids: number[]) => ids.map((id) => itemById(id)?.name ?? `#${id}`).join(' + ');
@@ -75,77 +80,86 @@ const FightTimes = ({ path, before, after }: { path: Path; before: EncounterStat
 };
 
 const StepDetail = ({
-  path, step, before, onBought, onExclude,
-}: { path: Path; step: PathStep; before: EncounterState[]; onBought: () => void; onExclude: () => void }) => (
-  <div className="upgrade-detail">
-    <FightTimes path={path} before={before} after={step.states} />
-    {step.requiredFor && (
-      <p className="hint">
-        Every setup at these monsters wears it, so the setups under Now already count it, and the rest of the path builds
-        on it.
-      </p>
-    )}
-    {!step.requiredFor && (
-      <table>
-        <thead>
-          <tr>
-            <th scope="col">Monster</th>
-            <th scope="col">Style</th>
-            <th scope="col" className="num">Before (DPS)</th>
-            <th scope="col" className="num">After</th>
-            <th scope="col" className="num">Change</th>
-          </tr>
-        </thead>
-        <tbody>
-          {step.states.map((after, i) => {
-            const b = before[i];
-            const change = b.score > 0 ? after.score / b.score - 1 : 0;
-            const changed = after.score > b.score + 1e-9;
-            return [
-              <tr key={after.monster}>
-                <th scope="row"><MonsterLink monsterKey={after.monster} /></th>
-                <td>{b.family === after.family ? styleText(after) : `${styleText(b)} to ${styleText(after)}`}</td>
-                <td className="num">{formatDps(b.score)}</td>
-                <td className="num">{formatDps(after.score)}</td>
-                <td className={`num ${changed ? 'up' : 'muted'}`}>{changed ? formatPercent(change) : '–'}</td>
-              </tr>,
-              changed && (
-                <tr key={`${after.monster}/loadout`} className="detail-loadout">
-                  <td colSpan={5}><LoadoutIcons loadout={after.loadout} highlight={step.buy} /></td>
-                </tr>
-              ),
-            ];
-          })}
-        </tbody>
-      </table>
-    )}
-    {step.consumed.length > 0 && (
-      <div className="row">
-        <span className="hint">Uses up your</span>
-        <ItemLinks ids={step.consumed} />
+  path, step, before, onBlock, actions, blockLabel,
+}: { path: Path; step: PathStep; before: EncounterState[]; onBlock: () => void; actions: Props['actions']; blockLabel: string }) => {
+  const pairs = step.states.map((after, i) => ({ after, b: before[i] }));
+  const changed = pairs.filter(({ after, b }) => after.score > b.score + 1e-9);
+  const same = pairs.filter((p) => !changed.includes(p));
+  return (
+    <div className="upgrade-detail">
+      <FightTimes path={path} before={before} after={step.states} />
+      {step.requiredFor ? (
+        <p className="hint">
+          Every setup at these monsters wears it, so the setups under Now already count it, and the rest of the path builds
+          on it.
+        </p>
+      ) : (
+        <>
+          <div className="step-monsters">
+            {changed.map(({ after, b }) => (
+              <div key={after.monster} className="step-monster">
+                <LoadoutIcons loadout={after.loadout} highlight={step.buy} actions={actions && ((id) => actions(id, after.monster))} />
+                <div className="step-monster-info">
+                  <MonsterLink monsterKey={after.monster} />
+                  <span className="muted">
+                    {after.family && <span className={`style-dot family-${after.family}`} aria-hidden />}
+                    {b.family === after.family ? styleText(after) : `${styleText(b)} to ${styleText(after)}`}
+                  </span>
+                  <span className="step-dps">
+                    {`${formatDps(b.score)} → ${formatDps(after.score)} DPS`}
+                    <Up from={b.score} to={after.score} />
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+          {same.length > 0 && (
+            <p className="hint">
+              {'No faster at '}
+              {same.map(({ after }, i) => (
+                <Fragment key={after.monster}>
+                  {i > 0 && ', '}
+                  <MonsterLink monsterKey={after.monster} />
+                </Fragment>
+              ))}
+            </p>
+          )}
+        </>
+      )}
+      <div className="step-footer">
+        <div className="step-notes">
+          {step.requiredFor && <ItemLinks ids={step.buy} />}
+          {step.consumed.length > 0 && (
+            <div className="row">
+              <span className="hint">Uses up your</span>
+              <ItemLinks ids={step.consumed} />
+            </div>
+          )}
+          {step.sell.length > 0 && (
+            <div className="row">
+              <span className="hint">Sell, as nothing on your path uses them any more:</span>
+              <ItemLinks ids={step.sell} />
+            </div>
+          )}
+        </div>
+        {!step.requiredFor && (
+          <button type="button" className="quiet" onClick={onBlock}>
+            {`Block ${step.buy.length > 1 ? 'these ' : ''}${blockLabel}`}
+          </button>
+        )}
       </div>
-    )}
-    {step.sell.length > 0 && (
-      <div className="row">
-        <span className="hint">Sell, as nothing on your path uses them any more:</span>
-        <ItemLinks ids={step.sell} />
-      </div>
-    )}
-    <div className="row">
-      <ItemLinks ids={step.buy} />
-      <button type="button" onClick={onBought}>I did this</button>
-      {!step.requiredFor && <button type="button" className="quiet" onClick={onExclude}>Don&apos;t suggest these</button>}
     </div>
-  </div>
-);
+  );
+};
 
 export const PathView = ({
-  path, budgetM, onBudgetM, within, sell, onSell, stale, runBlocker, onRun, refining, durationMs, onBought, onExclude,
+  path, budgetM, onBudgetM, within, sell, onSell, stale, runBlocker, onRun, refining, durationMs, onBlock, actions, onlyFight,
 }: Props) => {
   const [open, setOpen] = useState<number | null>(null);
   const reached = within > 0 ? path.steps[within - 1] : null;
   const last = path.steps.at(-1);
   const maxGain = Math.max(1e-9, ...path.steps.map((s) => s.gain));
+  const oneFight = onlyFight !== undefined;
 
   return (
     <section className="results" aria-labelledby="results-title">
@@ -174,7 +188,7 @@ export const PathView = ({
       )}
       <p className="hint">
         {last
-          ? `Every step to best in slot, best value first: ${plural(path.steps.length, 'step')}, ${formatGp(last.totalSpent).text} gp in all, ${formatPercent(last.gain)} faster on average.`
+          ? `Every step to best in slot, best value first: ${plural(path.steps.length, 'step')}, ${formatGp(last.totalSpent).text} gp in all, ${formatPercent(last.gain)} faster${oneFight ? '' : ' on average'}.`
           : 'Your gear is already the best this search could find.'}
         {budgetM !== null && ` With ${formatGp(budgetM * 1e6).text} gp: ${reached ? `${plural(within, 'step')}, ${formatPercent(reached.gain)} faster.` : 'not enough for the first step.'}`}
         {durationMs !== undefined && ` Search took ${(durationMs / 1000).toFixed(1)}s.`}
@@ -188,11 +202,13 @@ export const PathView = ({
           <span className="upgrade-cost">Cost</span>
           <span className="upgrade-total">Spent so far</span>
           <span className="upgrade-header-value">
-            Faster on average
-            <InfoTip label="faster on average">
-              How much faster you kill, on average over your monsters and weighted by how much you fight each, than with
-              your gear now. Each counts by its own speed-up, so a slow kill matters as much as a fast one. The phases of
-              a fight count together, by how long a whole kill takes.
+            {oneFight ? 'Faster' : 'Faster on average'}
+            <InfoTip label={oneFight ? 'faster' : 'faster on average'}>
+              {oneFight
+                ? 'How much faster you kill than with your gear now.'
+                : `How much faster you kill, on average over your monsters and weighted by how much you fight each, than
+                with your gear now. Each counts by its own speed-up, so a slow kill matters as much as a fast one.`}
+              {' The phases of a fight count together, by how long a whole kill takes.'}
             </InfoTip>
           </span>
         </div>
@@ -244,7 +260,9 @@ export const PathView = ({
                     <small>{`Required for ${step.requiredFor.map(monsterLabel).join(', ')}, so it comes first`}</small>
                   ) : (
                     <small>
-                      {`For ${monsterLabel(step.target.monster)} (${FAMILY_LABEL[step.target.family].toLowerCase()})`}
+                      {path.start.length > 1 // Phases of one fight still name the phase.
+                        ? `For ${monsterLabel(step.target.monster)} (${FAMILY_LABEL[step.target.family].toLowerCase()})`
+                        : FAMILY_LABEL[step.target.family]}
                       {helped > 1 && `, helps ${helped} fights`}
                       {`, ${formatPercent(step.gain - (i === 0 ? 0 : path.steps[i - 1].gain))}`}
                     </small>
@@ -267,8 +285,9 @@ export const PathView = ({
                   path={path}
                   step={step}
                   before={before}
-                  onBought={() => onBought(step)}
-                  onExclude={() => onExclude(step.buy)}
+                  onBlock={() => onBlock(step.buy)}
+                  blockLabel={onlyFight === undefined ? 'everywhere' : `at ${onlyFight}`}
+                  actions={actions}
                 />
               )}
             </li>,

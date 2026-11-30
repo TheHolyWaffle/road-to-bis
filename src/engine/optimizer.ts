@@ -89,7 +89,8 @@ const pruneWeapons = (weapons: EquipmentPiece[], family: Family, cost: CostOf) =
 
 /**
  * The items the search may choose from. A slot with requirements only offers the required items among `items`, and a
- * pool missing every option for one has no weapons, as no loadout can meet it.
+ * pool missing every option for one has no weapons, as no loadout can meet it. Nothing in `blocked` is offered, including
+ * the ammo and darts the "any ammo" setting adds.
  */
 export const buildPool = (
   items: EquipmentPiece[],
@@ -97,19 +98,22 @@ export const buildPool = (
   settings: CombatSettings,
   cost = free,
   requirements: Requirements = {},
+  blocked: ReadonlySet<number> = new Set(),
 ): Pool => {
+  const usable = (list: EquipmentPiece[]) => (blocked.size ? list.filter((i) => !blocked.has(i.id)) : list);
+  items = usable(items);
   const offered = (slot: Slot, relevant: (i: EquipmentPiece) => boolean) => {
     const allowed = requirements[slot]?.map((r) => r.id);
     return uniqueById(items.filter((i) => i.slot === slot && (allowed ? allowed.includes(i.id) : relevant(i))));
   };
-  const darts = [...items.filter(isDart), ...(settings.anyAmmo ? ANY_DARTS : [])];
+  const darts = [...items.filter(isDart), ...(settings.anyAmmo ? usable(ANY_DARTS) : [])];
   const dart = darts.reduce<EquipmentPiece | null>((b, d) => (!b || d.bonuses.ranged_str > b.bonuses.ranged_str ? d : b), null);
   const armour = Object.fromEntries(ARMOUR_SLOTS.map((slot) => [
     slot,
     paretoPrune(offered(slot, (i) => isRelevant(i, family)), family, requirements[slot] ? () => true : isSpecial, cost),
   ])) as Pool['armour'];
   const required = new Set(Object.keys(requirements) as Slot[]);
-  const allAmmo = uniqueById([...items.filter((i) => i.slot === 'ammo'), ...(settings.anyAmmo ? ANY_AMMO : [])]);
+  const allAmmo = uniqueById([...items.filter((i) => i.slot === 'ammo'), ...(settings.anyAmmo ? usable(ANY_AMMO) : [])]);
   const allowedAmmo = requirements.ammo?.map((r) => r.id);
   const ammo = allowedAmmo ? allAmmo.filter((a) => allowedAmmo.includes(a.id)) : family === 'ranged' ? allAmmo : [];
   const infeasible = ARMOUR_SLOTS.some((slot) => required.has(slot) && !armour[slot].length) || (required.has('ammo') && !ammo.length);

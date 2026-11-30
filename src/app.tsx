@@ -21,12 +21,12 @@ import wikiRevision from './data/wiki-revision.json';
 import { type Progress, runSearch, type SearchOutput } from './engine/search';
 import type { SearchContext } from './engine/task-runner';
 import {
-  type CombatSettings, FAMILIES, type MonsterSpec, requiredIds,
+  blockedIds, type CombatSettings, FAMILIES, fightsOf, type MonsterSpec, requiredIds,
 } from './engine/types';
 import { maxedSkills } from './engine/empty-player';
 import { WorkerPool } from './engine/worker-pool';
 import { itemById } from './engine/items';
-import { monsterByKey } from './engine/build-player';
+import { monsterByKey, monsterLabel } from './engine/build-player';
 import { parseBank } from './lib/bank';
 import { formatDay, formatMinute, plural } from './lib/format';
 import { raidByKey } from './lib/monster-presets';
@@ -49,6 +49,9 @@ const TITLE = 'Road to BiS';
 
 /** A raid boss or a phase is named after its raid or fight, so a preset shows as one name. */
 const fightName = (m: MonsterSpec) => raidByKey.get(m.key)?.name ?? m.encounter ?? monsterByKey.get(m.key)?.name ?? m.key;
+
+/** A phase is named after its fight. */
+const fightLabel = (m: MonsterSpec) => m.encounter ?? monsterLabel(m.key);
 
 const DEFAULT_OPTIONS: SearchOptions = { includeEarned: false };
 
@@ -76,9 +79,9 @@ type PriceState = { status: 'loading' } | { status: 'ready'; index: PriceIndex }
 
 export const App = () => {
   const [bankText, setBankText] = usePersisted('bank', '');
-  const [extraIds, setExtraIds] = usePersisted<number[]>('extra-ids', []);
+  // Gear added on top of the bank export.
+  const [extraIds] = usePersisted<number[]>('extra-ids', []);
   const [removedIds, setRemovedIds] = usePersisted<number[]>('removed-ids', []);
-  const [excludedIds, setExcludedIds] = usePersisted<number[]>('excluded-ids', []);
   const [settings, setSettings] = usePersisted('settings', DEFAULT_SETTINGS);
   const [rsn, setRsn] = usePersisted('rsn', '');
   const [monsters, setMonsters] = usePersisted<MonsterSpec[]>('monsters', []);
@@ -136,8 +139,13 @@ export const App = () => {
 
   const families = useMemo(() => FAMILIES.filter((f) => monsters.some((m) => m.families.includes(f))), [monsters]);
   const required = useMemo(() => new Set(monsters.flatMap((m) => requiredIds(m.required))), [monsters]);
-  // A monster demanding an item overrides not suggesting it.
-  const excluded = useMemo(() => new Set(excludedIds.filter((id) => !required.has(id))), [excludedIds, required]);
+  const fights = useMemo(() => fightsOf(monsters), [monsters]);
+  const blocked = useMemo(() => new Set(monsters.flatMap(blockedIds)), [monsters]);
+  // No monster can use these, so the search needn't consider them.
+  const excluded = useMemo(() => {
+    const [first, ...rest] = monsters.map((m) => new Set(blockedIds(m)));
+    return new Set(first ? [...first].filter((id) => rest.every((s) => s.has(id))) : []);
+  }, [monsters]);
   const toGet = useMemo(() => (prices.status === 'ready'
     ? requiredPurchases(monsters.flatMap((m) => m.required ?? []), ownedIds, prices.index, ownedQuantities)
     : []), [prices, monsters, ownedIds, ownedQuantities]);
@@ -145,13 +153,13 @@ export const App = () => {
   const plannedIds = useMemo(() => [...ownedIds, ...toGet.map(([id]) => id)], [ownedIds, toGet]);
   const candidates = useMemo(() => (prices.status === 'ready'
     ? buildCandidates(plannedIds, prices.index, {
-      families, excluded, ownedQuantities, includeEarned: options.includeEarned, required,
+      families, excluded, ownedQuantities, includeEarned: options.includeEarned, required, blocked,
     })
-    : null), [prices, plannedIds, families, excluded, ownedQuantities, options.includeEarned, required]);
+    : null), [prices, plannedIds, families, excluded, ownedQuantities, options.includeEarned, required, blocked]);
 
   // Monster weights only affect the path, so changing them rebuilds it without a new search.
   const signature = useMemo(
-    () => JSON.stringify([ownedIds, settings, monsters.map((m) => [m.key, m.families, m.onTask, m.scaling, m.required]), candidates?.map((u) => u.key), sell]),
+    () => JSON.stringify([ownedIds, settings, monsters.map((m) => [m.key, m.families, m.onTask, m.scaling, m.required, blockedIds(m)]), candidates?.map((u) => u.key), sell]),
     [ownedIds, settings, monsters, candidates, sell],
   );
 
@@ -208,6 +216,33 @@ export const App = () => {
     }
   };
 
+  // Searching again waits for the render that blocks the item, so the search runs without it.
+  const [searchAgain, setSearchAgain] = useState(false);
+  useEffect(() => {
+    if (!searchAgain) return;
+    setSearchAgain(false);
+    if (!runBlocker) startSearch();
+  }, [searchAgain]);
+
+  const canBlock = (m: MonsterSpec, id: number) => !requiredIds(m.required).includes(id) && !m.blocked?.includes(id);
+  const block = (ids: number[], at: (m: MonsterSpec) => boolean) => {
+    setMonsters(monsters.map((m) => {
+      const add = at(m) ? ids.filter((id) => canBlock(m, id)) : [];
+      return add.length ? { ...m, blocked: [...m.blocked ?? [], ...add] } : m;
+    }));
+    setSearchAgain(true);
+  };
+  /** Blocking at a phase blocks at its whole fight. */
+  const itemActions = (id: number, key: string) => {
+    const spec = monsters.find((m) => m.key === key);
+    if (!spec || !canBlock(spec, id)) return [];
+    const here = (m: MonsterSpec) => (spec.encounter ? m.encounter === spec.encounter : m.key === key);
+    return [
+      { label: `Block at ${fightLabel(spec)}`, onSelect: () => block([id], here) },
+      ...(monsters.some((m) => !here(m) && canBlock(m, id)) ? [{ label: 'Block at every monster', onSelect: () => block([id], () => true) }] : []),
+    ];
+  };
+
   const cancel = () => {
     poolRef.current?.terminate();
     poolRef.current = null;
@@ -220,8 +255,6 @@ export const App = () => {
     if (!run) return null;
     // Weights and how phases group into fights only affect the path, so they're taken from the current setup.
     const current = new Map(monsters.map((m) => [m.key, m]));
-    const owned = new Set(run.ownedIds);
-    const keep = <T,>(entries: [number, T][]) => new Map(entries.filter(([id]) => !excluded.has(id)));
     return {
       monsters: run.monsters.map((m) => {
         const now = current.get(m.key);
@@ -232,13 +265,13 @@ export const App = () => {
       frontiers: run.out.frontiers,
       ownedIds: run.ownedIds,
       required: run.required,
-      buyCost: new Map([...run.buyBack, ...keep(run.candidates)]),
-      resale: new Map(run.resale.filter(([id]) => !excluded.has(id) || owned.has(id))),
-      parts: keep(run.parts),
+      buyCost: new Map([...run.buyBack, ...run.candidates]),
+      resale: new Map(run.resale),
+      parts: new Map(run.parts),
       stock: new Map(run.stock),
       sell,
     };
-  }, [run, monsters, excluded, sell]);
+  }, [run, monsters, sell]);
   const pathInput = useMemo(() => baseInput && { ...baseInput, budget: plannedBudget }, [baseInput, plannedBudget]);
   const everyBudget = useRef<{ input: PathInput; steps: PathStep[] } | null>(null);
 
@@ -315,7 +348,7 @@ export const App = () => {
             onCancel={cancel}
           />
           {candidates && !runBlocker && (
-            <p className="hint">{`${plural(candidates.length, 'item')} you could get, across ${plural(monsters.length, 'monster')}.`}</p>
+            <p className="hint">{`${plural(candidates.length, 'item')} you could get${fights.length > 1 ? `, across ${plural(fights.length, 'fight')}` : ''}.`}</p>
           )}
           {error && <p className="error">{error}</p>}
         </div>
@@ -328,6 +361,7 @@ export const App = () => {
                 path={path}
                 missing={run.required.map(([id]) => id)}
                 atBudget={budgetM === null ? null : statesAfter(path, within)}
+                actions={itemActions}
               />
               <PathView
                 path={path}
@@ -341,12 +375,9 @@ export const App = () => {
                 onRun={startSearch}
                 refining={refining}
                 durationMs={run.durationMs}
-                onBought={(step) => {
-                  const gone = new Set([...step.sell, ...step.consumed]);
-                  setExtraIds([...new Set([...extraIds.filter((id) => !gone.has(id)), ...step.buy])]);
-                  setRemovedIds([...new Set([...removedIds.filter((id) => !step.buy.includes(id)), ...gone])]);
-                }}
-                onExclude={(ids) => setExcludedIds([...new Set([...excludedIds, ...ids])])}
+                onBlock={(ids) => block(ids, () => true)}
+                actions={itemActions}
+                onlyFight={fights.length === 1 ? fightLabel(monsters[fights[0].phases[0]]) : undefined}
               />
             </>
           ) : !running && (

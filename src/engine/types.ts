@@ -47,7 +47,15 @@ export interface MonsterSpec {
   /** HP you take off it per kill of the fight, when that isn't its full HP (each Hydra phase is a quarter of it). */
   hp?: number;
   required?: RequiredGear;
+  /** Items no setup here may use, owned or not. A required item is used anyway. */
+  blocked?: number[];
 }
+
+/** The items blocked at a monster that it doesn't also require. */
+export const blockedIds = (m: Pick<MonsterSpec, 'blocked' | 'required'>) => {
+  const required = new Set(requiredIds(m.required));
+  return (m.blocked ?? []).filter((id) => !required.has(id));
+};
 
 export interface MonsterScaling {
   partySize?: number;

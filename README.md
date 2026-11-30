@@ -124,7 +124,7 @@ Pricing:
 
 - Gear switches are free and unlimited: each phase of a fight gets a full setup of its own, with no limit on
   inventory space or switch ticks, and no sharing of armour between styles.
-- Item level requirements aren't in the engine's data. Use *Don't suggest this* for gear you can't wear yet.
+- Item level requirements aren't in the engine's data. Block gear you can't wear yet, on a monster or from an item's menu under Your setups.
 - DPS is for the main attack only: special attacks, defence reduction and prayer upkeep aren't counted.
 - The path only considers loadouts the search found. The joint search adds one item or curve item set at a time, so it
   can still miss a set whose value only shows once several monsters' needs are combined, and a monster's loadout after a step is the best one the search already found with the items
