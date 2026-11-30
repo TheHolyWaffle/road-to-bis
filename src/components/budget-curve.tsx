@@ -1,0 +1,177 @@
+import {
+  useEffect, useMemo, useRef, useState,
+} from 'react';
+import { type BudgetPoint, curveEnvelope, sweetSpot } from '../engine/path';
+import { formatGp, formatPercent } from '../lib/format';
+import { InfoTip } from './info-tip';
+
+interface Props {
+  points: BudgetPoint[];
+  /** How many budgets are being planned in all. */
+  total: number;
+  done: boolean;
+  /** In millions of gp. */
+  budgetM: number | null;
+  onBudgetM: (m: number) => void;
+}
+
+const HEIGHT = 190;
+const PAD = {
+  top: 14, right: 16, bottom: 26, left: 44,
+};
+
+/** A budget input takes millions; rounding up keeps every bit of a point's budget. */
+const toM = (gp: number) => Math.ceil(gp / 1e5) / 10;
+
+/** Round gp amounts for a log axis: 1, 2 and 5 of each power of ten, thinned to fit. */
+const gpTicks = (lo: number, hi: number, room: number) => {
+  for (const steps of [[1, 2, 5], [1, 3], [1]]) {
+    const ticks: number[] = [];
+    for (let p = 10 ** Math.floor(Math.log10(lo)); p <= hi; p *= 10) {
+      for (const s of steps) if (p * s >= lo && p * s <= hi) ticks.push(p * s);
+    }
+    if (ticks.length <= room) return ticks;
+  }
+  return [];
+};
+
+const percentTicks = (max: number) => {
+  const step = [0.01, 0.02, 0.05, 0.1, 0.2, 0.25, 0.5, 1].find((s) => max / s <= 5) ?? 1;
+  return Array.from({ length: Math.floor(max / step) + 1 }, (_, k) => k * step);
+};
+
+const percent = (x: number) => `${Math.round(x * 100)}%`;
+
+const useWidth = () => {
+  const ref = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(600);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  return [ref, width] as const;
+};
+
+/** How much faster each budget's own plan gets you, as you'd see by typing that budget in. */
+export const BudgetCurve = ({
+  points, total, done, budgetM, onBudgetM,
+}: Props) => {
+  const [ref, width] = useWidth();
+  const [hover, setHover] = useState<number | null>(null);
+  const curve = useMemo(() => curveEnvelope(points), [points]);
+  const spot = useMemo(() => (done ? sweetSpot(curve) : null), [curve, done]);
+
+  if (curve.length < 2) {
+    return (
+      <div className="budget-curve" ref={ref}>
+        <p className="hint">{`Planning each budget for the chart… ${points.length} of ${total}`}</p>
+      </div>
+    );
+  }
+
+  const lo = curve[0].budget;
+  const hi = curve.at(-1)!.budget;
+  const top = Math.max(...curve.map((p) => p.gain), 1e-9);
+  const plotW = Math.max(1, width - PAD.left - PAD.right);
+  const plotH = HEIGHT - PAD.top - PAD.bottom;
+  const x = (gp: number) => PAD.left + (hi > lo ? (Math.log(gp / lo) / Math.log(hi / lo)) * plotW : plotW / 2);
+  const yTicks = percentTicks(top);
+  const yMax = Math.max(top, yTicks.at(-1)!);
+  const y = (gain: number) => PAD.top + plotH - (gain / yMax) * plotH;
+
+  // A plan keeps its gain until a bigger budget's plan beats it.
+  const line = curve.map((p, i) => (i ? `H${x(p.budget)}V${y(p.gain)}` : `M${x(p.budget)},${y(p.gain)}`)).join('');
+  const area = `${line}H${x(hi)}V${y(0)}H${x(lo)}Z`;
+  const budget = budgetM === null ? null : budgetM * 1e6;
+  const shown = hover === null ? null : curve[hover];
+  const full = curve.at(-1)!;
+
+  /** The point nearest the pointer, along the gp axis. */
+  const nearest = (clientX: number, svg: SVGSVGElement) => {
+    const px = clientX - svg.getBoundingClientRect().left;
+    let best = 0;
+    curve.forEach((p, i) => { if (Math.abs(x(p.budget) - px) < Math.abs(x(curve[best].budget) - px)) best = i; });
+    return best;
+  };
+
+  return (
+    <div className="budget-curve" ref={ref}>
+      <div className="budget-curve-head">
+        <h3>
+          Faster at each budget
+          <InfoTip label="faster at each budget">
+            Each point plans that budget on its own, just as typing it in as your budget would, so it can beat the first
+            steps of the path below. A plan for less gp fits a bigger budget too, so the line never drops. Select a point to
+            use its budget.
+          </InfoTip>
+        </h3>
+        {!done && <span className="hint">{`Planning ${points.length} of ${total} budgets…`}</span>}
+      </div>
+      {spot && (
+        <p className="sweet-spot">
+          <span>
+            {`Sweet spot: ${formatGp(spot.budget).text} gp gets you ${(spot.gain * 100).toFixed(1)}% faster, `}
+            {`${percent(spot.gain / full.gain)} of the speed-up for ${percent(spot.budget / full.budget)} of the gp. `}
+            Past it, each extra gp adds less.
+          </span>
+          <button type="button" className="quiet" onClick={() => onBudgetM(toM(spot.budget))}>Use this budget</button>
+        </p>
+      )}
+      <div className="curve-plot">
+        <svg
+          width={width}
+          height={HEIGHT}
+          role="img"
+          aria-label={`How much faster each budget gets you, from ${formatGp(lo).text} to ${formatGp(hi).text} gp`}
+          onPointerMove={(e) => setHover(nearest(e.clientX, e.currentTarget))}
+          onPointerLeave={() => setHover(null)}
+          onClick={(e) => onBudgetM(toM(curve[nearest(e.clientX, e.currentTarget)].budget))}
+        >
+          {yTicks.map((t) => (
+            <g key={t} className="grid">
+              <line x1={PAD.left} x2={PAD.left + plotW} y1={y(t)} y2={y(t)} />
+              <text x={PAD.left - 6} y={y(t)} dy="0.32em" textAnchor="end">{percent(t)}</text>
+            </g>
+          ))}
+          {gpTicks(lo, hi, Math.max(2, Math.floor(plotW / 56))).map((t) => (
+            <text key={t} className="axis" x={x(t)} y={HEIGHT - 6} textAnchor="middle">{formatGp(t).text}</text>
+          ))}
+          <path className="curve-area" d={area} />
+          <path className="curve-line" d={line} />
+          {budget !== null && budget >= lo && budget <= hi && (
+            <g className="curve-budget">
+              <line x1={x(budget)} x2={x(budget)} y1={PAD.top} y2={PAD.top + plotH} />
+              {/* Low down, clear of the line, and on whichever side has room. */}
+              <text
+                x={x(budget) + (x(budget) > PAD.left + plotW * 0.8 ? -4 : 4)}
+                y={PAD.top + plotH - 6}
+                textAnchor={x(budget) > PAD.left + plotW * 0.8 ? 'end' : 'start'}
+              >
+                Your budget
+              </text>
+            </g>
+          )}
+          {spot && <circle className="curve-spot" cx={x(spot.budget)} cy={y(spot.gain)} r={6} />}
+          {shown && (
+            <g className="curve-hover">
+              <line x1={x(shown.budget)} x2={x(shown.budget)} y1={PAD.top} y2={PAD.top + plotH} />
+              <circle cx={x(shown.budget)} cy={y(shown.gain)} r={4.5} />
+            </g>
+          )}
+        </svg>
+        {shown && (
+          <div
+            className="curve-tooltip"
+            style={{ left: Math.min(Math.max(x(shown.budget), 70), width - 70), top: y(shown.gain) - 10 }}
+          >
+            <strong>{`${formatGp(shown.budget).text} gp`}</strong>
+            <span>{`${formatPercent(shown.gain)} faster`}</span>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};

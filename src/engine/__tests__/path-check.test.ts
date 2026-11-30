@@ -6,7 +6,7 @@ import {
 } from '../candidates';
 import { itemById } from '../items';
 import {
-  averageGain, buildPath, gainWithin, killSeconds, type Path, type PathInput,
+  averageGain, budgetCurve, buildPath, curveBudgets, gainWithin, killSeconds, type Path, type PathInput,
 } from '../path';
 import { indexPrices } from '../prices';
 import { runSearch, type SearchOutput } from '../search';
@@ -38,6 +38,23 @@ const budgetRow = (base: PathInput) => {
     return `${m(b)} ${pct(gain)}`;
   });
   return `planned for each budget (beam ${BEAMS[1].width}x${BEAMS[1].branching}, slowest ${(slowest / 1000).toFixed(1)}s): ${gains.join(', ')}`;
+};
+
+/** The budget curve as the results chart plans it, timed, next to planning a few of its budgets one call each. */
+const curveRow = (base: PathInput) => {
+  const { everyBudget } = buildPath({ ...base, beam: BEAMS[1] });
+  const budgets = curveBudgets(base, everyBudget!);
+  let t = performance.now();
+  const points = [...budgetCurve({ ...base, beam: BEAMS[1], everyBudget }, budgets)];
+  const shared = performance.now() - t;
+  t = performance.now();
+  const alone = budgets.slice(0, 4).map((b) => gainWithin(buildPath({
+    ...base, beam: BEAMS[1], budget: b, everyBudget,
+  }), b));
+  const aloneMs = performance.now() - t;
+  const same = alone.every((g, k) => Math.abs(g - points[k].gain) < 1e-9);
+  const curve = points.sort((a, b) => a.budget - b.budget).map((p) => `${m(p.budget)} ${pct(p.gain)}`).join(', ');
+  return `curve of ${budgets.length} budgets in ${(shared / 1000).toFixed(1)}s (first 4 alone ${(aloneMs / 1000).toFixed(1)}s, ${same ? 'same' : 'DIFFERENT'} gains): ${curve}`;
 };
 
 const BOSSES: [name: string, version?: string][] = [
@@ -130,7 +147,7 @@ describe.skipIf(!existsSync(mappingFile) || !process.env.PATH_CHECK)('path again
         const b = buildPath({ ...base, beam });
         describe(`beam ${beam.width}x${beam.branching}`, b, horizon, performance.now() - t);
       }
-      lines.push('', budgetRow(base));
+      lines.push('', budgetRow(base), curveRow(base));
     }
     writeFileSync(reportFile, `${lines.join('\n')}\n`);
     expect(greedy.steps.length).toBeGreaterThan(0);
@@ -150,7 +167,7 @@ describe.skipIf(!existsSync(mappingFile) || !process.env.PATH_CHECK)('path again
         t = performance.now();
         row(`beam ${beam.width}x${beam.branching}`, buildPath({ ...base, beam }), performance.now() - t);
       }
-      lines.push(`${sell ? 'sell' : 'keep'} ${budgetRow(base)}`);
+      lines.push(`${sell ? 'sell' : 'keep'} ${budgetRow(base)}`, `${sell ? 'sell' : 'keep'} ${curveRow(base)}`);
     }
     writeFileSync(reportFile, `${readFileSync(reportFile, 'utf8')}${lines.join('\n')}\n`);
   }, 1_800_000);

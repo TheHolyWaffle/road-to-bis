@@ -3,12 +3,13 @@ import { monsterLabel } from '../engine/build-player';
 import { bundleReason } from '../engine/bundle-reason';
 import { itemById } from '../engine/items';
 import {
-  type EncounterState, killSeconds, type Path, type PathStep, statesAfter,
+  type BudgetPoint, type EncounterState, killSeconds, type Path, type PathStep, statesAfter,
 } from '../engine/path';
 import { FAMILY_LABEL } from '../engine/types';
 import {
   equipmentImage, formatDps, formatGp, formatPercent, formatSeconds, plural, wikiLink,
 } from '../lib/format';
+import { BudgetCurve } from './budget-curve';
 import { BudgetInput } from './budget-input';
 import { Up } from './encounters-panel';
 import { Gp } from './gp';
@@ -24,6 +25,8 @@ interface Props {
   onBudgetM: (m: number | null) => void;
   /** How many steps fit the budget. */
   within: number;
+  /** Each budget's own plan, for the chart; null before the path for every budget is known. */
+  curve: { points: BudgetPoint[]; total: number; done: boolean } | null;
   /** Sell gear once the path no longer uses it. */
   sell: boolean;
   onSell: (sell: boolean) => void;
@@ -153,7 +156,7 @@ const StepDetail = ({
 };
 
 export const PathView = ({
-  path, budgetM, onBudgetM, within, sell, onSell, stale, runBlocker, onRun, refining, durationMs, onBlock, actions, onlyFight,
+  path, budgetM, onBudgetM, within, curve, sell, onSell, stale, runBlocker, onRun, refining, durationMs, onBlock, actions, onlyFight,
 }: Props) => {
   const [open, setOpen] = useState<number | null>(null);
   const reached = within > 0 ? path.steps[within - 1] : null;
@@ -194,6 +197,9 @@ export const PathView = ({
         {durationMs !== undefined && ` Search took ${(durationMs / 1000).toFixed(1)}s.`}
         <span className={refining ? undefined : 'invisible'}> Looking for a better order…</span>
       </p>
+      {curve && curve.total > 1 && (
+        <BudgetCurve points={curve.points} total={curve.total} done={curve.done} budgetM={budgetM} onBudgetM={onBudgetM} />
+      )}
 
       {path.steps.length > 0 && (
         <div className="upgrade-row upgrade-header">

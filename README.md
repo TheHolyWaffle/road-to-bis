@@ -81,6 +81,12 @@ plans a route through those maps. It runs on a pool of web workers:
    cheap early steps can use up gp that one bigger purchase would have used better. So with a budget set, the steps
    within it are planned for exactly that amount, by the same beam search, also trying the steps that add the most
    speed and fit; the path then carries on from there step by step.
+7. **Budget chart.** Above the path, a chart shows how much faster each budget gets you, each planned on its own as in
+   step 6, at 24 budgets spaced evenly on a log scale from the path's cheapest step to its whole cost. The budgets are
+   split over a pool of workers, and the chart fills in as they finish. A plan for less gp fits a bigger budget too, so
+   the line never drops, and once the chart is done a budget you type in is never planned worse than it. The sweet
+   spot it suggests is where the curve bends most: the point furthest above the straight line from its first point to
+   its last, with gp on the log scale.
 
 **Fights in phases.** The *all phases* presets (Zulrah, Alchemical Hydra, Kalphite Queen) and the raids add each
 phase or boss as its own monster, grouped into one fight. Each phase gets its own best style and setup, as if you
@@ -100,7 +106,8 @@ recommended equipment table for that boss and style, and the path. Refresh those
 
 `npm run path-check` writes `scratch/path-check.txt`: the sample bank's path at Vorkath, each step's speed-up next to the
 best loadout the search found for the same gp, greedy paths against beam-search paths there and at the eight bosses,
-and the gain a path planned for each of a few budgets gets at that budget.
+the gain a path planned for each of a few budgets gets at that budget, and the budget chart's points and how long they
+take.
 
 Pricing:
 

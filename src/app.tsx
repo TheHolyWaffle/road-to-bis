@@ -13,9 +13,10 @@ import {
 } from './engine/candidates';
 import { Potion } from './engine/dps-calc';
 import {
-  afterTax, type Path, type PathInput, type PathStep, statesAfter, stepsWithin,
+  afterTax, type BudgetPoint, curveBudgets, type Path, type PathInput, type PathStep, statesAfter, stepsWithin,
 } from './engine/path';
-import type { PathReply } from './engine/path-worker';
+import type { CurveReply, CurveRequest } from './engine/curve-worker';
+import { BEAM, type PathReply } from './engine/path-worker';
 import { loadPrices, type PriceIndex } from './engine/prices';
 import wikiRevision from './data/wiki-revision.json';
 import { type Progress, runSearch, type SearchOutput } from './engine/search';
@@ -272,8 +273,44 @@ export const App = () => {
       sell,
     };
   }, [run, monsters, sell]);
-  const pathInput = useMemo(() => baseInput && { ...baseInput, budget: plannedBudget }, [baseInput, plannedBudget]);
   const everyBudget = useRef<{ input: PathInput; steps: PathStep[] } | null>(null);
+  // State as well as a ref, so the budget curve starts once it's known.
+  const [everyKnown, setEveryKnown] = useState<{ input: PathInput; steps: PathStep[] } | null>(null);
+
+  // What each budget's own plan gets, planned across workers once the path for every budget is known.
+  const [curve, setCurve] = useState<{ input: PathInput; points: BudgetPoint[]; total: number; done: boolean } | null>(null);
+  useEffect(() => {
+    if (!everyKnown || everyKnown.input !== baseInput) return undefined;
+    const input: PathInput = { ...everyKnown.input, beam: BEAM, everyBudget: everyKnown.steps };
+    const budgets = curveBudgets(everyKnown.input, everyKnown.steps);
+    const size = Math.min(budgets.length, Math.max(1, (navigator.hardwareConcurrency || 4) - 1));
+    setCurve({
+      input: everyKnown.input, points: [], total: budgets.length, done: !budgets.length,
+    });
+    let left = size;
+    const workers = Array.from({ length: size }, (_, k) => {
+      const worker = new Worker(new URL('./engine/curve-worker.ts', import.meta.url), { type: 'module' });
+      worker.onmessage = (e: MessageEvent<CurveReply>) => {
+        if ('point' in e.data) {
+          const { point } = e.data;
+          setCurve((c) => c && { ...c, points: [...c.points, point] });
+        } else {
+          // A budget that failed to plan just leaves a gap in the curve.
+          left -= 1;
+          if (!left) setCurve((c) => c && { ...c, done: true });
+        }
+      };
+      // Every worker gets budgets from across the range, so the curve's shape shows early.
+      worker.postMessage({ input, budgets: budgets.filter((_, i) => i % size === k) } satisfies CurveRequest);
+      return worker;
+    });
+    return () => workers.forEach((w) => w.terminate());
+  }, [everyKnown, baseInput]);
+  const curveNow = curve?.input === baseInput ? curve : null;
+
+  // Once the curve is planned, a budget's plan is never worse than a point on it.
+  const floor = plannedBudget !== null && curveNow?.done ? curveNow.points : undefined;
+  const pathInput = useMemo(() => baseInput && { ...baseInput, budget: plannedBudget, curve: floor }, [baseInput, plannedBudget, floor]);
 
   // Built in a worker, as the wider search for a better order can take seconds. The last path stays up meanwhile.
   const [planned, setPlanned] = useState<{ input: PathInput; path: Path; refined: boolean } | null>(null);
@@ -292,7 +329,11 @@ export const App = () => {
       if ('error' in e.data) fail(e.data.error);
       else {
         const { path: built, refined } = e.data;
-        if (built.everyBudget) everyBudget.current = { input: baseInput!, steps: built.everyBudget };
+        if (built.everyBudget) {
+          const known = { input: baseInput!, steps: built.everyBudget };
+          everyBudget.current = known;
+          setEveryKnown((prev) => (prev?.input === known.input ? prev : known));
+        }
         setError(null);
         setPlanned({ input: pathInput, path: built, refined });
       }
@@ -368,6 +409,7 @@ export const App = () => {
                 budgetM={budgetM}
                 onBudgetM={setBudgetM}
                 within={within}
+                curve={curveNow}
                 sell={sell}
                 onSell={setSell}
                 stale={!running && run.signature !== signature}
