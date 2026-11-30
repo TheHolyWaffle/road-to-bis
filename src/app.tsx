@@ -82,8 +82,6 @@ export const App = () => {
   // Gear added on top of the bank export.
   const [extraIds] = usePersisted<number[]>('extra-ids', []);
   const [removedIds, setRemovedIds] = usePersisted<number[]>('removed-ids', []);
-  // Items once hidden from every path; they're moved into each monster's blocked gear.
-  const [legacyExcludedIds, setLegacyExcludedIds] = usePersisted<number[]>('excluded-ids', []);
   const [settings, setSettings] = usePersisted('settings', DEFAULT_SETTINGS);
   const [rsn, setRsn] = usePersisted('rsn', '');
   const [monsters, setMonsters] = usePersisted<MonsterSpec[]>('monsters', []);
@@ -227,20 +225,13 @@ export const App = () => {
   }, [searchAgain]);
 
   const canBlock = (m: MonsterSpec, id: number) => !requiredIds(m.required).includes(id) && !m.blocked?.includes(id);
-  const withBlocked = (specs: MonsterSpec[], ids: number[], at: (m: MonsterSpec) => boolean) => specs.map((m) => {
-    const add = at(m) ? ids.filter((id) => canBlock(m, id)) : [];
-    return add.length ? { ...m, blocked: [...m.blocked ?? [], ...add] } : m;
-  });
   const block = (ids: number[], at: (m: MonsterSpec) => boolean) => {
-    setMonsters(withBlocked(monsters, ids, at));
+    setMonsters(monsters.map((m) => {
+      const add = at(m) ? ids.filter((id) => canBlock(m, id)) : [];
+      return add.length ? { ...m, blocked: [...m.blocked ?? [], ...add] } : m;
+    }));
     setSearchAgain(true);
   };
-  useEffect(() => {
-    if (!legacyExcludedIds.length || !monsters.length) return;
-    // Hiding an item never stopped you wearing one you own.
-    setMonsters(withBlocked(monsters, legacyExcludedIds.filter((id) => !ownedIds.includes(id)), () => true));
-    setLegacyExcludedIds([]);
-  }, [legacyExcludedIds, monsters]);
   /** Blocking at a phase blocks at its whole fight. */
   const itemActions = (id: number, key: string) => {
     const spec = monsters.find((m) => m.key === key);
