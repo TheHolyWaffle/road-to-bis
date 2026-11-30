@@ -13,6 +13,7 @@ export {
   calculateCombatLevel, getCombatStylesForCategory, getDefaultCombatStyle, isDefined, PotionMap,
 } from '@/utils';
 export { EquipmentCategory } from '@/enums/EquipmentCategory';
+export { MonsterAttribute } from '@/enums/MonsterAttribute';
 export { Prayer } from '@/enums/Prayer';
 export { default as Potion } from '@/enums/Potion';
 export { spellByName, spells } from '@/types/Spell';

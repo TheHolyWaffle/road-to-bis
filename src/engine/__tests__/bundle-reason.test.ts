@@ -13,6 +13,12 @@ const DHCB = 21012;
 const TWISTED_BUCKLER = 21000;
 const MASORI = { head: 27226, body: 27229, legs: 27232 };
 const ASCENSION_CROSSBOWS = 34681;
+const CRYSTAL = { head: 23971, body: 23975, legs: 23979 };
+const BOW_OF_FAERDHINEN = 25867;
+const TWISTED_BOW = 20997;
+const SALVE_E = 10588;
+const SALVE_EI = 12018;
+const ANGUISH = 19547;
 
 const state = (equipment: LoadoutRef['equipment'], family: Family = 'ranged'): EncounterState => ({
   monster: vorkath, family, score: 1, loadout: { equipment, styleName: 'Rapid', styleStance: 'Rapid', spell: null },
@@ -38,5 +44,19 @@ describe('bundleReason', () => {
 
   it('has nothing to say when no bonus is lost', () => {
     expect(bundleReason([now], step(state({ ...VOID_RANGED, weapon: DHCB, ring: 28310 })))).toBeNull();
+  });
+
+  it('names the crystal set bonus only while the bow that needs it is worn', () => {
+    expect(bundleReason([state({ ...CRYSTAL, weapon: BOW_OF_FAERDHINEN })], step(state({ ...CRYSTAL, weapon: TWISTED_BOW })))).toBe(
+      'They replace your Crystal set bonus, which none of them makes up for alone.',
+    );
+    expect(bundleReason([state({ ...CRYSTAL, weapon: TWISTED_BOW })], step(state({ ...MASORI, weapon: TWISTED_BOW })))).toBeNull();
+  });
+
+  it("names a salve amulet's bonus for ranged only when it's imbued", () => {
+    expect(bundleReason([state({ weapon: DHCB, neck: SALVE_EI })], step(state({ weapon: DHCB, neck: ANGUISH })))).toBe(
+      "They replace your Salve amulet(ei)'s bonus against undead, which none of them makes up for alone.",
+    );
+    expect(bundleReason([state({ weapon: DHCB, neck: SALVE_E })], step(state({ weapon: DHCB, neck: ANGUISH })))).toBeNull();
   });
 });
