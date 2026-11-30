@@ -439,6 +439,7 @@ button.link {
 .curve-items img { object-fit: contain; filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.6)); }
 .curve-items span { color: var(--muted); font: 600 0.75rem var(--font-numbers); padding-left: 2px; }
 .curve-tooltip-item { color: var(--muted); }
+.budget-curve .curve-leader { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 2 2; opacity: 0.7; }
 .sweet-spot { margin: 0; display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; justify-content: space-between; font-size: 0.9rem; }
 .curve-tooltip {
   position: absolute;

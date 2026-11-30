@@ -95,17 +95,11 @@ export const BudgetCurve = ({
   const x = (gp: number) => PAD.left + (hi > lo ? (Math.log(gp / lo) / Math.log(hi / lo)) * plotW : plotW / 2);
   const yTicks = percentTicks(top);
   const yMax = Math.max(top, yTicks.at(-1)!);
-  const y = (gain: number) => PAD.top + plotH - (gain / yMax) * plotH;
+  const plotY = (gain: number) => PAD.top + plotH - (gain / yMax) * plotH;
 
-  // A plan keeps its gain until a bigger budget's plan beats it.
-  const line = curve.map((p, i) => (i ? `H${x(p.budget)}V${y(p.gain)}` : `M${x(p.budget)},${y(p.gain)}`)).join('');
-  const area = `${line}H${x(hi)}V${y(0)}H${x(lo)}Z`;
-  const budget = budgetM === null ? null : budgetM * 1e6;
-  const shown = hover === null ? null : curve[hover];
-  const full = curve.at(-1)!;
-
-  // Biggest rises first, leaving out any whose sprites would overlap ones already placed.
-  const placed: { i: number; left: number; top: number; w: number }[] = [];
+  // Sprites of what each rise adds sit above it, the biggest rises nearest their line. A group that would overlap one
+  // already placed, or the line where a later rise climbs under it, moves up, and the chart grows to fit.
+  const placed: { i: number; left: number; top: number; w: number; under: number }[] = [];
   curve
     .map((p, i) => ({ i, rise: p.gain - (i ? curve[i - 1].gain : 0) }))
     .filter(({ i }) => added[i].length)
@@ -114,10 +108,26 @@ export const BudgetCurve = ({
       const n = added[i].length;
       const w = Math.min(n, MAX_ICONS) * ICON + (n > MAX_ICONS ? MORE_WIDTH : 0);
       const left = Math.min(Math.max(x(curve[i].budget) - w / 2, 0), width - w);
-      const top = y(curve[i].gain) - ICON - 4;
-      const clear = placed.every((o) => left + w + GAP <= o.left || o.left + o.w + GAP <= left || top + ICON <= o.top || o.top + ICON <= top);
-      if (clear) placed.push({ i, left, top, w });
+      const highest = Math.max(...curve.filter((p) => x(p.budget) <= left + w).map((p) => p.gain));
+      const clear = (top: number) => placed.every((o) => left + w + GAP <= o.left || o.left + o.w + GAP <= left
+        || top + ICON + GAP / 2 <= o.top || o.top + ICON + GAP / 2 <= top);
+      let top = plotY(highest) - ICON - 4;
+      while (!clear(top)) top -= ICON + 4;
+      placed.push({
+        i, left, top, w, under: plotY(curve[i].gain),
+      });
     });
+  const lift = Math.max(0, ...placed.map((o) => -o.top));
+  const padTop = PAD.top + lift;
+  const height = HEIGHT + lift;
+  const y = (gain: number) => plotY(gain) + lift;
+
+  // A plan keeps its gain until a bigger budget's plan beats it.
+  const line = curve.map((p, i) => (i ? `H${x(p.budget)}V${y(p.gain)}` : `M${x(p.budget)},${y(p.gain)}`)).join('');
+  const area = `${line}H${x(hi)}V${y(0)}H${x(lo)}Z`;
+  const budget = budgetM === null ? null : budgetM * 1e6;
+  const shown = hover === null ? null : curve[hover];
+  const full = curve.at(-1)!;
 
   /** The point nearest the pointer, along the gp axis. */
   const nearest = (clientX: number, svg: SVGSVGElement) => {
@@ -153,7 +163,7 @@ export const BudgetCurve = ({
       <div className="curve-plot">
         <svg
           width={width}
-          height={HEIGHT}
+          height={height}
           role="img"
           aria-label={`How much faster each budget gets you, from ${formatGp(lo).text} to ${formatGp(hi).text} gp`}
           onPointerMove={(e) => setHover(nearest(e.clientX, e.currentTarget))}
@@ -167,27 +177,30 @@ export const BudgetCurve = ({
             </g>
           ))}
           {gpTicks(lo, hi, Math.max(2, Math.floor(plotW / 56))).map((t) => (
-            <text key={t} className="axis" x={x(t)} y={HEIGHT - 6} textAnchor="middle">{formatGp(t).text}</text>
+            <text key={t} className="axis" x={x(t)} y={height - 6} textAnchor="middle">{formatGp(t).text}</text>
           ))}
           <path className="curve-area" d={area} />
           <path className="curve-line" d={line} />
           {budget !== null && budget >= lo && budget <= hi && (
             <g className="curve-budget">
-              <line x1={x(budget)} x2={x(budget)} y1={PAD.top} y2={PAD.top + plotH} />
+              <line x1={x(budget)} x2={x(budget)} y1={padTop} y2={padTop + plotH} />
               {/* Low down, clear of the line, and on whichever side has room. */}
               <text
                 x={x(budget) + (x(budget) > PAD.left + plotW * 0.8 ? -4 : 4)}
-                y={PAD.top + plotH - 6}
+                y={padTop + plotH - 6}
                 textAnchor={x(budget) > PAD.left + plotW * 0.8 ? 'end' : 'start'}
               >
                 Your budget
               </text>
             </g>
           )}
+          {placed.filter((o) => o.top + ICON + 4 < o.under - 1).map(({ i, top, under }) => (
+            <line key={i} className="curve-leader" x1={x(curve[i].budget)} x2={x(curve[i].budget)} y1={top + lift + ICON + 2} y2={under + lift - 3} />
+          ))}
           {spot && <circle className="curve-spot" cx={x(spot.budget)} cy={y(spot.gain)} r={6} />}
           {shown && (
             <g className="curve-hover">
-              <line x1={x(shown.budget)} x2={x(shown.budget)} y1={PAD.top} y2={PAD.top + plotH} />
+              <line x1={x(shown.budget)} x2={x(shown.budget)} y1={padTop} y2={padTop + plotH} />
               <circle cx={x(shown.budget)} cy={y(shown.gain)} r={4.5} />
             </g>
           )}
@@ -205,7 +218,7 @@ export const BudgetCurve = ({
         {placed.map(({
           i, left, top, w,
         }) => (
-          <div key={i} className="curve-items" style={{ left, top, width: w }} aria-hidden>
+          <div key={i} className="curve-items" style={{ left, top: top + lift, width: w }} aria-hidden>
             {added[i].slice(0, MAX_ICONS).map((id) => (
               <img key={id} src={equipmentImage(itemById(id)!.image)} alt="" width={ICON} height={ICON} />
             ))}
