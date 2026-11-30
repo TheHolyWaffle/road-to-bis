@@ -12,6 +12,13 @@ export const formatGp = (gp: number): { text: string; band: 'low' | 'k' | 'm' } 
   return { text: gp.toLocaleString('en-GB'), band: 'low' };
 };
 
+const DAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const MINUTE = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+/** e.g. 30 Nov 2026 */
+export const formatDay = (date: Date | string | number) => DAY.format(new Date(date));
+/** e.g. 30 Nov, 08:35 */
+export const formatMinute = (date: Date | string | number) => MINUTE.format(new Date(date));
+
 export const equipmentImage = (image: string) => `https://tools.runescape.wiki/osrs-dps/cdn/equipment/${encodeURIComponent(image)}`;
 export const monsterImage = (image: string) => `https://tools.runescape.wiki/osrs-dps/cdn/monsters/${encodeURIComponent(image)}`;
 const wikiTitle = (s: string) => encodeURIComponent(s.replaceAll(' ', '_'));

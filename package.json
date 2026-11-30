@@ -13,6 +13,7 @@
     "prepare-engine": "node scripts/prepare-engine.mjs",
     "fetch-restricted-items": "node scripts/fetch-restricted-items.mjs",
     "fetch-recipes": "node scripts/fetch-recipes.mjs",
+    "fetch-wiki-data": "node scripts/fetch-wiki-revision.mjs && npm run fetch-recipes && npm run fetch-restricted-items && npm run fetch-recommended-equipment",
     "benchmark": "BENCHMARK=1 vitest run benchmark",
     "fetch-recommended-equipment": "node scripts/fetch-recommended-equipment.mjs",
     "path-check": "PATH_CHECK=1 vitest run path-check"

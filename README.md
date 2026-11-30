@@ -138,9 +138,10 @@ Pricing:
 ## Deploying and data updates
 
 `.github/workflows/deploy.yml` builds and deploys to GitHub Pages on every push to `main`. Every Monday it also moves
-the engine submodule to its latest commit and refetches the wiki data (`fetch-recipes`, `fetch-restricted-items` and
-`fetch-recommended-equipment`), runs the tests, then commits the new data and deploys. When the tests fail nothing is
-committed and the site keeps its last build. Run the workflow by hand from the Actions tab to update sooner.
+the engine submodule to its latest commit and refetches the wiki data (`fetch-wiki-data`, which records the wiki's revision and
+runs `fetch-recipes`, `fetch-restricted-items` and `fetch-recommended-equipment`), runs the tests, then commits the new data and deploys. When the tests fail nothing is
+committed and the site keeps its last build. The footer shows the engine commit and the wiki revision the data was
+fetched at. Run the workflow by hand from the Actions tab to update sooner.
 
 It deploys to the `gh-pages` branch, which GitHub Pages serves. Every pull request from this repository also gets a
 preview there, at `pr-preview/pr-<number>/`, linked in a comment on the PR and removed when it closes. Previews share

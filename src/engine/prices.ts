@@ -16,10 +16,12 @@ export interface GePrice {
 export interface PriceIndex {
   byId: Map<number, GePrice>;
   idByName: Map<string, number>;
+  /** When the newest trade in the snapshot happened, in ms since the epoch. */
+  asOf: number;
 }
 
 interface MappingEntry { id: number; name: string }
-interface LatestEntry { high: number | null; low: number | null }
+interface LatestEntry { high: number | null; low: number | null; highTime?: number | null; lowTime?: number | null }
 
 export const loadPrices = async (): Promise<PriceIndex> => {
   const [mapping, latest] = await Promise.all([
@@ -31,12 +33,15 @@ export const loadPrices = async (): Promise<PriceIndex> => {
 
 export const indexPrices = (mapping: MappingEntry[], latest: Record<string, LatestEntry>): PriceIndex => {
   const byId = new Map<number, GePrice>();
-  for (const [id, { high, low }] of Object.entries(latest)) {
+  let asOf = 0;
+  for (const [id, { high, low, highTime, lowTime }] of Object.entries(latest)) {
     if (high || low) byId.set(Number(id), { buy: (high || low)!, sell: (low || high)! });
+    asOf = Math.max(asOf, highTime ?? 0, lowTime ?? 0);
   }
   return {
     byId,
     idByName: new Map(mapping.map((m) => [m.name.toLowerCase(), m.id])),
+    asOf: asOf * 1000,
   };
 };
 

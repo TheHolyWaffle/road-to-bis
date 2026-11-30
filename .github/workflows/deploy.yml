@@ -33,9 +33,7 @@ jobs:
         run: |
           git submodule update --remote vendor/osrs-dps-calc
           npm run prepare-engine
-          npm run fetch-recipes
-          npm run fetch-restricted-items
-          npm run fetch-recommended-equipment
+          npm run fetch-wiki-data
 
       - name: Download price snapshots for the tests
         run: |

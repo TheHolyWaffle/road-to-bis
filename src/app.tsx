@@ -17,6 +17,7 @@ import {
 } from './engine/path';
 import type { PathReply } from './engine/path-worker';
 import { loadPrices, type PriceIndex } from './engine/prices';
+import wikiRevision from './data/wiki-revision.json';
 import { type Progress, runSearch, type SearchOutput } from './engine/search';
 import type { SearchContext } from './engine/task-runner';
 import {
@@ -27,7 +28,7 @@ import { WorkerPool } from './engine/worker-pool';
 import { itemById } from './engine/items';
 import { monsterByKey } from './engine/build-player';
 import { parseBank } from './lib/bank';
-import { plural } from './lib/format';
+import { formatDay, formatMinute, plural } from './lib/format';
 import { raidByKey } from './lib/monster-presets';
 import { usePersisted } from './lib/use-persisted';
 
@@ -367,7 +368,11 @@ export const App = () => {
         <a href={`https://github.com/weirdgloop/osrs-dps-calc/commit/${__ENGINE_COMMIT__}`} target="_blank" rel="noreferrer">
           {`osrs-dps-calc ${__ENGINE_COMMIT__.slice(0, 7)}`}
         </a>
-        {`, updated ${new Date(__BUILT_AT__).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}.`}
+        {' and the '}
+        <a href="https://oldschool.runescape.wiki/" target="_blank" rel="noreferrer">OSRS Wiki</a>
+        {` (rev ${wikiRevision.revid}), updated ${formatDay(wikiRevision.timestamp)}.`}
+        {prices.status === 'ready' && prices.index.asOf > 0
+          && ` GE prices as of ${formatMinute(prices.index.asOf)}.`}
       </footer>
 
       <a className="feedback" href={FEEDBACK_URL} target="_blank" rel="noreferrer">
