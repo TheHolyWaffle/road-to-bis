@@ -1,0 +1,24 @@
+src/app.tsx
+  h_7743ecf5462a7a 16,19
+src/components/budget-curve.tsx
+  h_7743ecf5462a7a 169,219-231
+src/components/path-view.tsx
+  h_7743ecf5462a7a 201
+src/engine/path-worker.ts
+  h_7743ecf5462a7a 1-3
+src/engine/path.ts
+  h_7743ecf5462a7a 112-114
+src/styles.css
+  h_7743ecf5462a7a 112-119
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ccdde12d052f0fb1c6dd1c4fa314949866cb0e71",
+  "prompts": {},
+  "humans": {
+    "h_7743ecf5462a7a": {
+      "author": "bert.degeyter <787914+TheHolyWaffle@users.noreply.github.com>"
+    }
+  }
+}
