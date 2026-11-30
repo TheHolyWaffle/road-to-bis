@@ -1,0 +1,32 @@
+src/app.tsx
+  h_7743ecf5462a7a 196,357
+src/components/progress-panel.tsx
+  h_7743ecf5462a7a 1,10,12-14,23-25,27,31-59,68
+src/engine/__tests__/benchmark.test.ts
+  h_7743ecf5462a7a 95
+src/engine/__tests__/path-check.test.ts
+  h_7743ecf5462a7a 69
+src/engine/__tests__/phase-progress.test.ts
+  h_7743ecf5462a7a 1-35
+src/engine/calc-worker.ts
+  h_7743ecf5462a7a 1,17-24
+src/engine/phase-progress.ts
+  h_7743ecf5462a7a 1-59
+src/engine/search.ts
+  h_7743ecf5462a7a 3,5,8,14-15,22,25-26,30-37,72,76,82,86-87,90-103,105-112,114-115,117-118,122-123,125,155-168,170-177
+src/engine/task-runner.ts
+  h_7743ecf5462a7a 63-71,79-84,252-253,258,265,273,290,292,294-306,308-310,314,319,321,335,395,423,428,430-432,435-441
+src/engine/worker-pool.ts
+  h_7743ecf5462a7a 1,8,14-17,31,34-37,56,62,72
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9848e6cab769d41502475c32b23e2c89da3f495b",
+  "prompts": {},
+  "humans": {
+    "h_7743ecf5462a7a": {
+      "author": "bert.degeyter <787914+TheHolyWaffle@users.noreply.github.com>"
+    }
+  }
+}
