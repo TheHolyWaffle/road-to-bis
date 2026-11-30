@@ -174,7 +174,7 @@ export const MonstersStep = ({ monsters, onMonsters }: Props) => {
               can switch you to another style when that&apos;s better value. Untick styles you&apos;d never use here.
             </InfoTip>
           </span>
-          {groups.length > 1 && (
+          {groups.some((g) => weighted(g.specs[0])) && (
             <span>
               Weight
               <InfoTip label="weight">

@@ -358,14 +358,8 @@ button.link {
 .gp-k { color: var(--stack-k); }
 .gp-m { color: var(--stack-m); }
 
-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
-th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); }
-thead th { font-weight: 600; color: var(--muted); font-size: 0.8rem; }
-tbody th { font-weight: 500; }
-.num { text-align: right; font-family: var(--font-numbers); font-size: 1rem; }
 .muted { color: var(--muted); }
 .up { color: var(--gain); }
-.num .link { color: inherit; font: inherit; }
 
 .setups { display: grid; gap: 10px; background: var(--slate-raised); border-radius: 6px; padding: 12px 14px; }
 .setups h2 { margin: 0; font-size: 1rem; }

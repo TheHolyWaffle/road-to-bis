@@ -16,7 +16,7 @@ interface Props {
   actions?: (id: number, monster: string) => ItemAction[];
 }
 
-const Up = ({ from, to }: { from: number; to: number }) => (
+export const Up = ({ from, to }: { from: number; to: number }) => (
   from > 0 && to > from + 1e-9 ? <small className="up">{` ${formatPercent(to / from - 1)}`}</small> : null
 );
 

@@ -284,7 +284,7 @@ export const createTaskRunner = (ctx: SearchContext) => {
   };
 
   const cross = (task: CrossTask, ev: Evaluator): FrontierPoint[] => {
-    const baseline = task.baseline ? fromRef(task.baseline, ownedPool(task.family)) : null;
+    const baseline = task.baseline ? fromRef(task.baseline, ownedPool(task.family, task.monster)) : null;
     const baseScore = baseline ? ev.score(baseline) : 0;
     const seen = new Set<string>();
     const points: FrontierPoint[] = [];
@@ -307,7 +307,7 @@ export const createTaskRunner = (ctx: SearchContext) => {
     const { family } = task;
     const members = task.members.map((m) => {
       const ev = evaluator(m.monster, family);
-      const baseline = m.baseline ? fromRef(m.baseline, ownedPool(family)) : null;
+      const baseline = m.baseline ? fromRef(m.baseline, ownedPool(family, m.monster)) : null;
       const current: Scored | null = baseline && { state: baseline, score: ev.score(baseline) };
       // Quick estimates by option, valid while `current` is what they were made against.
       return {

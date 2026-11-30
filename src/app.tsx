@@ -21,7 +21,7 @@ import wikiRevision from './data/wiki-revision.json';
 import { type Progress, runSearch, type SearchOutput } from './engine/search';
 import type { SearchContext } from './engine/task-runner';
 import {
-  blockedIds, type CombatSettings, FAMILIES, type MonsterSpec, requiredIds,
+  blockedIds, type CombatSettings, FAMILIES, fightsOf, type MonsterSpec, requiredIds,
 } from './engine/types';
 import { maxedSkills } from './engine/empty-player';
 import { WorkerPool } from './engine/worker-pool';
@@ -50,6 +50,9 @@ const TITLE = 'Road to BiS';
 /** A raid boss or a phase is named after its raid or fight, so a preset shows as one name. */
 const fightName = (m: MonsterSpec) => raidByKey.get(m.key)?.name ?? m.encounter ?? monsterByKey.get(m.key)?.name ?? m.key;
 
+/** A phase is named after its fight. */
+const fightLabel = (m: MonsterSpec) => m.encounter ?? monsterLabel(m.key);
+
 const DEFAULT_OPTIONS: SearchOptions = { includeEarned: false };
 
 interface SearchRun {
@@ -76,7 +79,7 @@ type PriceState = { status: 'loading' } | { status: 'ready'; index: PriceIndex }
 
 export const App = () => {
   const [bankText, setBankText] = usePersisted('bank', '');
-  // Items once marked as bought from a path step, still counted as owned.
+  // Gear added on top of the bank export.
   const [extraIds] = usePersisted<number[]>('extra-ids', []);
   const [removedIds, setRemovedIds] = usePersisted<number[]>('removed-ids', []);
   // Items once hidden from every path; they're moved into each monster's blocked gear.
@@ -138,7 +141,7 @@ export const App = () => {
 
   const families = useMemo(() => FAMILIES.filter((f) => monsters.some((m) => m.families.includes(f))), [monsters]);
   const required = useMemo(() => new Set(monsters.flatMap((m) => requiredIds(m.required))), [monsters]);
-  // A monster demanding an item overrides not suggesting it.
+  const fights = useMemo(() => fightsOf(monsters), [monsters]);
   const blocked = useMemo(() => new Set(monsters.flatMap(blockedIds)), [monsters]);
   // No monster can use these, so the search needn't consider them.
   const excluded = useMemo(() => {
@@ -234,7 +237,8 @@ export const App = () => {
   };
   useEffect(() => {
     if (!legacyExcludedIds.length || !monsters.length) return;
-    setMonsters(withBlocked(monsters, legacyExcludedIds, () => true));
+    // Hiding an item never stopped you wearing one you own.
+    setMonsters(withBlocked(monsters, legacyExcludedIds.filter((id) => !ownedIds.includes(id)), () => true));
     setLegacyExcludedIds([]);
   }, [legacyExcludedIds, monsters]);
   /** Blocking at a phase blocks at its whole fight. */
@@ -243,7 +247,7 @@ export const App = () => {
     if (!spec || !canBlock(spec, id)) return [];
     const here = (m: MonsterSpec) => (spec.encounter ? m.encounter === spec.encounter : m.key === key);
     return [
-      { label: `Block at ${spec.encounter ?? monsterLabel(key)}`, onSelect: () => block([id], here) },
+      { label: `Block at ${fightLabel(spec)}`, onSelect: () => block([id], here) },
       ...(monsters.some((m) => !here(m) && canBlock(m, id)) ? [{ label: 'Block at every monster', onSelect: () => block([id], () => true) }] : []),
     ];
   };
@@ -353,7 +357,7 @@ export const App = () => {
             onCancel={cancel}
           />
           {candidates && !runBlocker && (
-            <p className="hint">{`${plural(candidates.length, 'item')} you could get${monsters.length > 1 ? `, across ${plural(monsters.length, 'monster')}` : ''}.`}</p>
+            <p className="hint">{`${plural(candidates.length, 'item')} you could get${fights.length > 1 ? `, across ${plural(fights.length, 'fight')}` : ''}.`}</p>
           )}
           {error && <p className="error">{error}</p>}
         </div>
@@ -382,6 +386,7 @@ export const App = () => {
                 durationMs={run.durationMs}
                 onBlock={(ids) => block(ids, () => true)}
                 actions={itemActions}
+                onlyFight={fights.length === 1 ? fightLabel(monsters[fights[0].phases[0]]) : undefined}
               />
             </>
           ) : !running && (
