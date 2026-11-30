@@ -1,0 +1,16 @@
+src/app.tsx
+  h_7743ecf5462a7a 92,293-300,304-310,367
+src/engine/path.ts
+  h_7743ecf5462a7a 481
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "126f8a91981707396725f86e689cbaf041929728",
+  "prompts": {},
+  "humans": {
+    "h_7743ecf5462a7a": {
+      "author": "bert.degeyter <787914+TheHolyWaffle@users.noreply.github.com>"
+    }
+  }
+}
