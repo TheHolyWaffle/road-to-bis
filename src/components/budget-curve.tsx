@@ -2,7 +2,9 @@ import {
   useEffect, useMemo, useRef, useState,
 } from 'react';
 import { itemById } from '../engine/items';
-import { type BudgetPoint, curveEnvelope, sweetSpot } from '../engine/path';
+import {
+  type BudgetPoint, curveEnvelope, EPS, itemsGotten, sweetSpot,
+} from '../engine/path';
 import { equipmentImage, formatGp, formatPercent } from '../lib/format';
 import { InfoTip } from './info-tip';
 
@@ -51,9 +53,9 @@ const percent = (x: number) => `${Math.round(x * 100)}%`;
 
 /** What each point's plan has that the one before it on the curve doesn't. */
 const newItems = (curve: BudgetPoint[]) => curve.map((p, i) => {
-  if (i && p.gain <= curve[i - 1].gain + 1e-9) return [];
-  const before = new Set(i ? curve[i - 1].items : []);
-  return p.items.filter((id) => !before.has(id) && itemById(id));
+  if (i && p.gain <= curve[i - 1].gain + EPS) return [];
+  const before = new Set(i ? itemsGotten(curve[i - 1].steps) : []);
+  return itemsGotten(p.steps).filter((id) => !before.has(id) && itemById(id));
 });
 
 const useWidth = () => {

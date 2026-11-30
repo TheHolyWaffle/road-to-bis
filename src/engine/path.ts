@@ -36,8 +36,8 @@ export interface PathInput {
   budget?: number | null;
   /** The beam's path for every budget at once, from an earlier call with the same input, so it isn't searched again. */
   everyBudget?: PathStep[];
-  /** Points already planned on the budget curve, so planning `budget` never gets less than a smaller budget's plan. */
-  curve?: BudgetPoint[];
+  /** The best point on the budget curve within `budget`, so its plan is used where it beats the one found for `budget`. */
+  floor?: BudgetPoint;
 }
 
 export interface EncounterState {
@@ -108,7 +108,7 @@ const GE_TAX = 0.02;
 const GE_TAX_CAP = 5_000_000;
 export const afterTax = (price: number) => price - Math.min(Math.floor(price * GE_TAX), GE_TAX_CAP);
 
-const EPS = 1e-9;
+export const EPS = 1e-9;
 /**
  * A phase you can't damage yet counts as taking this many times as long as it would in best in slot, which keeps the
  * fight's kill time finite.
@@ -127,19 +127,22 @@ export interface BudgetPoint {
   gain: number;
   /** Net gp the plan spends, at most `budget`. */
   spent: number;
-  /** Gear the plan ends up with that you don't have now, not counting required items. */
-  items: number[];
+  /** The plan's steps, not counting the first one that gets required items. */
+  steps: PathStep[];
 }
 
-/** Gear bought along `steps` and still held at the end of them. */
-const gotten = (steps: Pick<PathStep, 'buy' | 'sell' | 'consumed'>[]) => {
-  const held = new Set<number>();
-  for (const s of steps) {
-    s.buy.forEach((id) => held.add(id));
-    [...s.sell, ...s.consumed].forEach((id) => held.delete(id));
-  }
-  return [...held];
+type Trade = Pick<PathStep, 'buy' | 'sell' | 'consumed'>;
+/** What's held after a step's buying, selling and using up. */
+const heldAfter = (held: Iterable<number>, step: Trade) => {
+  const next = new Set([...held, ...step.buy]);
+  [...step.sell, ...step.consumed].forEach((id) => next.delete(id));
+  return next;
 };
+/** Gear bought along `steps` and still held at the end of them. */
+export const itemsGotten = (steps: Trade[]) => [...steps.reduce<Set<number>>(heldAfter, new Set())];
+
+/** What getting the required items you don't own costs. */
+const upfrontOf = (required: PathInput['required']) => (required ?? []).reduce((sum, [, cost]) => sum + cost, 0);
 
 /** The searches behind a path, sharing what they've worked out, so planning many budgets costs less than each alone. */
 const planner = (input: PathInput) => {
@@ -322,8 +325,7 @@ const planner = (input: PathInput) => {
   const take = (p: Progress, {
     net, ratio, next, stock, ...step
   }: Move): Progress => {
-    const nowHeld = new Set([...p.held, ...step.buy]);
-    [...step.sell, ...step.consumed].forEach((id) => nowHeld.delete(id));
+    const nowHeld = heldAfter(p.held, step);
     const totalSpent = p.totalSpent + net;
     return {
       held: nowHeld,
@@ -412,7 +414,7 @@ const planner = (input: PathInput) => {
   };
 
   const required = input.required ?? [];
-  const upfront = required.reduce((sum, [, cost]) => sum + cost, 0);
+  const upfront = upfrontOf(required);
   /** The steps after a first one that gets the required items, which every other step builds on. */
   const withRequired = (rest: PathStep[]): PathStep[] => {
     if (!required.length) return rest;
@@ -457,6 +459,38 @@ const planner = (input: PathInput) => {
     complete(begin, budget),
   );
 
+  /** The state at the end of steps an earlier plan for this input took, or null if they don't replay. */
+  const replay = (steps: PathStep[]) => {
+    const same = (a: number[], b: number[]) => a.length === b.length && a.every((id) => b.includes(id));
+    let p = begin;
+    for (const s of steps) {
+      const move = movesFrom(p).find((m) => same(m.buy, s.buy));
+      if (!move) return null;
+      p = take(p, move);
+    }
+    return Math.abs(p.gain - (steps.at(-1)?.gain ?? 0)) < EPS ? p : null;
+  };
+
+  /**
+   * The best plan for `rest` gp, not counting required items: the beam's own, `floor`'s, or the path for every budget
+   * cut there. The plan for every budget at once rarely fits a given budget best: its cheap early steps can use up gp
+   * that one bigger step would have used better. `end` is where an own plan leaves off, to carry on from.
+   */
+  const bestWithin = (rest: number, floor?: BudgetPoint) => {
+    let top = planWithin(rest);
+    if (floor && floor.spent - upfront <= rest && floor.gain > top.gain + EPS) top = replay(floor.steps) ?? top;
+    const every = forEveryBudget();
+    const n = stepsWithin({ steps: every }, rest);
+    const general = n ? every[n - 1] : null;
+    return general && top.gain <= general.gain + EPS
+      ? {
+        gain: general.gain, spent: general.totalSpent, steps: every.slice(0, n), end: null,
+      }
+      : {
+        gain: top.gain, spent: top.totalSpent, steps: top.steps, end: top,
+      };
+  };
+
   const build = (): Path => {
     let steps: PathStep[];
     let everyBudget: PathStep[] | undefined;
@@ -464,21 +498,9 @@ const planner = (input: PathInput) => {
     else {
       everyBudget = forEveryBudget();
       steps = everyBudget;
-
-      // The plan for every budget at once rarely fits a given budget best: its cheap early steps can use up gp that one
-      // bigger step would have used better.
       if (input.budget != null) {
-        const budget = input.budget - upfront;
-        let top = planWithin(budget);
-        // A smaller budget's plan fits this one too, and the curve may have found a better one there.
-        const floor = (input.curve ?? [])
-          .filter((p) => p.budget <= input.budget! && p.gain > Math.max(top.gain, gainWithin({ steps }, budget)) + EPS)
-          .sort((a, b) => b.gain - a.gain)[0];
-        if (floor) {
-          const there = planWithin(floor.budget - upfront);
-          if (there.gain > top.gain + EPS) top = there;
-        }
-        if (top.gain > gainWithin({ steps }, budget) + EPS) ({ steps } = complete(top));
+        const { end } = bestWithin(input.budget - upfront, input.floor);
+        if (end) ({ steps } = complete(end));
       }
     }
 
@@ -488,25 +510,18 @@ const planner = (input: PathInput) => {
     };
   };
 
-  /** The gain planning for exactly `budget` gp gets, as a manual budget would plan it. */
+  /** What planning for exactly `budget` gp gets, as a manual budget would plan it. */
   const pointAt = (budget: number): BudgetPoint => {
     const rest = budget - upfront;
     if (rest < 0) {
       return {
-        budget, gain: 0, spent: 0, items: [],
+        budget, gain: 0, spent: 0, steps: [],
       };
     }
-    const top = planWithin(rest);
-    const steps = forEveryBudget();
-    const n = stepsWithin({ steps }, rest);
-    const general = n ? steps[n - 1] : null;
-    return general && general.gain > top.gain + EPS
-      ? {
-        budget, gain: general.gain, spent: general.totalSpent + upfront, items: gotten(steps.slice(0, n)),
-      }
-      : {
-        budget, gain: top.gain, spent: top.totalSpent + upfront, items: gotten(top.steps),
-      };
+    const { gain, spent, steps } = bestWithin(rest);
+    return {
+      budget, gain, spent: spent + upfront, steps,
+    };
   };
 
   return { build, pointAt };
@@ -526,20 +541,16 @@ const CURVE_POINTS = 24;
  * for every budget, which leaves out required items, so their cost is added.
  */
 export const curveBudgets = (input: Pick<PathInput, 'required'>, steps: Pick<PathStep, 'totalSpent'>[], count = CURVE_POINTS) => {
-  const upfront = (input.required ?? []).reduce((sum, [, cost]) => sum + cost, 0);
+  const upfront = upfrontOf(input.required);
   const costs = steps.map((s) => s.totalSpent + upfront).filter((gp) => gp > 0);
   if (!costs.length) return [];
   const lo = Math.min(...costs);
   const hi = Math.max(...costs);
   if (hi <= lo) return [hi];
   const budgets = Array.from({ length: count }, (_, k) => Math.round(lo * (hi / lo) ** (k / (count - 1))));
-  // Ends first, then halving the gaps, so the curve's shape shows early.
-  const order: number[] = [0, count - 1];
-  for (let step = count - 1; step > 1; step = Math.ceil(step / 2)) {
-    for (let k = Math.floor(step / 2); k < count; k += step) if (!order.includes(k)) order.push(k);
-  }
-  for (let k = 0; k < count; k++) if (!order.includes(k)) order.push(k);
-  return [...new Set(order.map((k) => budgets[k]))];
+  // Ends first, then the middles of ever smaller gaps, so the curve's shape shows early.
+  const coarseness = (k: number) => (k === 0 || k === count - 1 ? Infinity : k & -k);
+  return [...new Set([...budgets.keys()].sort((a, b) => coarseness(b) - coarseness(a)).map((k) => budgets[k]))];
 };
 
 /** Plans each budget as a manual budget would, sharing the work between them. Needs `input.beam`. */

@@ -25,7 +25,7 @@ import {
   blockedIds, type CombatSettings, FAMILIES, fightsOf, type MonsterSpec, requiredIds,
 } from './engine/types';
 import { maxedSkills } from './engine/empty-player';
-import { WorkerPool } from './engine/worker-pool';
+import { poolSize, WorkerPool } from './engine/worker-pool';
 import { itemById } from './engine/items';
 import { monsterByKey, monsterLabel } from './engine/build-player';
 import { parseBank } from './lib/bank';
@@ -283,7 +283,7 @@ export const App = () => {
     if (!everyKnown || everyKnown.input !== baseInput) return undefined;
     const input: PathInput = { ...everyKnown.input, beam: BEAM, everyBudget: everyKnown.steps };
     const budgets = curveBudgets(everyKnown.input, everyKnown.steps);
-    const size = Math.min(budgets.length, Math.max(1, (navigator.hardwareConcurrency || 4) - 1));
+    const size = Math.min(budgets.length, poolSize());
     setCurve({
       input: everyKnown.input, points: [], total: budgets.length, done: !budgets.length,
     });
@@ -295,7 +295,7 @@ export const App = () => {
           const { point } = e.data;
           setCurve((c) => c && { ...c, points: [...c.points, point] });
         } else {
-          // A budget that failed to plan just leaves a gap in the curve.
+          worker.terminate();
           left -= 1;
           if (!left) setCurve((c) => c && { ...c, done: true });
         }
@@ -308,9 +308,12 @@ export const App = () => {
   }, [everyKnown, baseInput]);
   const curveNow = curve?.input === baseInput ? curve : null;
 
-  // Once the curve is planned, a budget's plan is never worse than a point on it.
-  const floor = plannedBudget !== null && curveNow?.done ? curveNow.points : undefined;
-  const pathInput = useMemo(() => baseInput && { ...baseInput, budget: plannedBudget, curve: floor }, [baseInput, plannedBudget, floor]);
+  // Once the curve is planned, a budget's plan is never worse than the best point on it within that budget.
+  const floor = useMemo(() => {
+    if (plannedBudget === null || !curveNow?.done) return undefined;
+    return curveNow.points.reduce<BudgetPoint | undefined>((best, p) => (p.budget <= plannedBudget && p.gain > (best?.gain ?? 0) ? p : best), undefined);
+  }, [plannedBudget, curveNow]);
+  const pathInput = useMemo(() => baseInput && { ...baseInput, budget: plannedBudget, floor }, [baseInput, plannedBudget, floor]);
 
   // Built in a worker, as the wider search for a better order can take seconds. The last path stays up meanwhile.
   const [planned, setPlanned] = useState<{ input: PathInput; path: Path; refined: boolean } | null>(null);

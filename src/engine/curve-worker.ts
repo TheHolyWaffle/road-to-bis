@@ -6,13 +6,13 @@ export interface CurveRequest {
   budgets: number[];
 }
 
-export type CurveReply = { point: BudgetPoint } | { done: true } | { error: string };
+/** A budget that fails to plan just leaves a gap in the curve. */
+export type CurveReply = { point: BudgetPoint } | { done: true };
 
 self.onmessage = (e: MessageEvent<CurveRequest>) => {
   try {
     for (const point of budgetCurve(e.data.input, e.data.budgets)) self.postMessage({ point } satisfies CurveReply);
+  } finally {
     self.postMessage({ done: true } satisfies CurveReply);
-  } catch (err) {
-    self.postMessage({ error: String(err) } satisfies CurveReply);
   }
 };
