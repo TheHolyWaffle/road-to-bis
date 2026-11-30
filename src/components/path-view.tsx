@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { monsterLabel } from '../engine/build-player';
+import { bundleReason } from '../engine/bundle-reason';
 import { itemById } from '../engine/items';
 import {
   type EncounterState, killSeconds, type Path, type PathStep, statesAfter,
@@ -201,6 +202,7 @@ export const PathView = ({
           const helped = path.encounters.filter((e) => e.phases.some((j) => step.states[j].score > before[j].score + 1e-9)).length;
           const toggle = () => setOpen(isOpen ? null : i);
           const net = step.spent - step.refunded;
+          const reason = step.buy.length > 1 ? bundleReason(before, step) : null;
           const overBudget = i >= within;
           return [
             budgetM !== null && i === within && (
@@ -233,8 +235,7 @@ export const PathView = ({
                     <small className="together-note">
                       Only pays off together
                       <InfoTip label="only pays off together">
-                        None of these is faster than what you have on its own, e.g. a Masori piece breaks your void set
-                        bonus until the rest of the set (or a new weapon) makes up for it.
+                        {reason ?? 'None of these is faster than what you have on its own, only together.'}
                       </InfoTip>
                     </small>
                   )}
