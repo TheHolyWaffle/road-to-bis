@@ -216,19 +216,6 @@ export const BudgetCurve = ({
             {added[hover!].map((id) => <span key={id} className="curve-tooltip-item">{`+ ${itemById(id)!.name}`}</span>)}
           </div>
         )}
-        <table className="visually-hidden">
-          <caption>How much faster each budget gets you</caption>
-          <thead><tr><th scope="col">Budget</th><th scope="col">Faster</th><th scope="col">Adds</th></tr></thead>
-          <tbody>
-            {curve.map((p, i) => (
-              <tr key={p.budget}>
-                <td>{`${formatGp(p.budget).text} gp`}</td>
-                <td>{formatPercent(p.gain)}</td>
-                <td>{added[i].map((id) => itemById(id)!.name).join(', ')}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
         {placed.map(({
           i, left, top, w,
         }) => (
@@ -240,6 +227,21 @@ export const BudgetCurve = ({
           </div>
         ))}
       </div>
+      <details className="curve-table">
+        <summary>Show as a table</summary>
+        <table>
+          <thead><tr><th scope="col">Budget</th><th scope="col">Faster</th><th scope="col">Adds</th></tr></thead>
+          <tbody>
+            {curve.map((p, i) => (
+              <tr key={p.budget}>
+                <td>{`${formatGp(p.budget).text} gp`}</td>
+                <td>{formatPercent(p.gain)}</td>
+                <td>{added[i].map((id) => itemById(id)!.name).join(', ')}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </details>
     </div>
   );
 };

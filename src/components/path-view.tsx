@@ -198,11 +198,16 @@ export const PathView = ({
           : 'Your gear is already the best this search could find.'}
         {shownBudget !== null && ` With ${formatGp(shownBudget).text} gp: ${reached ? `${plural(within, 'step')}, ${formatPercent(reached.gain)} faster.` : 'not enough for the first step.'}`}
         {durationMs !== undefined && ` Search took ${(durationMs / 1000).toFixed(1)}s.`}
-        <span className={refining || updating ? 'planning' : 'planning invisible'} role="status">
+        <span className={refining || updating ? 'planning' : 'planning invisible'} aria-hidden>
           {updating
             ? `Planning for ${budgetM === null ? 'no budget' : `${formatGp(budgetM * 1e6).text} gp`}…`
             : 'Looking for a better order…'}
         </span>
+      </p>
+      <p className="visually-hidden" role="status">
+        {updating
+          ? `Planning for ${budgetM === null ? 'no budget' : `${formatGp(budgetM * 1e6).text} gp`}…`
+          : `Showing the plan for ${shownBudget === null ? 'no budget' : `${formatGp(shownBudget).text} gp`}.`}
       </p>
       {curve && curve.total > 1 && (
         <BudgetCurve points={curve.points} total={curve.total} done={curve.done} budgetM={budgetM} onBudgetM={onBudgetM} />
