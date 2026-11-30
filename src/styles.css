@@ -380,7 +380,6 @@ tbody th { font-weight: 500; }
 .setup-column { display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: 6px; align-content: start; }
 .setup-dps { font-weight: 600; font-variant-numeric: tabular-nums; }
 .setup-column .loadout { display: grid; gap: 6px; align-content: start; align-items: start; }
-.detail-loadout td { background: var(--slate-sunken); }
 
 /* Three setups side by side still fit a phone once each slot shrinks. */
 @media (max-width: 640px) {
@@ -472,6 +471,16 @@ tbody th { font-weight: 500; }
 .value-number { font: 700 1.05rem var(--font-numbers); color: var(--gold); text-align: right; }
 
 .upgrade-detail { padding: 4px 14px 14px; display: grid; gap: 12px; }
+.step-monsters { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 8px; }
+.step-monster { display: flex; gap: 14px; align-items: flex-start; padding: 10px; background: var(--slate-sunken); border-radius: 4px; }
+.step-monster .loadout { flex-direction: column; align-items: flex-start; gap: 6px; }
+.step-monster-info { display: grid; gap: 4px; min-width: 0; font-size: 0.9rem; }
+.step-monster-info > a { font-weight: 600; }
+.step-dps { font-variant-numeric: tabular-nums; }
+.step-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.step-notes { display: grid; gap: 8px; }
+.step-notes:empty { display: none; }
+.step-footer > button { margin-left: auto; }
 .upgrade-items { display: flex; gap: 4px; margin-right: auto; }
 
 .item-icon { display: inline-grid; place-items: center; }
@@ -539,7 +548,6 @@ button.item-icon { display: grid; place-items: center; padding: 0; background: n
   .upgrade-cost { grid-area: cost; }
   .upgrade-total { display: none; }
   .upgrade-value { grid-area: value; grid-template-columns: 70px auto; }
-  .detail-loadout td, .upgrade-detail th, .upgrade-detail td { padding: 5px 4px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

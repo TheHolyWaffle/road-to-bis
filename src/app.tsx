@@ -381,6 +381,7 @@ export const App = () => {
                 refining={refining}
                 durationMs={run.durationMs}
                 onBlock={(ids) => block(ids, () => true)}
+                actions={itemActions}
               />
             </>
           ) : !running && (

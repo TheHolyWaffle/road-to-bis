@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { monsterLabel } from '../engine/build-player';
 import { bundleReason } from '../engine/bundle-reason';
 import { itemById } from '../engine/items';
@@ -13,7 +13,7 @@ import { BudgetInput } from './budget-input';
 import { Gp } from './gp';
 import { InfoTip } from './info-tip';
 import { ItemIcon } from './item-icon';
-import { LoadoutIcons } from './loadout-icons';
+import { type ItemAction, LoadoutIcons } from './loadout-icons';
 import { MonsterLink } from './monster-link';
 
 interface Props {
@@ -35,6 +35,8 @@ interface Props {
   durationMs?: number;
   /** Blocks the items at every monster and searches again. */
   onBlock: (ids: number[]) => void;
+  /** What an item's menu offers at a monster, besides its wiki page. */
+  actions?: (id: number, monster: string) => ItemAction[];
 }
 
 const names = (ids: number[]) => ids.map((id) => itemById(id)?.name ?? `#${id}`).join(' + ');
@@ -75,8 +77,8 @@ const FightTimes = ({ path, before, after }: { path: Path; before: EncounterStat
 };
 
 const StepDetail = ({
-  path, step, before, onBlock,
-}: { path: Path; step: PathStep; before: EncounterState[]; onBlock: () => void }) => (
+  path, step, before, onBlock, actions,
+}: { path: Path; step: PathStep; before: EncounterState[]; onBlock: () => void; actions: Props['actions'] }) => (
   <div className="upgrade-detail">
     <FightTimes path={path} before={before} after={step.states} />
     {step.requiredFor && (
@@ -85,61 +87,69 @@ const StepDetail = ({
         on it.
       </p>
     )}
-    {!step.requiredFor && (
-      <table>
-        <thead>
-          <tr>
-            <th scope="col">Monster</th>
-            <th scope="col">Style</th>
-            <th scope="col" className="num">Before (DPS)</th>
-            <th scope="col" className="num">After</th>
-            <th scope="col" className="num">Change</th>
-          </tr>
-        </thead>
-        <tbody>
-          {step.states.map((after, i) => {
-            const b = before[i];
-            const change = b.score > 0 ? after.score / b.score - 1 : 0;
-            const changed = after.score > b.score + 1e-9;
-            return [
-              <tr key={after.monster}>
-                <th scope="row"><MonsterLink monsterKey={after.monster} /></th>
-                <td>{b.family === after.family ? styleText(after) : `${styleText(b)} to ${styleText(after)}`}</td>
-                <td className="num">{formatDps(b.score)}</td>
-                <td className="num">{formatDps(after.score)}</td>
-                <td className={`num ${changed ? 'up' : 'muted'}`}>{changed ? formatPercent(change) : '–'}</td>
-              </tr>,
-              changed && (
-                <tr key={`${after.monster}/loadout`} className="detail-loadout">
-                  <td colSpan={5}><LoadoutIcons loadout={after.loadout} highlight={step.buy} /></td>
-                </tr>
-              ),
-            ];
-          })}
-        </tbody>
-      </table>
-    )}
-    {step.consumed.length > 0 && (
-      <div className="row">
-        <span className="hint">Uses up your</span>
-        <ItemLinks ids={step.consumed} />
+    {!step.requiredFor && (() => {
+      const changed = step.states.filter((after, i) => after.score > before[i].score + 1e-9);
+      const same = step.states.filter((after) => !changed.includes(after));
+      return (
+        <>
+          <div className="step-monsters">
+            {changed.map((after) => {
+              const b = before[step.states.indexOf(after)];
+              return (
+                <div key={after.monster} className="step-monster">
+                  <LoadoutIcons loadout={after.loadout} highlight={step.buy} actions={actions && ((id) => actions(id, after.monster))} />
+                  <div className="step-monster-info">
+                    <MonsterLink monsterKey={after.monster} />
+                    <span className="muted">
+                      {after.family && <span className={`style-dot family-${after.family}`} aria-hidden />}
+                      {b.family === after.family ? styleText(after) : `${styleText(b)} to ${styleText(after)}`}
+                    </span>
+                    <span className="step-dps">
+                      {`${formatDps(b.score)} → ${formatDps(after.score)} DPS `}
+                      {b.score > 0 && <span className="up">{formatPercent(after.score / b.score - 1)}</span>}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          {same.length > 0 && (
+            <p className="hint">
+              {'No faster at '}
+              {same.map((after, i) => (
+                <Fragment key={after.monster}>
+                  {i > 0 && ', '}
+                  <MonsterLink monsterKey={after.monster} />
+                </Fragment>
+              ))}
+            </p>
+          )}
+        </>
+      );
+    })()}
+    <div className="step-footer">
+      <div className="step-notes">
+        {step.requiredFor && <ItemLinks ids={step.buy} />}
+        {step.consumed.length > 0 && (
+          <div className="row">
+            <span className="hint">Uses up your</span>
+            <ItemLinks ids={step.consumed} />
+          </div>
+        )}
+        {step.sell.length > 0 && (
+          <div className="row">
+            <span className="hint">Sell, as nothing on your path uses them any more:</span>
+            <ItemLinks ids={step.sell} />
+          </div>
+        )}
       </div>
-    )}
-    {step.sell.length > 0 && (
-      <div className="row">
-        <span className="hint">Sell, as nothing on your path uses them any more:</span>
-        <ItemLinks ids={step.sell} />
-      </div>
-    )}
-    <div className="row">
-      <ItemLinks ids={step.buy} />
       {!step.requiredFor && <button type="button" className="quiet" onClick={onBlock}>{step.buy.length > 1 ? 'Block these everywhere' : 'Block everywhere'}</button>}
     </div>
   </div>
 );
 
 export const PathView = ({
-  path, budgetM, onBudgetM, within, sell, onSell, stale, runBlocker, onRun, refining, durationMs, onBlock,
+  path, budgetM, onBudgetM, within, sell, onSell, stale, runBlocker, onRun, refining, durationMs, onBlock, actions,
 }: Props) => {
   const [open, setOpen] = useState<number | null>(null);
   const reached = within > 0 ? path.steps[within - 1] : null;
@@ -267,6 +277,7 @@ export const PathView = ({
                   step={step}
                   before={before}
                   onBlock={() => onBlock(step.buy)}
+                  actions={actions}
                 />
               )}
             </li>,
