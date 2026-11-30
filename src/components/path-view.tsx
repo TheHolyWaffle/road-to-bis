@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { monsterLabel } from '../engine/build-player';
+import { bundleReason } from '../engine/bundle-reason';
 import { itemById } from '../engine/items';
 import {
   type EncounterState, killSeconds, type Path, type PathStep, statesAfter,
@@ -241,8 +242,7 @@ export const PathView = ({
                     <small className="together-note">
                       Only pays off together
                       <InfoTip label="only pays off together">
-                        None of these is faster than what you have on its own, e.g. a Masori piece breaks your void set
-                        bonus until the rest of the set (or a new weapon) makes up for it.
+                        {bundleReason(before, step) ?? 'None of these is faster than what you have on its own, only together.'}
                       </InfoTip>
                     </small>
                   )}

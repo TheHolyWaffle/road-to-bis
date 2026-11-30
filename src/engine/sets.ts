@@ -5,18 +5,24 @@ export interface GearSet {
   families: Family[];
   /** One entry per piece; each lists acceptable alternatives, best first. */
   pieces: string[][];
+  /** For armour whose bonus needs one of these weapons, which the optimizer leaves to the per-slot search. */
+  weapon?: string[];
+  /** For sets that add an effect beyond the pieces' stats when worn whole, the bonus's name. */
+  bonus?: string;
 }
 
 const voidSet = (helm: string, family: Family): GearSet => ({
   name: `Elite void (${family})`,
   families: [family],
   pieces: [[helm], ['Elite void top', 'Void knight top'], ['Elite void robe', 'Void knight robe'], ['Void knight gloves']],
+  bonus: 'Void',
 });
 
 const moonSet = (moon: string, weapon: string, family: Family): GearSet => ({
   name: `${moon} Moon armour`,
   families: [family],
   pieces: [[`${moon} Moon helm`], [`${moon} Moon chestplate`], [`${moon} Moon tassets`], [weapon]],
+  bonus: `${moon} Moon`,
 });
 
 const armourSet = (name: string, family: Family, pieces: string[]): GearSet => ({
@@ -32,10 +38,22 @@ export const GEAR_SETS: GearSet[] = [
   voidSet('Void melee helm', 'melee'),
   voidSet('Void ranger helm', 'ranged'),
   voidSet('Void mage helm', 'magic'),
-  { name: "Inquisitor's armour", families: ['melee'], pieces: [["Inquisitor's great helm"], ["Inquisitor's hauberk"], ["Inquisitor's plateskirt"]] },
-  { name: 'Obsidian armour', families: ['melee'], pieces: [['Obsidian helmet'], ['Obsidian platebody'], ['Obsidian platelegs']] },
-  { name: 'Crystal armour', families: ['ranged'], pieces: [['Crystal helm'], ['Crystal body'], ['Crystal legs']] },
-  { name: "Dharok's equipment", families: ['melee'], pieces: [["Dharok's helm"], ["Dharok's platebody"], ["Dharok's platelegs"], ["Dharok's greataxe"]] },
+  { name: "Inquisitor's armour", families: ['melee'], pieces: [["Inquisitor's great helm"], ["Inquisitor's hauberk"], ["Inquisitor's plateskirt"]], bonus: "Inquisitor's" },
+  {
+    name: 'Obsidian armour',
+    families: ['melee'],
+    pieces: [['Obsidian helmet'], ['Obsidian platebody'], ['Obsidian platelegs']],
+    weapon: ['Tzhaar-ket-om (t)', 'Tzhaar-ket-om', 'Toktz-xil-ak', 'Toktz-xil-ek', 'Tzhaar-ket-em', 'Toktz-mej-tal'],
+    bonus: 'Obsidian',
+  },
+  {
+    name: 'Crystal armour',
+    families: ['ranged'],
+    pieces: [['Crystal helm'], ['Crystal body'], ['Crystal legs']],
+    weapon: ['Bow of Faerdhinen (c)', 'Bow of Faerdhinen', 'Crystal bow'],
+    bonus: 'Crystal',
+  },
+  { name: "Dharok's equipment", families: ['melee'], pieces: [["Dharok's helm"], ["Dharok's platebody"], ["Dharok's platelegs"], ["Dharok's greataxe"]], bonus: "Dharok's" },
   moonSet('Blood', 'Dual macuahuitl', 'melee'),
   moonSet('Eclipse', 'Eclipse atlatl', 'ranged'),
   moonSet('Blue', 'Blue Moon spear', 'magic'),
