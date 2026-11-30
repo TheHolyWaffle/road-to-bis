@@ -1,14 +1,19 @@
-import type { SearchContext, Task, TaskResult } from './task-runner';
+import type { OnProgress, SearchContext, Task, TaskResult } from './task-runner';
 import type { WorkerRequest } from './calc-worker';
 
 interface Pending {
   task: Task;
   resolve: (r: TaskResult) => void;
   reject: (e: Error) => void;
+  onProgress?: OnProgress;
 }
 
 export class WorkerPool {
   private workers: Worker[] = [];
+
+  get size() {
+    return this.workers.length;
+  }
 
   private idle: Worker[] = [];
 
@@ -23,9 +28,13 @@ export class WorkerPool {
   constructor(ctx: SearchContext, size = Math.max(1, (navigator.hardwareConcurrency || 4) - 1)) {
     for (let i = 0; i < size; i++) {
       const w = new Worker(new URL('./calc-worker.ts', import.meta.url), { type: 'module' });
-      w.onmessage = (e: MessageEvent<{ id: number; result?: TaskResult; error?: string }>) => {
+      w.onmessage = (e: MessageEvent<{ id: number; result?: TaskResult; error?: string; progress?: number }>) => {
         if (this.closed) return;
         const pending = this.inFlight.get(e.data.id)!;
+        if (e.data.progress !== undefined) {
+          pending.onProgress?.(e.data.progress);
+          return;
+        }
         this.inFlight.delete(e.data.id);
         if (e.data.error) pending.reject(new Error(e.data.error));
         else pending.resolve(e.data.result!);
@@ -44,13 +53,13 @@ export class WorkerPool {
     }
   }
 
-  run = (task: Task): Promise<TaskResult> => new Promise((resolve, reject) => {
+  run = (task: Task, onProgress?: OnProgress): Promise<TaskResult> => new Promise((resolve, reject) => {
     if (this.closed) {
       reject(new Error('Search cancelled'));
       return;
     }
     this.queue.push({
-      id: this.nextId++, task, resolve, reject,
+      id: this.nextId++, task, resolve, reject, onProgress,
     });
     this.pump();
   });
@@ -60,6 +69,7 @@ export class WorkerPool {
       const w = this.idle.pop()!;
       const job = this.queue.shift()!;
       this.inFlight.set(job.id, job);
+      job.onProgress?.(0);
       w.postMessage({ type: 'task', id: job.id, task: job.task } satisfies WorkerRequest);
     }
   }

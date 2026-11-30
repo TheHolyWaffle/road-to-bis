@@ -60,16 +60,27 @@ export interface JointTask {
 
 export type Task = FrontierTask | CrossTask | JointTask;
 
-export type TaskResult =
-  | { kind: 'frontier'; result: Frontier; calcs: number }
-  | { kind: 'cross'; result: FrontierPoint[]; calcs: number }
-  | { kind: 'joint'; result: number[][]; calcs: number };
+/** Reports how much of a task is done, from 0 to 1. */
+export type OnProgress = (fraction: number) => void;
+
+type Outcome =
+  | { kind: 'frontier'; result: Frontier }
+  | { kind: 'cross'; result: FrontierPoint[] }
+  | { kind: 'joint'; result: number[][] };
+
+export type TaskResult = Outcome & { calcs: number; ms: number };
 
 /**
  * Score given up per gp, as a fraction of the best-in-slot score per 10M gp. Each finds the best loadout for that
  * exchange rate, from "only if it's nearly free" to "anything that helps at all".
  */
 const RATES = Array.from({ length: 16 }, (_, i) => 2 ** (1 - i));
+
+/**
+ * A cost curve's usual time shares: best in slot and your own best, the sweep over rates, then the build orders.
+ * Reporting what was found takes the rest, though at some monsters it takes most of the time.
+ */
+const FRONTIER_SHARES = [0.1, 0.45, 0.3];
 
 const NO_LOADOUT: OptimizedLoadout = { loadout: null, dps: 0 };
 
@@ -238,18 +249,20 @@ export const createTaskRunner = (ctx: SearchContext) => {
   /** Whether `score` beats `than` by more than rounding. */
   const beats = (score: number, than: number) => score > than * (1 + 1e-6) + 1e-9;
 
-  const frontier = (task: FrontierTask, ev: Evaluator): Frontier => {
+  const frontier = (task: FrontierTask, ev: Evaluator, progress: OnProgress): Frontier => {
+    const started = performance.now();
     const all = fullPool(task.family, task.monster);
     const baseline = optimize(ownedPool(task.family, task.monster), ev);
     const bis = best(optimize(all, ev), baseline && optimize(all, ev, { start: baseline.state }));
     if (!bis) return { baseline: NO_LOADOUT, points: [] };
+    progress(FRONTIER_SHARES[0]);
 
     // Sweeping from stingy to generous, each search starts from the previous answer and from what you own, since
     // slot-by-slot ascent only finds a local optimum.
     const found: LoadoutState[] = [];
     let prev = baseline?.state ?? bis.state;
     const cost = netCost(baseline?.state ?? null);
-    for (const rate of RATES) {
+    for (const [i, rate] of RATES.entries()) {
       const scorer = new Penalized(ev, cost, (bis.score * rate) / 1e7);
       const starts = new Set([prev, baseline?.state, bis.state].filter(isDefined));
       const s = best(...[...starts].map((start) => optimize(all, scorer, { start })));
@@ -257,6 +270,7 @@ export const createTaskRunner = (ctx: SearchContext) => {
         found.push(s.state);
         prev = s.state;
       }
+      progress(FRONTIER_SHARES[0] + (FRONTIER_SHARES[1] * (i + 1)) / RATES.length);
     }
     found.push(bis.state);
 
@@ -273,23 +287,38 @@ export const createTaskRunner = (ctx: SearchContext) => {
 
     const memo = new Map<string, Scored | null>();
     const steps = new Map<string, Scored>();
-    for (const s of curve) {
+    for (const [i, s] of curve.entries()) {
       for (const b of buildOrders(task.family, task.monster, ev, baseline?.state ?? null, s, memo)) steps.set(JSON.stringify(toRef(b.state)), b);
+      progress(FRONTIER_SHARES[0] + FRONTIER_SHARES[1] + (FRONTIER_SHARES[2] * (i + 1)) / curve.length);
     }
+
+    const own = baseline ? { loadout: toRef(baseline.state), ...ev.report(baseline.state) } : NO_LOADOUT;
+    // Reporting can simulate whole kills for each loadout, so the time left is judged by how long each has taken.
+    const reportFrom = performance.now();
+    const toReport = [...curve, ...[...steps.values()].filter((b) => b.score > (baseline?.score ?? 0))];
+    const reported = toReport.map((s, i) => {
+      const p = point(ev, s.state);
+      const now = performance.now();
+      const elapsed = now - started;
+      const left = ((now - reportFrom) / (i + 1)) * (toReport.length - i - 1);
+      progress(elapsed / (elapsed + left));
+      return p;
+    });
     return {
-      baseline: baseline ? { loadout: toRef(baseline.state), ...ev.report(baseline.state) } : NO_LOADOUT,
-      points: curve.map((s) => point(ev, s.state)),
-      alternatives: [...steps.values()].filter((b) => b.score > (baseline?.score ?? 0)).map((b) => point(ev, b.state)),
+      baseline: own,
+      points: reported.slice(0, curve.length),
+      alternatives: reported.slice(curve.length),
     };
   };
 
-  const cross = (task: CrossTask, ev: Evaluator): FrontierPoint[] => {
+  const cross = (task: CrossTask, ev: Evaluator, progress: OnProgress): FrontierPoint[] => {
     const baseline = task.baseline ? fromRef(task.baseline, ownedPool(task.family, task.monster)) : null;
     const baseScore = baseline ? ev.score(baseline) : 0;
     const seen = new Set<string>();
     const points: FrontierPoint[] = [];
-    for (const ids of task.itemSets) {
+    for (const [i, ids] of task.itemSets.entries()) {
       const s = bestUsing(task.family, task.monster, ev, baseline, ids.map(itemById).filter(isDefined), baseline ? [baseline] : []);
+      progress((i + 1) / task.itemSets.length);
       if (!s || !beats(s.score, baseScore)) continue;
       const key = JSON.stringify(toRef(s.state));
       if (seen.has(key)) continue;
@@ -303,7 +332,7 @@ export const createTaskRunner = (ctx: SearchContext) => {
    * Greedily buys whatever adds the most weighted score across all the monsters, less a gp penalty swept from stingy to
    * generous as on a cost curve. Returns what's held after every purchase, for the cross checks to value everywhere.
    */
-  const joint = (task: JointTask): number[][] => {
+  const joint = (task: JointTask, progress: OnProgress): number[][] => {
     const { family } = task;
     const members = task.members.map((m) => {
       const ev = evaluator(m.monster, family);
@@ -363,7 +392,7 @@ export const createTaskRunner = (ctx: SearchContext) => {
       return fullMemo.get(key)!;
     };
 
-    for (const rate of RATES) {
+    for (const [i, rate] of RATES.entries()) {
       const lambda = (task.scale * rate) / 1e7;
       for (let n = 0; n < JOINT_MAX_STEPS; n++) {
         const held = new Set(chosen.map((p) => p.id));
@@ -391,17 +420,23 @@ export const createTaskRunner = (ctx: SearchContext) => {
         chosen = [...chosen, ...pick.extra].filter((p) => worn.has(p.id));
         found.set(keyOf(chosen), chosen.map((p) => p.id));
       }
+      progress((i + 1) / RATES.length);
     }
     return [...found.values()];
   };
 
-  return (task: Task): TaskResult => {
-    const calcsBefore = totalCalcs();
-    const calcs = () => totalCalcs() - calcsBefore;
+  const outcome = (task: Task, progress: OnProgress): Outcome => {
     switch (task.kind) {
-      case 'frontier': return { kind: 'frontier', result: frontier(task, evaluator(task.monster, task.family)), calcs: calcs() };
-      case 'cross': return { kind: 'cross', result: cross(task, evaluator(task.monster, task.family)), calcs: calcs() };
-      case 'joint': return { kind: 'joint', result: joint(task), calcs: calcs() };
+      case 'frontier': return { kind: 'frontier', result: frontier(task, evaluator(task.monster, task.family), progress) };
+      case 'cross': return { kind: 'cross', result: cross(task, evaluator(task.monster, task.family), progress) };
+      case 'joint': return { kind: 'joint', result: joint(task, progress) };
     }
+  };
+
+  return (task: Task, progress: OnProgress = () => {}): TaskResult => {
+    const calcsBefore = totalCalcs();
+    const start = performance.now();
+    const o = outcome(task, progress);
+    return { ...o, calcs: totalCalcs() - calcsBefore, ms: performance.now() - start };
   };
 };
