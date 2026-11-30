@@ -329,7 +329,7 @@ button.link {
 .toggle.family-ranged[aria-pressed='true'] { background: var(--ranged); border-color: var(--ranged); }
 .toggle.family-magic[aria-pressed='true'] { background: var(--magic); border-color: var(--magic); }
 
-/* Budget */
+/* Search */
 
 .unit { color: var(--muted); font-size: 0.85rem; }
 
@@ -500,7 +500,6 @@ tbody th { font-weight: 500; }
   .app { padding: 20px 16px 48px; }
   .masthead h1 { font-size: 1.9rem; }
   .boosts { grid-template-columns: minmax(0, 1fr); }
-  .budget label { grid-template-columns: 1fr 6em auto; }
   .upgrade-row {
     grid-template-columns: 2.4rem 40px minmax(0, 1fr) auto;
     grid-template-areas: 'rank icon name cost' 'rank icon value value';

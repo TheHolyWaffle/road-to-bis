@@ -154,7 +154,7 @@ export const App = () => {
     [ownedIds, settings, monsters, candidates, sell],
   );
 
-  const canRun = (() => {
+  const runBlocker = (() => {
     if (prices.status === 'loading') return 'Loading GE prices…';
     if (prices.status === 'error') return prices.message;
     if (!ownedIds.length) return 'Add your gear first.';
@@ -304,14 +304,16 @@ export const App = () => {
           <StatsStep settings={settings} onSettings={setSettings} rsn={rsn} onRsn={setRsn} />
           <MonstersStep monsters={monsters} onMonsters={setMonsters} />
           <BudgetStep
+            budgetM={budgetM}
+            onBudgetM={setBudgetM}
             options={options}
             onOptions={setOptions}
-            canRun={canRun}
+            runBlocker={runBlocker}
             running={running}
             onRun={startSearch}
             onCancel={cancel}
           />
-          {candidates && !canRun && (
+          {candidates && !runBlocker && (
             <p className="hint">{`${plural(candidates.length, 'item')} you could get, across ${plural(monsters.length, 'monster')}.`}</p>
           )}
           {error && <p className="error">{error}</p>}
@@ -334,6 +336,8 @@ export const App = () => {
                 sell={sell}
                 onSell={setSell}
                 stale={!running && run.signature !== signature}
+                runBlocker={runBlocker}
+                onRun={startSearch}
                 refining={refining}
                 durationMs={run.durationMs}
                 onBought={(step) => {
