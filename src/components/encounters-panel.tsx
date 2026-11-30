@@ -3,7 +3,7 @@ import { type EncounterState, killSeconds, type Path } from '../engine/path';
 import { FAMILY_LABEL, type Slot } from '../engine/types';
 import { formatDps, formatPercent, formatSeconds } from '../lib/format';
 import { InfoTip } from './info-tip';
-import { LoadoutIcons } from './loadout-icons';
+import { type ItemAction, LoadoutIcons } from './loadout-icons';
 import { MonsterLink } from './monster-link';
 
 interface Props {
@@ -12,6 +12,8 @@ interface Props {
   atBudget: EncounterState[] | null;
   /** Required items you don't own yet, which the setups now are planned as if you wore. */
   missing: number[];
+  /** What an item's menu offers at a monster, besides its wiki page. */
+  actions?: (id: number, monster: string) => ItemAction[];
 }
 
 const Up = ({ from, to }: { from: number; to: number }) => (
@@ -19,7 +21,9 @@ const Up = ({ from, to }: { from: number; to: number }) => (
 );
 
 /** One monster's setups side by side; pointing at a slot in one shows that slot in all of them. */
-const Comparison = ({ columns, i, missing }: { columns: [string, EncounterState[]][]; i: number; missing: number[] }) => {
+const Comparison = ({
+  columns, i, missing, actions,
+}: { columns: [string, EncounterState[]][]; i: number; missing: number[]; actions: Props['actions'] }) => {
   const [focus, setFocus] = useState<Slot | null>(null);
   const now = columns[0][1][i];
   return (
@@ -38,7 +42,15 @@ const Comparison = ({ columns, i, missing }: { columns: [string, EncounterState[
                 </>
               ) : <span className="muted">–</span>}
             </div>
-            {s.family && <LoadoutIcons loadout={s.loadout} missing={c === 0 ? missing : []} focus={focus} onFocus={setFocus} />}
+            {s.family && (
+              <LoadoutIcons
+                loadout={s.loadout}
+                missing={c === 0 ? missing : []}
+                focus={focus}
+                onFocus={setFocus}
+                actions={actions && ((id) => actions(id, s.monster))}
+              />
+            )}
           </div>
         );
       })}
@@ -46,7 +58,9 @@ const Comparison = ({ columns, i, missing }: { columns: [string, EncounterState[
   );
 };
 
-export const EncountersPanel = ({ path, atBudget, missing }: Props) => {
+export const EncountersPanel = ({
+  path, atBudget, missing, actions,
+}: Props) => {
   const { start, bis } = path;
   const columns: [string, EncounterState[]][] = [['Now', start], ...(atBudget ? [['With budget', atBudget] as [string, EncounterState[]]] : []), ['Best in slot', bis]];
   const seconds = columns.map(([, states]) => killSeconds(path, states));
@@ -54,7 +68,7 @@ export const EncountersPanel = ({ path, atBudget, missing }: Props) => {
   const monster = (i: number, phase: boolean) => (
     <div key={start[i].monster} className={phase ? 'setup-monster is-phase' : 'setup-monster'}>
       <h3><MonsterLink monsterKey={start[i].monster} /></h3>
-      <Comparison columns={columns} i={i} missing={missing} />
+      <Comparison columns={columns} i={i} missing={missing} actions={actions} />
     </div>
   );
 
@@ -65,7 +79,8 @@ export const EncountersPanel = ({ path, atBudget, missing }: Props) => {
         <InfoTip label="your setups">
           Your best style, DPS and gear at each monster now, after the steps your budget covers, and with everything on
           the path. Point at an item to compare that slot across them. A fight in phases also shows how long a whole kill
-          takes, adding up each phase&apos;s HP over your DPS there.
+          takes, adding up each phase&apos;s HP over your DPS there. Select an item for its menu, where you can block it
+          at that monster and search again without it.
         </InfoTip>
       </h2>
       {path.encounters.map((e, k) => (e.phases.length === 1 && e.name === start[e.phases[0]].monster

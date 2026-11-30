@@ -11,6 +11,7 @@ import {
   type Fight, FIGHTS, findMonsterKey, type MonsterRef, PRESETS, type Raid, RAIDS, raidByKey, taskOnly,
 } from '../lib/monster-presets';
 import { InfoTip } from './info-tip';
+import { BlockedGear } from './blocked-gear';
 import { MonsterLink } from './monster-link';
 import { RequiredGear } from './required-gear';
 import { SearchPicker } from './search-picker';
@@ -133,7 +134,10 @@ export const MonstersStep = ({ monsters, onMonsters }: Props) => {
             )}
           </div>
           {!inFight && (
-            <RequiredGear required={spec.required} onRequired={(required) => update(spec.key, { required })} label={monsterLabel(spec.key)} />
+            <>
+              <RequiredGear required={spec.required} onRequired={(required) => update(spec.key, { required })} label={monsterLabel(spec.key)} />
+              <BlockedGear blocked={spec.blocked} onBlocked={(blocked) => update(spec.key, { blocked })} label={monsterLabel(spec.key)} />
+            </>
           )}
         </div>
         <button type="button" className="icon-button" aria-label={`Remove ${monsterLabel(spec.key)}`} onClick={() => onMonsters(monsters.filter((x) => x.key !== spec.key))}>×</button>
@@ -196,6 +200,14 @@ export const MonstersStep = ({ monsters, onMonsters }: Props) => {
             </InfoTip>
           </span>
           <span>
+            Blocked gear
+            <InfoTip label="blocked gear">
+              Gear no setup at this monster may use, even if you own it, like a weapon you&apos;d rather not bring. Required
+              gear is used anyway. You can also block an item from the menu on it under Your setups. A fight&apos;s blocked
+              gear counts for all its phases.
+            </InfoTip>
+          </span>
+          <span>
             On slayer task
             <InfoTip label="on slayer task">
               Whether you fight this monster on a slayer task, which turns on the slayer helmet and black mask bonus.
@@ -237,6 +249,11 @@ export const MonstersStep = ({ monsters, onMonsters }: Props) => {
               <RequiredGear
                 required={group.specs[0].required}
                 onRequired={(required) => updateFight(encounter, { required })}
+                label={encounter}
+              />
+              <BlockedGear
+                blocked={group.specs[0].blocked}
+                onBlocked={(blocked) => updateFight(encounter, { blocked })}
                 label={encounter}
               />
               <ul className="monster-list">{group.specs.map((spec) => row(spec, true))}</ul>

@@ -6,7 +6,7 @@ import {
   type Requirements, type Scored, toRef, wearing,
 } from './optimizer';
 import {
-  type CombatSettings, type Family, type Frontier, type FrontierPoint, GEAR_SLOTS, type LoadoutRef, type MonsterSpec,
+  blockedIds, type CombatSettings, type Family, type Frontier, type FrontierPoint, GEAR_SLOTS, type LoadoutRef, type MonsterSpec,
   type OptimizedLoadout,
 } from './types';
 
@@ -92,15 +92,20 @@ export const createTaskRunner = (ctx: SearchContext) => {
       .map(([slot, ids]) => [slot, ids.map(itemById).filter(isDefined)])
       .filter(([, pieces]) => pieces.length),
   )]));
-  /** Monsters with the same requirements share pools. */
-  const requirementKeys = new Map(ctx.monsters.map((m) => [m.key, JSON.stringify(m.required ?? {})]));
-  const requirementKey = (monster?: string) => requirementKeys.get(monster ?? '') ?? '{}';
+  const blocks = new Map(ctx.monsters.map((m) => [m.key, new Set(blockedIds(m))]));
+  const blockKeys = new Map(ctx.monsters.map((m) => [m.key, [...blocks.get(m.key)!].sort().join(',')]));
+  /** Monsters with the same required and blocked gear share pools. */
+  const requirementKeys = new Map(ctx.monsters.map((m) => [
+    m.key,
+    m.required || blockKeys.get(m.key) ? JSON.stringify([m.required ?? {}, blockKeys.get(m.key)]) : '',
+  ]));
+  const requirementKey = (monster?: string) => requirementKeys.get(monster ?? '') ?? '';
   const ownedIds = new Set(ctx.ownedIds);
   const ownedRequired = new Map([...requirements].map(([key, r]) => [key, Object.values(r).flat().filter((p) => ownedIds.has(p.id))]));
   const pools = new Map<string, Pool>();
   const pool = (key: string, f: Family, items: () => EquipmentPiece[], monster?: string) => {
     const k = `${key}|${f}|${requirementKey(monster)}`;
-    if (!pools.has(k)) pools.set(k, buildPool(items(), f, ctx.settings, costOf, requirements.get(monster ?? '')));
+    if (!pools.has(k)) pools.set(k, buildPool(items(), f, ctx.settings, costOf, requirements.get(monster ?? ''), blocks.get(monster ?? '')));
     return pools.get(k)!;
   };
   const monsters = new Map<string, Monster>();
@@ -120,6 +125,14 @@ export const createTaskRunner = (ctx: SearchContext) => {
   };
   const totalCalcs = () => [...evaluators.values()].reduce((sum, ev) => sum + ev.calcs, 0);
   const ownedPool = (f: Family, monster?: string) => pool('owned', f, () => owned, monster);
+  /** Everything owned that isn't blocked at the monster, whatever it requires. */
+  const unblockedOwnedPool = (f: Family, monster: string) => {
+    const blocked = blockKeys.get(monster);
+    if (!blocked) return ownedPool(f);
+    const k = `owned-unblocked|${f}|${blocked}`;
+    if (!pools.has(k)) pools.set(k, buildPool(owned, f, ctx.settings, costOf, {}, blocks.get(monster)));
+    return pools.get(k)!;
+  };
   const fullPool = (f: Family, monster?: string) => pool('all', f, () => [...owned, ...candidates], monster);
 
   /** Items in the loadout that cost something, so leaving out free ones like imbues you can do anyway. */
@@ -131,14 +144,15 @@ export const createTaskRunner = (ctx: SearchContext) => {
   /** The best loadout using only what you own plus `items`, searched from `starts` and from your baseline. */
   const poolWith = (family: Family, monster: string, items: EquipmentPiece[]) => {
     // Owned items another owned item beats stay beaten, so the owned pool's survivors stand in for everything owned,
-    // except the required items it may have beaten.
-    const { weapons, armour, ammo } = ownedPool(family);
+    // except the required items it may have beaten. Blocked items beat nothing, so that pool leaves them out too.
+    const { weapons, armour, ammo } = unblockedOwnedPool(family, monster);
     return buildPool(
       [...weapons, ...Object.values(armour).flat(), ...ammo, ...ownedRequired.get(monster) ?? [], ...items],
       family,
       ctx.settings,
       costOf,
       requirements.get(monster),
+      blocks.get(monster),
     );
   };
   const bestUsing = (

@@ -21,12 +21,12 @@ import wikiRevision from './data/wiki-revision.json';
 import { type Progress, runSearch, type SearchOutput } from './engine/search';
 import type { SearchContext } from './engine/task-runner';
 import {
-  type CombatSettings, FAMILIES, type MonsterSpec, requiredIds,
+  blockedIds, type CombatSettings, FAMILIES, type MonsterSpec, requiredIds,
 } from './engine/types';
 import { maxedSkills } from './engine/empty-player';
 import { WorkerPool } from './engine/worker-pool';
 import { itemById } from './engine/items';
-import { monsterByKey } from './engine/build-player';
+import { monsterByKey, monsterLabel } from './engine/build-player';
 import { parseBank } from './lib/bank';
 import { formatDay, formatMinute, plural } from './lib/format';
 import { raidByKey } from './lib/monster-presets';
@@ -138,6 +138,7 @@ export const App = () => {
   const required = useMemo(() => new Set(monsters.flatMap((m) => requiredIds(m.required))), [monsters]);
   // A monster demanding an item overrides not suggesting it.
   const excluded = useMemo(() => new Set(excludedIds.filter((id) => !required.has(id))), [excludedIds, required]);
+  const blocked = useMemo(() => new Set(monsters.flatMap(blockedIds)), [monsters]);
   const toGet = useMemo(() => (prices.status === 'ready'
     ? requiredPurchases(monsters.flatMap((m) => m.required ?? []), ownedIds, prices.index, ownedQuantities)
     : []), [prices, monsters, ownedIds, ownedQuantities]);
@@ -145,13 +146,13 @@ export const App = () => {
   const plannedIds = useMemo(() => [...ownedIds, ...toGet.map(([id]) => id)], [ownedIds, toGet]);
   const candidates = useMemo(() => (prices.status === 'ready'
     ? buildCandidates(plannedIds, prices.index, {
-      families, excluded, ownedQuantities, includeEarned: options.includeEarned, required,
+      families, excluded, ownedQuantities, includeEarned: options.includeEarned, required, blocked,
     })
-    : null), [prices, plannedIds, families, excluded, ownedQuantities, options.includeEarned, required]);
+    : null), [prices, plannedIds, families, excluded, ownedQuantities, options.includeEarned, required, blocked]);
 
   // Monster weights only affect the path, so changing them rebuilds it without a new search.
   const signature = useMemo(
-    () => JSON.stringify([ownedIds, settings, monsters.map((m) => [m.key, m.families, m.onTask, m.scaling, m.required]), candidates?.map((u) => u.key), sell]),
+    () => JSON.stringify([ownedIds, settings, monsters.map((m) => [m.key, m.families, m.onTask, m.scaling, m.required, blockedIds(m)]), candidates?.map((u) => u.key), sell]),
     [ownedIds, settings, monsters, candidates, sell],
   );
 
@@ -206,6 +207,30 @@ export const App = () => {
     } finally {
       if (poolRef.current === pool) cancel();
     }
+  };
+
+  // Searching again waits for the render that blocks the item, so the search runs without it.
+  const [searchAgain, setSearchAgain] = useState(false);
+  useEffect(() => {
+    if (!searchAgain) return;
+    setSearchAgain(false);
+    if (!runBlocker) startSearch();
+  }, [searchAgain]);
+
+  const canBlock = (m: MonsterSpec, id: number) => !requiredIds(m.required).includes(id) && !m.blocked?.includes(id);
+  const block = (id: number, at: (m: MonsterSpec) => boolean) => {
+    setMonsters(monsters.map((m) => (at(m) && canBlock(m, id) ? { ...m, blocked: [...m.blocked ?? [], id] } : m)));
+    setSearchAgain(true);
+  };
+  /** Blocking at a phase blocks at its whole fight. */
+  const itemActions = (id: number, key: string) => {
+    const spec = monsters.find((m) => m.key === key);
+    if (!spec || !canBlock(spec, id)) return [];
+    const here = (m: MonsterSpec) => (spec.encounter ? m.encounter === spec.encounter : m.key === key);
+    return [
+      { label: `Block at ${spec.encounter ?? monsterLabel(key)}`, onSelect: () => block(id, here) },
+      ...(monsters.some((m) => !here(m) && canBlock(m, id)) ? [{ label: 'Block at every monster', onSelect: () => block(id, () => true) }] : []),
+    ];
   };
 
   const cancel = () => {
@@ -328,6 +353,7 @@ export const App = () => {
                 path={path}
                 missing={run.required.map(([id]) => id)}
                 atBudget={budgetM === null ? null : statesAfter(path, within)}
+                actions={itemActions}
               />
               <PathView
                 path={path}
