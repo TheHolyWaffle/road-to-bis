@@ -350,7 +350,10 @@ export const App = () => {
   const path = pathInput ? planned?.path ?? null : null;
   const refining = !!pathInput && failedPath !== pathInput && !(planned?.input === pathInput && planned.refined);
 
-  const within = path ? stepsWithin(path, budget) : 0;
+  // The path shown keeps the budget it was planned for until the new budget's plan is ready, so it changes in one go.
+  const shownBudget = planned && path ? planned.input.budget ?? null : budget;
+  const updating = !!path && shownBudget !== budget;
+  const within = path ? stepsWithin(path, shownBudget) : 0;
 
   return (
     <div className="app">
@@ -394,14 +397,14 @@ export const App = () => {
           {error && <p className="error">{error}</p>}
         </div>
 
-        <main className="output" ref={outputRef}>
+        <main className={updating ? 'output is-updating' : 'output'} ref={outputRef}>
           {running && <ProgressPanel key={startedAt} progress={progress} startedAt={startedAt} onCancel={cancel} />}
           {run && path ? (
             <>
               <EncountersPanel
                 path={path}
                 missing={run.required.map(([id]) => id)}
-                atBudget={budgetM === null ? null : statesAfter(path, within)}
+                atBudget={shownBudget === null ? null : statesAfter(path, within)}
                 actions={itemActions}
               />
               <PathView
@@ -409,6 +412,8 @@ export const App = () => {
                 budgetM={budgetM}
                 onBudgetM={setBudgetM}
                 within={within}
+                shownBudget={shownBudget}
+                updating={updating}
                 curve={curveNow}
                 sell={sell}
                 onSell={setSell}

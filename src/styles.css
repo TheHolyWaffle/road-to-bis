@@ -110,6 +110,26 @@ h1, h2, h3 { margin: 0; line-height: 1.15; }
 /* Keeps its space, so text toggling on and off doesn't move what follows. */
 .invisible { visibility: hidden; }
 
+.planning { margin-left: 0.3em; }
+.planning::before {
+  content: '';
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  margin-right: 0.4em;
+  vertical-align: -0.1em;
+  border: 2px solid var(--line);
+  border-top-color: var(--gold);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .planning::before { animation-duration: 3s; } }
+
+/* The last plan stays up, faded, while the new budget's plan is on its way. */
+.output .upgrade-list, .output .setups { transition: opacity 0.15s; }
+.output.is-updating .upgrade-list, .output.is-updating .setups { opacity: 0.5; transition-delay: 0.1s; }
+
 .colophon { margin-top: 2rem; color: var(--muted); font-size: 0.8rem; text-align: center; }
 
 .feedback {
