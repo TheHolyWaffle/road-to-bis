@@ -109,6 +109,14 @@ h1, h2, h3 { margin: 0; line-height: 1.15; }
 
 /* Keeps its space, so text toggling on and off doesn't move what follows. */
 .invisible { visibility: hidden; }
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 
 .planning { margin-left: 0.3em; }
 .planning::before {

@@ -109,6 +109,9 @@ const GE_TAX_CAP = 5_000_000;
 export const afterTax = (price: number) => price - Math.min(Math.floor(price * GE_TAX), GE_TAX_CAP);
 
 export const EPS = 1e-9;
+
+/** How widely the refined path searches; see `PathInput.beam`. */
+export const BEAM = { width: 4, branching: 4 };
 /**
  * A phase you can't damage yet counts as taking this many times as long as it would in best in slot, which keeps the
  * fight's kill time finite.

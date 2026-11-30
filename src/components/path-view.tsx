@@ -198,7 +198,7 @@ export const PathView = ({
           : 'Your gear is already the best this search could find.'}
         {shownBudget !== null && ` With ${formatGp(shownBudget).text} gp: ${reached ? `${plural(within, 'step')}, ${formatPercent(reached.gain)} faster.` : 'not enough for the first step.'}`}
         {durationMs !== undefined && ` Search took ${(durationMs / 1000).toFixed(1)}s.`}
-        <span className={refining || updating ? 'planning' : 'planning invisible'}>
+        <span className={refining || updating ? 'planning' : 'planning invisible'} role="status">
           {updating
             ? `Planning for ${budgetM === null ? 'no budget' : `${formatGp(budgetM * 1e6).text} gp`}…`
             : 'Looking for a better order…'}

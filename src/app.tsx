@@ -13,10 +13,10 @@ import {
 } from './engine/candidates';
 import { Potion } from './engine/dps-calc';
 import {
-  afterTax, type BudgetPoint, curveBudgets, type Path, type PathInput, type PathStep, statesAfter, stepsWithin,
+  afterTax, BEAM, type BudgetPoint, curveBudgets, type Path, type PathInput, type PathStep, statesAfter, stepsWithin,
 } from './engine/path';
 import type { CurveReply, CurveRequest } from './engine/curve-worker';
-import { BEAM, type PathReply } from './engine/path-worker';
+import type { PathReply } from './engine/path-worker';
 import { loadPrices, type PriceIndex } from './engine/prices';
 import wikiRevision from './data/wiki-revision.json';
 import { type Progress, runSearch, type SearchOutput } from './engine/search';

@@ -166,8 +166,7 @@ export const BudgetCurve = ({
         <svg
           width={width}
           height={height}
-          role="img"
-          aria-label={`How much faster each budget gets you, from ${formatGp(lo).text} to ${formatGp(hi).text} gp`}
+          aria-hidden
           onPointerMove={(e) => setHover(nearest(e.clientX, e.currentTarget))}
           onPointerLeave={() => setHover(null)}
           onClick={(e) => onBudgetM(toM(curve[nearest(e.clientX, e.currentTarget)].budget))}
@@ -217,6 +216,19 @@ export const BudgetCurve = ({
             {added[hover!].map((id) => <span key={id} className="curve-tooltip-item">{`+ ${itemById(id)!.name}`}</span>)}
           </div>
         )}
+        <table className="visually-hidden">
+          <caption>How much faster each budget gets you</caption>
+          <thead><tr><th scope="col">Budget</th><th scope="col">Faster</th><th scope="col">Adds</th></tr></thead>
+          <tbody>
+            {curve.map((p, i) => (
+              <tr key={p.budget}>
+                <td>{`${formatGp(p.budget).text} gp`}</td>
+                <td>{formatPercent(p.gain)}</td>
+                <td>{added[i].map((id) => itemById(id)!.name).join(', ')}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
         {placed.map(({
           i, left, top, w,
         }) => (
