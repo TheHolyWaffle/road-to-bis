@@ -1,0 +1,18 @@
+src/app.tsx
+  h_7743ecf5462a7a 353-356,400,407,415-416
+src/components/path-view.tsx
+  h_7743ecf5462a7a 26,28-30,162,199,201-205,238-239
+src/styles.css
+  h_7743ecf5462a7a 113-132
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0407bfa8d3f39894cee835110f66c7c0a4077b6b",
+  "prompts": {},
+  "humans": {
+    "h_7743ecf5462a7a": {
+      "author": "bert.degeyter <787914+TheHolyWaffle@users.noreply.github.com>"
+    }
+  }
+}
