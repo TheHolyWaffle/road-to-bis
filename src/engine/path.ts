@@ -478,7 +478,7 @@ const planner = (input: PathInput) => {
    */
   const bestWithin = (rest: number, floor?: BudgetPoint) => {
     let top = planWithin(rest);
-    if (floor && floor.spent - upfront <= rest && floor.gain > top.gain + EPS) top = replay(floor.steps) ?? top;
+    if (floor && floor.budget - upfront <= rest && floor.gain > top.gain + EPS) top = replay(floor.steps) ?? top;
     const every = forEveryBudget();
     const n = stepsWithin({ steps: every }, rest);
     const general = n ? every[n - 1] : null;

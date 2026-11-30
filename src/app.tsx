@@ -89,7 +89,7 @@ export const App = () => {
   const [options, setOptions] = usePersisted('search-options', DEFAULT_OPTIONS);
   const [budgetM, setBudgetM] = usePersisted<number | null>('budget-m', null);
   const [sell, setSell] = usePersisted('sell-replaced', true);
-  const budget = budgetM === null ? null : budgetM * 1e6;
+  const budget = budgetM === null ? null : Math.round(budgetM * 1e6);
   // Planning for a budget takes seconds, so it waits for typing to stop.
   const [plannedBudget, setPlannedBudget] = useState(budget);
   useEffect(() => {
@@ -290,15 +290,24 @@ export const App = () => {
     let left = size;
     const workers = Array.from({ length: size }, (_, k) => {
       const worker = new Worker(new URL('./engine/curve-worker.ts', import.meta.url), { type: 'module' });
+      let finished = false;
+      const finish = () => {
+        if (finished) return;
+        finished = true;
+        worker.terminate();
+        left -= 1;
+        if (!left) setCurve((c) => c && (c.input === everyKnown.input ? { ...c, done: true } : c));
+      };
       worker.onmessage = (e: MessageEvent<CurveReply>) => {
         if ('point' in e.data) {
           const { point } = e.data;
-          setCurve((c) => c && { ...c, points: [...c.points, point] });
-        } else {
-          worker.terminate();
-          left -= 1;
-          if (!left) setCurve((c) => c && { ...c, done: true });
-        }
+          setCurve((c) => c && (c.input === everyKnown.input ? { ...c, points: [...c.points, point] } : c));
+        } else finish();
+      };
+      // A worker that dies leaves gaps, like a budget that fails to plan.
+      worker.onerror = (e) => {
+        e.preventDefault();
+        finish();
       };
       // Every worker gets budgets from across the range, so the curve's shape shows early.
       worker.postMessage({ input, budgets: budgets.filter((_, i) => i % size === k) } satisfies CurveRequest);
@@ -355,7 +364,7 @@ export const App = () => {
 
   // The path shown keeps the budget it was planned for until the new budget's plan is ready, so it changes in one go.
   const shownBudget = planned && path ? planned.input.budget ?? null : budget;
-  const updating = !!path && shownBudget !== budget;
+  const updating = !!path && shownBudget !== budget && failedPath !== pathInput;
   const within = path ? stepsWithin(path, shownBudget) : 0;
 
   return (
