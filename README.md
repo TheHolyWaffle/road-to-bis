@@ -23,7 +23,7 @@ upgrading our dependencies or build tools can't break the engine.
 Then:
 
 1. Paste your bank export (the [Bank Memory](https://runelite.net/plugin-hub/show/bank-memory) plugin's `Item id / Item name / Item quantity` format). Worn gear isn't in
-   a bank export, so add it with the search box.
+   a bank export, so bank it before you export.
 2. Set your levels (or look them up by username), prayers, boosts and spellbooks.
 3. Add the monsters you fight, or a preset such as a full raid. Choose the styles you'd use at each monster, its weight
    (how much of your time goes there) and whether you're on a slayer task. Raid bosses also take the party size (CoX, ToB) or

@@ -142,6 +142,14 @@ export const allStats = (piece: EquipmentPiece) => [
   ...Object.values(piece.offensive), piece.bonuses.str, piece.bonuses.ranged_str, piece.bonuses.magic_str,
 ];
 
+/** True when `a` is at least as good as `b` on every given stat. */
+export const geq = (a: number[], b: number[]) => a.every((v, i) => v >= b[i]);
+
+/** Whether `a` can take `b`'s place in any loadout without lowering its DPS. */
+export const standsInFor = (a: EquipmentPiece, b: EquipmentPiece) => a.slot === b.slot && a.speed === b.speed
+  && a.category === b.category && a.isTwoHanded === b.isTwoHanded && !isSpecial(a) && !isSpecial(b)
+  && geq(allStats(a), allStats(b));
+
 /** True when `a` is at least as good as `b` on every given stat and strictly better on one. */
 export const dominates = (a: number[], b: number[]) => {
   let strictly = false;
