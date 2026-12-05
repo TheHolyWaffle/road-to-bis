@@ -1,0 +1,26 @@
+README.md
+  h_7743ecf5462a7a 26
+src/components/bank-step.tsx
+  h_7743ecf5462a7a 51-55
+src/engine/__tests__/path.test.ts
+  h_7743ecf5462a7a 150-203
+src/engine/__tests__/stand-ins.test.ts
+  h_7743ecf5462a7a 1-59
+src/engine/candidates.ts
+  h_7743ecf5462a7a 3
+src/engine/items.ts
+  h_7743ecf5462a7a 145-152
+src/engine/path.ts
+  h_7743ecf5462a7a 3,5,173-208,210-211,227,291-292,303-307,309-311,326-327,331-332,357-360
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e03b5ed9d506853d5c56e0df1f8649f82a568fbd",
+  "prompts": {},
+  "humans": {
+    "h_7743ecf5462a7a": {
+      "author": "bert.degeyter <787914+TheHolyWaffle@users.noreply.github.com>"
+    }
+  }
+}
