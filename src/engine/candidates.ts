@@ -1,6 +1,6 @@
 import { type EquipmentPiece, isDefined } from './dps-calc';
 import {
-  allStats, familyStats, isRelevant, isSpecial, itemById, MINIGAME_ITEM_NAMES, representatives,
+  allStats, familyStats, geq, isRelevant, isSpecial, itemById, MINIGAME_ITEM_NAMES, representatives,
 } from './items';
 import {
   type OwnedQuantities, partCost, priceFor, type PriceIndex, type PriceQuote, UNTRADEABLE_COST,
@@ -19,8 +19,6 @@ export interface CandidateOptions {
   /** Owned items blocked at some monster, which don't rule out the items they beat. */
   blocked?: Set<number>;
 }
-
-const geq = (a: number[], b: number[]) => a.every((v, i) => v >= b[i]);
 
 const dominatedByOwned = (piece: EquipmentPiece, owned: EquipmentPiece[], families: Family[]) => {
   if (isSpecial(piece)) return false;

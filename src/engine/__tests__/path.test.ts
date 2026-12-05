@@ -147,6 +147,60 @@ describe('path', () => {
     expect(path.steps.map((s) => [s.costs, s.consumed])).toEqual([[[0], [HELM]], [[50e3], []]]);
   });
 
+  describe('items made from a part other loadouts wear', () => {
+    const NEITIZNOT = 10828;
+    const FACEGUARD = 24271;
+    const BLACK_MASK = 8921;
+    const withHead = (head: number, body?: number) => ({ ...ref(body), equipment: { weapon: OWNED, head, body } });
+    const helmPart = { name: 'helm of neitiznot', quantity: 1, id: NEITIZNOT, unitCost: 50e3 };
+    /** Serpentine's upgrade is `made` from the helm; magma's setups wear the helm. */
+    const plan = (made: number, atMagma: Partial<MonsterSpec> = {}, ownedIds = [OWNED, NEITIZNOT]) => buildPath({
+      ...input([spec(serpentine), spec(magma, atMagma)]),
+      ownedIds,
+      frontiers: {
+        [serpentine]: { ranged: { baseline: { loadout: ref(), dps: 4 }, points: [{ loadout: withHead(made), dps: 6, cost: 0 }] } },
+        [magma]: {
+          ranged: {
+            baseline: { loadout: ref(), dps: 0.5 },
+            points: [{ loadout: withHead(NEITIZNOT), dps: 1, cost: 0 }, { loadout: withHead(NEITIZNOT, FOR_MAGMA), dps: 2, cost: 10e6 }],
+          },
+        },
+      },
+      buyCost: new Map([[made, 0], [FOR_MAGMA, 10e6]]),
+      parts: new Map([[made, [helmPart]]]),
+    });
+    const heads = (path: ReturnType<typeof plan>) => path.steps.at(-1)!.states.map((s) => s.loadout?.equipment.head);
+
+    it('wears it in their place, then and in later steps', () => {
+      const path = plan(FACEGUARD);
+      expect(path.steps.map((s) => [s.buy, s.consumed])).toEqual([[[FACEGUARD], [NEITIZNOT]], [[FOR_MAGMA], []]]);
+      expect(path.steps[0].states.map((s) => s.loadout?.equipment.head)).toEqual([FACEGUARD, FACEGUARD]);
+      expect(heads(path)).toEqual([FACEGUARD, FACEGUARD]);
+    });
+
+    it('only when it has no effect of its own that could make it worse', () => {
+      expect(plan(BLACK_MASK).steps.map((s) => s.buy)).toEqual([[FOR_MAGMA]]);
+    });
+
+    it('not where it is blocked', () => {
+      const path = plan(FACEGUARD, { blocked: [FACEGUARD] });
+      expect(path.steps.flatMap((s) => s.consumed)).not.toContain(NEITIZNOT);
+      expect(heads(path)[1]).toBe(NEITIZNOT);
+    });
+
+    it('not where the part is required', () => {
+      const path = plan(FACEGUARD, { required: { head: [NEITIZNOT] } });
+      expect(path.steps.flatMap((s) => s.consumed)).not.toContain(NEITIZNOT);
+      expect(heads(path)[1]).toBe(NEITIZNOT);
+    });
+
+    it('also upgrades loadouts that lacked the part, when you buy it to make the item', () => {
+      const path = plan(FACEGUARD, {}, [OWNED]);
+      expect(path.steps[0].buy).toEqual([FACEGUARD]);
+      expect(path.steps[0].states.map((s) => [s.score, s.loadout?.equipment.head])).toEqual([[6, FACEGUARD], [1, FACEGUARD]]);
+    });
+  });
+
   it('plans the best use of a budget, not just the start of the full path', () => {
     const BIG = 4;
     const curve: Frontier = {

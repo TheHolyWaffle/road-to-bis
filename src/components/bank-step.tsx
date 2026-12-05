@@ -48,7 +48,11 @@ export const BankStep = ({
         Paste the bank export from the
         {' '}
         <a href="https://runelite.net/plugin-hub/show/bank-memory" target="_blank" rel="noreferrer">Bank Memory plugin</a>
-        . Bank your worn gear before exporting so it&apos;s included.
+        .
+      </p>
+      <p className="notice">
+        A bank export leaves out the gear you&apos;re wearing. Bank it before you export, or the plan treats it as gear
+        you don&apos;t own and suggests buying it or settling for worse.
       </p>
       <div className="row">
         <button type="button" onClick={pasteFromClipboard}>Paste from clipboard</button>
