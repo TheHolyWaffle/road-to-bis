@@ -1,8 +1,10 @@
 import type { OnProgress, SearchContext, Task, TaskResult } from './task-runner';
 import type { WorkerRequest } from './calc-worker';
+import { pairKey } from './types';
 
 interface Pending {
   task: Task;
+  keys: string[];
   resolve: (r: TaskResult) => void;
   reject: (e: Error) => void;
   onProgress?: OnProgress;
@@ -10,15 +12,15 @@ interface Pending {
 
 /** The monsters and styles whose DPS a task works out, which the worker that runs it keeps cached. */
 export const cacheKeys = (task: Task) => (task.kind === 'joint'
-  ? task.members.map((m) => `${m.monster}|${task.family}`)
-  : [`${task.monster}|${task.family}`]);
+  ? task.members.map((m) => pairKey(m.monster, task.family))
+  : [pairKey(task.monster, task.family)]);
 
 /**
  * Which queued task a worker takes: the first whose DPS it has cached from earlier tasks, since a cold worker works
  * all of that out again, or else the first.
  */
-export const nextTask = (queue: Task[], cached: ReadonlySet<string>) => {
-  const i = queue.findIndex((t) => cacheKeys(t).some((k) => cached.has(k)));
+export const nextTask = (queue: { keys: string[] }[], cached: ReadonlySet<string>) => {
+  const i = queue.findIndex((t) => t.keys.some((k) => cached.has(k)));
   return i === -1 ? 0 : i;
 };
 
@@ -81,7 +83,7 @@ export class WorkerPool {
       return;
     }
     this.queue.push({
-      id: this.nextId++, task, resolve, reject, onProgress,
+      id: this.nextId++, task, keys: cacheKeys(task), resolve, reject, onProgress,
     });
     // A phase's tasks are all queued before any is handed out, so each worker can be given one it has cached.
     if (this.pumpQueued) return;
@@ -96,8 +98,8 @@ export class WorkerPool {
     while (this.idle.length && this.queue.length) {
       const w = this.idle.pop()!;
       const cached = this.cached.get(w)!;
-      const [job] = this.queue.splice(nextTask(this.queue.map((j) => j.task), cached), 1);
-      cacheKeys(job.task).forEach((k) => cached.add(k));
+      const [job] = this.queue.splice(nextTask(this.queue, cached), 1);
+      job.keys.forEach((k) => cached.add(k));
       this.inFlight.set(job.id, job);
       job.onProgress?.(0);
       w.postMessage({ type: 'task', id: job.id, task: job.task } satisfies WorkerRequest);

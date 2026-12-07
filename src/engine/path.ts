@@ -2,7 +2,7 @@ import { fullHp } from './build-player';
 import type { PartUse } from './candidates';
 import { itemById, standsInFor } from './items';
 import {
-  blockedIds, type Family, fightsOf, type Frontier, gearIds, type LoadoutRef, type MonsterSpec, type OptimizedLoadout, requiredIds,
+  blockedIds, type Family, FAMILIES, fightsOf, type Frontier, gearIds, type LoadoutRef, type MonsterSpec, type OptimizedLoadout, requiredIds,
 } from './types';
 
 export interface PathInput {
@@ -196,9 +196,9 @@ const planner = (input: PathInput) => {
   const wornFor = (id: number, held: Pick<Set<number>, 'has'>, i: number) => (held.has(id)
     ? id
     : standIns.get(id)?.find((m) => held.has(m) && allowedAt[i](m)));
-  /** `o` as worn with `held`, scored as before since a stand-in is never slower; null when it needs gear not held. */
   // One object per loadout and stand-ins, so states that wear the same can be told apart by identity.
   const wornAs = new WeakMap<Option, Map<string, Option>>();
+  /** `o` as worn with `held`, scored as before since a stand-in is never slower; null when it needs gear not held. */
   const asWorn = (o: Option | null, held: Pick<Set<number>, 'has'>, i: number) => {
     if (!o || o.items.every((id) => held.has(id))) return o;
     const items = o.items.map((id) => wornFor(id, held, i));
@@ -321,28 +321,30 @@ const planner = (input: PathInput) => {
   /** Loadouts by exactly what they lack, as a trie over the sorted ids, so a purchase finds the ones it completes. */
   interface LackTrie {
     options: Option[] | null;
-    /** The first fastest of `options` for each monster and style, by `i * 4 + f`. */
+    /** The first fastest of `options` for each monster and style. */
     best: Map<number, Option>;
     next: Map<number, LackTrie>;
   }
   interface Lacking {
     /** What each loadout lacks, sorted, and that as a key. */
     missingOf: Map<Option, number[]>;
-    keyOf: Map<Option, string>;
+    missingKey: Map<Option, string>;
     trie: LackTrie;
   }
-  const lacking = new WeakMap<(Option | null)[][], Map<string, Lacking>>();
+  const node = (): LackTrie => ({ options: null, best: new Map(), next: new Map() });
+  // Only for the latest point: moves are mostly asked for from the same one, and keeping every point's takes gigabytes.
+  let lacking: { current: (Option | null)[][]; byHeld: Map<string, Lacking> } | null = null;
   /**
    * What the loadouts faster than `p`'s current ones lack. Moves are made of those alone, since a loadout no faster than
    * its style's current one never replaces it.
    */
   const lackingAt = ({ current, held }: Progress) => {
-    if (!lacking.has(current)) lacking.set(current, new Map());
-    const byHeld = lacking.get(current)!;
+    if (lacking?.current !== current) lacking = { current, byHeld: new Map() };
+    const { byHeld } = lacking;
     const heldKey = ids(held);
     let l = byHeld.get(heldKey);
     if (!l) {
-      l = { missingOf: new Map(), keyOf: new Map(), trie: { options: null, best: new Map(), next: new Map() } };
+      l = { missingOf: new Map(), missingKey: new Map(), trie: node() };
       // Each style's options are fastest first, so the faster ones lead.
       for (const [i, byFamily] of options.entries()) {
         for (const [f, opts] of byFamily.entries()) {
@@ -351,16 +353,17 @@ const planner = (input: PathInput) => {
             if (now && o.score <= now.score) break;
             const lacks = o.items.filter((id) => wornFor(id, held, i) === undefined).sort((a, b) => a - b);
             l.missingOf.set(o, lacks);
-            l.keyOf.set(o, lacks.join(','));
-            let node = l.trie;
+            l.missingKey.set(o, lacks.join(','));
+            let at = l.trie;
             for (const id of lacks) {
-              let child = node.next.get(id);
-              if (!child) node.next.set(id, child = { options: null, best: new Map(), next: new Map() });
-              node = child;
+              let child = at.next.get(id);
+              if (!child) at.next.set(id, child = node());
+              at = child;
             }
-            (node.options ??= []).push(o);
-            const top = node.best.get(i * 4 + f);
-            if (!top || o.score > top.score) node.best.set(i * 4 + f, o);
+            (at.options ??= []).push(o);
+            const k = i * FAMILIES.length + f;
+            const top = at.best.get(k);
+            if (!top || o.score > top.score) at.best.set(k, o);
           }
         }
       }
@@ -385,7 +388,7 @@ const planner = (input: PathInput) => {
   const findMoves = (p: Progress, within: Set<number> | null, proper: boolean): Move[] => {
     const moves: Move[] = [];
     const tried = new Set<string>();
-    const { missingOf, keyOf: missingKey, trie } = lackingAt(p);
+    const { missingOf, missingKey, trie } = lackingAt(p);
     const state = `${keyOf(p)}|${p.gain}|${currentKey(p.current)}`;
     if (!evaluated.has(state)) evaluated.set(state, new Map());
     const memo = evaluated.get(state)!;
@@ -413,9 +416,8 @@ const planner = (input: PathInput) => {
       subsets.sort((a, b) => a[0] - b[0]);
       for (const [, node, bought] of subsets) {
         if (bought) {
-          for (const [k, o] of node.best) {
-            const i = k >> 2;
-            const f = k & 3;
+          for (const o of node.best.values()) {
+            const [i, f] = where.get(o)!;
             if (o.score > (next[i][f]?.score ?? -Infinity)) next[i][f] = o;
           }
           continue;

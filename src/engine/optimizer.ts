@@ -170,20 +170,6 @@ export class Evaluator implements Scorer {
     return this.dps(st);
   }
 
-  private static memo(cache: Map<string, number>, st: LoadoutState, compute: () => number, fallback: () => number): number {
-    const key = stateKey(st);
-    let v = cache.get(key);
-    if (v === undefined) {
-      try {
-        v = compute();
-      } catch {
-        v = fallback();
-      }
-      cache.set(key, v);
-    }
-    return v;
-  }
-
   /** Everything shown for a found loadout, with DPS from reportedDps(). */
   report(st: LoadoutState): { dps: number } {
     return { dps: this.reportedDps(st) };
@@ -191,7 +177,6 @@ export class Evaluator implements Scorer {
 
   /** Fast DPS, with HP-dependent effects taken at half the monster's HP. Used while searching. */
   dps(st: LoadoutState): number {
-    // Inlined rather than through memo(): this runs for every loadout scored, cache hits included.
     const key = stateKey(st);
     let v = this.cache.get(key);
     if (v === undefined) {
@@ -212,11 +197,19 @@ export class Evaluator implements Scorer {
    * which is far too slow to do for every loadout the search tries.
    */
   reportedDps(st: LoadoutState): number {
-    return Evaluator.memo(this.exactCache, st, () => {
-      const player = buildPlayer(st, this.ctx);
-      const calc = new PlayerVsNPCCalc(player, this.fullHpMonster);
-      return (calc.distIsCurrentHpDependent(player, this.fullHpMonster) ? killTimeDps(calc) : null) ?? this.dps(st);
-    }, () => this.dps(st));
+    const key = stateKey(st);
+    let v = this.exactCache.get(key);
+    if (v === undefined) {
+      try {
+        const player = buildPlayer(st, this.ctx);
+        const calc = new PlayerVsNPCCalc(player, this.fullHpMonster);
+        v = (calc.distIsCurrentHpDependent(player, this.fullHpMonster) ? killTimeDps(calc) : null) ?? this.dps(st);
+      } catch {
+        v = this.dps(st);
+      }
+      this.exactCache.set(key, v);
+    }
+    return v;
   }
 }
 

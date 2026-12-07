@@ -10,6 +10,7 @@ import { indexPrices } from '../prices';
 import { runSearch, type SearchOutput } from '../search';
 import { createTaskRunner, type Task, type TaskResult } from '../task-runner';
 import { cacheKeys, nextTask } from '../worker-pool';
+import { monsterLabel } from '../build-player';
 import { FAMILIES, type MonsterSpec } from '../types';
 import { findMonsterKey, taskOnly } from '../../lib/monster-presets';
 import { sampleSettings, sampleBank } from './fixtures';
@@ -67,7 +68,7 @@ describe.skipIf(!existsSync(mappingFile) || !process.env.SPEED)('speed', () => {
     let longest = 0;
     const timed: { label: string; ms: number }[] = [];
     // A phase's tasks are queued together; then the worker free first takes the next one, as the pool hands them out.
-    const queue: { task: Task; resolve: (r: TaskResult) => void }[] = [];
+    const queue: { task: Task; keys: string[]; resolve: (r: TaskResult) => void }[] = [];
     const phaseWall: string[] = [];
     const drain = async () => {
       clocks.fill(Math.max(...clocks));
@@ -77,16 +78,16 @@ describe.skipIf(!existsSync(mappingFile) || !process.env.SPEED)('speed', () => {
         // Yields between tasks, or vitest's worker times out.
         await new Promise((r) => { setTimeout(r); });
         const k = clocks.indexOf(Math.min(...clocks));
-        const i = process.env.SPEED_AFFINITY === '0' ? 0 : nextTask(queue.map((q) => q.task), cached[k]);
-        const [{ task, resolve }] = queue.splice(i, 1);
-        cacheKeys(task).forEach((key) => cached[k].add(key));
+        const i = process.env.SPEED_AFFINITY === '0' ? 0 : nextTask(queue, cached[k]);
+        const [{ task, keys, resolve }] = queue.splice(i, 1);
+        keys.forEach((key) => cached[k].add(key));
         const t = cpuMs();
         const r = runners[k](task);
         const ms = cpuMs() - t;
         clocks[k] += ms;
         longest = Math.max(longest, ms);
         phaseMs[task.kind] = (phaseMs[task.kind] ?? 0) + ms;
-        timed.push({ label: `${task.kind} ${task.kind === 'joint' ? '' : task.monster.split('|')[1]} ${task.family}`, ms });
+        timed.push({ label: `${task.kind} ${task.kind === 'joint' ? '' : monsterLabel(task.monster)} ${task.family}`, ms });
         // The search orders work by how long tasks took, which shows in its output; calcs make that repeatable.
         resolve({ ...r, ms: r.calcs });
       }
@@ -96,7 +97,7 @@ describe.skipIf(!existsSync(mappingFile) || !process.env.SPEED)('speed', () => {
     // SPEED_SEARCH=0 times only the path, on the golden run's search output.
     const search: SearchOutput = process.env.SPEED_SEARCH === '0' ? JSON.parse(readFileSync(golden, 'utf8')).search : await runSearch({ monsters, ownedIds, workers }, (task: Task) => new Promise<TaskResult>((resolve) => {
       if (!queue.length) setTimeout(drain);
-      queue.push({ task, resolve });
+      queue.push({ task, keys: cacheKeys(task), resolve });
     }), () => {});
     const searchMs = cpuMs() - t0;
     const lines = [

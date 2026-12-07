@@ -7,7 +7,7 @@ import {
 } from './optimizer';
 import {
   blockedIds, type CombatSettings, type Family, type Frontier, type FrontierPoint, GEAR_SLOTS, type LoadoutRef, type MonsterSpec,
-  type OptimizedLoadout,
+  type OptimizedLoadout, pairKey,
 } from './types';
 
 export interface SearchContext {
@@ -141,7 +141,7 @@ export const createTaskRunner = (ctx: SearchContext) => {
   // A monster and style's cross task revisits the loadouts its frontier task found, so they share an evaluator.
   const evaluators = new Map<string, Evaluator>();
   const evaluator = (key: string, family: Family) => {
-    const k = `${key}|${family}`;
+    const k = pairKey(key, family);
     if (!evaluators.has(k)) {
       const context = playerContext(family, ctx.settings, specs.get(key)?.onTask ?? false, monster(key));
       evaluators.set(k, new Evaluator(context));
@@ -265,7 +265,7 @@ export const createTaskRunner = (ctx: SearchContext) => {
   /** Whether `score` beats `than` by more than rounding. */
   const beats = (score: number, than: number) => score > than * (1 + 1e-6) + 1e-9;
 
-  const frontier = (task: FrontierTask, ev: Evaluator, progress: OnProgress): { result: Frontier; darts: (number | null)[] } => {
+  const frontier = (task: FrontierTask, ev: Evaluator, progress: OnProgress) => {
     const started = performance.now();
     const all = fullPool(task.family, task.monster);
     const baseline = optimize(ownedPool(task.family, task.monster), ev);
