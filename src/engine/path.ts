@@ -193,17 +193,25 @@ const planner = (input: PathInput) => {
     };
   });
   /** What `held` wears for `id` at monster `i`: the item, or one made from it that stands in for it there. */
-  const wornFor = (id: number, held: Set<number>, i: number) => (held.has(id)
+  const wornFor = (id: number, held: Pick<Set<number>, 'has'>, i: number) => (held.has(id)
     ? id
     : standIns.get(id)?.find((m) => held.has(m) && allowedAt[i](m)));
   /** `o` as worn with `held`, scored as before since a stand-in is never slower; null when it needs gear not held. */
-  const asWorn = (o: Option | null, held: Set<number>, i: number) => {
+  // One object per loadout and stand-ins, so states that wear the same can be told apart by identity.
+  const wornAs = new WeakMap<Option, Map<string, Option>>();
+  const asWorn = (o: Option | null, held: Pick<Set<number>, 'has'>, i: number) => {
     if (!o || o.items.every((id) => held.has(id))) return o;
     const items = o.items.map((id) => wornFor(id, held, i));
     if (items.includes(undefined)) return null;
-    const swap = new Map(o.items.map((id, k) => [id, items[k]!]));
-    const equipment = Object.fromEntries(Object.entries(o.loadout!.equipment).map(([slot, id]) => [slot, id && (swap.get(id) ?? id)]));
-    return { ...o, items: items as number[], loadout: { ...o.loadout!, equipment } };
+    if (!wornAs.has(o)) wornAs.set(o, new Map());
+    const byItems = wornAs.get(o)!;
+    const key = items.join(',');
+    if (!byItems.has(key)) {
+      const swap = new Map(o.items.map((id, k) => [id, items[k]!]));
+      const equipment = Object.fromEntries(Object.entries(o.loadout!.equipment).map(([slot, id]) => [slot, id && (swap.get(id) ?? id)]));
+      byItems.set(key, { ...o, items: items as number[], loadout: { ...o.loadout!, equipment } });
+    }
+    return byItems.get(key)!;
   };
 
   /** Each style's best loadout at monster `i` with the items held. */
@@ -218,17 +226,37 @@ const planner = (input: PathInput) => {
   const overall = (states: (Option | null)[][]) => states.map((s, i) => bestOverall(i, s));
   // Gear stays while any style at any monster still wears it, so you keep a working setup for every style.
   const inUse = (states: (Option | null)[][]) => new Set(states.flat().flatMap((o) => o?.items ?? []));
-  // Gear also stays while a better loadout on a cost curve uses it, rather than being sold and bought back later.
-  const stillNeeded = (states: (Option | null)[][], used: Set<number>) => {
-    const ids = new Set(used);
-    curves.forEach((byFamily, i) => byFamily.forEach((curve, f) => {
-      for (const o of curve) {
-        if (o.score <= (states[i][f]?.score ?? 0) + EPS) break;
-        o.items.forEach((id) => [id, ...(standIns.get(id) ?? []).filter(allowedAt[i])].forEach((k) => ids.add(k)));
-      }
-    }));
-    return ids;
+  /**
+   * For each monster and style, the gear its cost curve's fastest loadouts use, stand-ins included: the `k`th set for
+   * the `k` fastest.
+   */
+  const curveGear = curves.map((byFamily, i) => byFamily.map((curve) => curve.reduce((sets, o) => {
+    const ids = new Set(sets.at(-1));
+    o.items.forEach((id) => [id, ...(standIns.get(id) ?? []).filter(allowedAt[i])].forEach((k) => ids.add(k)));
+    return [...sets, ids];
+  }, [new Set<number>()])));
+  /**
+   * Gear a better loadout on a cost curve than `states` wear uses, by monster and style. Gear also stays while one does,
+   * rather than being sold and bought back later.
+   */
+  const curveNeeds = (states: (Option | null)[][]) => curves.flatMap((byFamily, i) => byFamily.map((curve, f) => {
+    const floor = (states[i][f]?.score ?? 0) + EPS;
+    let k = 0;
+    while (k < curve.length && curve[k].score > floor) k++;
+    return curveGear[i][f][k];
+  }));
+  /** How many of `states` wear each item. */
+  const wearerCounts = new WeakMap<(Option | null)[][], Map<number, number>>();
+  const wearers = (states: (Option | null)[][]) => {
+    if (!wearerCounts.has(states)) {
+      const counts = new Map<number, number>();
+      for (const o of states.flat()) new Set(o?.items).forEach((id) => counts.set(id, (counts.get(id) ?? 0) + 1));
+      wearerCounts.set(states, counts);
+    }
+    return wearerCounts.get(states)!;
   };
+  /** Whether any of `states` wears `id`. */
+  const wears = (states: (Option | null)[][], id: number) => states.some((byFamily) => byFamily.some((o) => !!o && o.items.includes(id)));
 
   const phases = monsters.map((m, i) => phaseTiming(m, options[i].flat().map((o) => o.score)));
   const timing = { encounters, phases };
@@ -272,7 +300,11 @@ const planner = (input: PathInput) => {
    * Every step that adds speed, best first. With `within`, only steps that buy some of those items; with `proper` as
    * well, not all of them at once.
    */
-  const ids = (set: Set<number>) => [...set].sort((x, y) => x - y).join(',');
+  const idKeys = new WeakMap<Set<number>, string>();
+  const ids = (set: Set<number>) => {
+    if (!idKeys.has(set)) idKeys.set(set, [...set].sort((x, y) => x - y).join(','));
+    return idKeys.get(set)!;
+  };
   // What you hold, have worn and have left to craft with decides every step from here; only the gp spent so far differs.
   const keys = new WeakMap<Progress, string>();
   const keyOf = (p: Progress) => {
@@ -285,87 +317,190 @@ const planner = (input: PathInput) => {
     if (!movesCache.has(cacheKey)) movesCache.set(cacheKey, findMoves(p, within, proper));
     return movesCache.get(cacheKey)!;
   };
+  const flatOptions = options.map((byFamily) => byFamily.flat());
+  /** Loadouts by exactly what they lack, as a trie over the sorted ids, so a purchase finds the ones it completes. */
+  interface LackTrie {
+    options: Option[] | null;
+    /** The first fastest of `options` for each monster and style, by `i * 4 + f`. */
+    best: Map<number, Option>;
+    next: Map<number, LackTrie>;
+  }
+  interface Lacking {
+    /** What each loadout lacks, sorted, and that as a key. */
+    missingOf: Map<Option, number[]>;
+    keyOf: Map<Option, string>;
+    trie: LackTrie;
+  }
+  const lacking = new WeakMap<(Option | null)[][], Map<string, Lacking>>();
+  /**
+   * What the loadouts faster than `p`'s current ones lack. Moves are made of those alone, since a loadout no faster than
+   * its style's current one never replaces it.
+   */
+  const lackingAt = ({ current, held }: Progress) => {
+    if (!lacking.has(current)) lacking.set(current, new Map());
+    const byHeld = lacking.get(current)!;
+    const heldKey = ids(held);
+    let l = byHeld.get(heldKey);
+    if (!l) {
+      l = { missingOf: new Map(), keyOf: new Map(), trie: { options: null, best: new Map(), next: new Map() } };
+      // Each style's options are fastest first, so the faster ones lead.
+      for (const [i, byFamily] of options.entries()) {
+        for (const [f, opts] of byFamily.entries()) {
+          const now = current[i][f];
+          for (const o of opts) {
+            if (now && o.score <= now.score) break;
+            const lacks = o.items.filter((id) => wornFor(id, held, i) === undefined).sort((a, b) => a - b);
+            l.missingOf.set(o, lacks);
+            l.keyOf.set(o, lacks.join(','));
+            let node = l.trie;
+            for (const id of lacks) {
+              let child = node.next.get(id);
+              if (!child) node.next.set(id, child = { options: null, best: new Map(), next: new Map() });
+              node = child;
+            }
+            (node.options ??= []).push(o);
+            const top = node.best.get(i * 4 + f);
+            if (!top || o.score > top.score) node.best.set(i * 4 + f, o);
+          }
+        }
+      }
+      byHeld.set(heldKey, l);
+    }
+    return l;
+  };
+  // A move depends on nothing but `p`'s current loadouts, gain, what's held and worn, and stock, so finding moves
+  // within different items from the same point reuses them.
+  const evaluated = new Map<string, Map<string, Move | null>>();
+  const optionIds = new Map<Option, number>();
+  const optionId = (o: Option | null) => {
+    if (!o) return '';
+    if (!optionIds.has(o)) optionIds.set(o, optionIds.size);
+    return optionIds.get(o)!;
+  };
+  const currentKeys = new WeakMap<(Option | null)[][], string>();
+  const currentKey = (current: (Option | null)[][]) => {
+    if (!currentKeys.has(current)) currentKeys.set(current, current.map((byFamily) => byFamily.map(optionId).join(',')).join(';'));
+    return currentKeys.get(current)!;
+  };
   const findMoves = (p: Progress, within: Set<number> | null, proper: boolean): Move[] => {
     const moves: Move[] = [];
     const tried = new Set<string>();
-    const missingOf = new Map(options.flatMap((byFamily, i) => byFamily.flat()
-      .map((o) => [o, o.items.filter((id) => wornFor(id, p.held, i) === undefined).sort((a, b) => a - b)] as const)));
-    // Loadouts by exactly what they lack, so a purchase finds the ones it completes without checking them all.
-    const byMissing = new Map<string, Option[]>();
-    for (const [o, lacks] of missingOf) {
-      const key = lacks.join(',');
-      if (!byMissing.has(key)) byMissing.set(key, []);
-      byMissing.get(key)!.push(o);
-    }
+    const { missingOf, keyOf: missingKey, trie } = lackingAt(p);
+    const state = `${keyOf(p)}|${p.gain}|${currentKey(p.current)}`;
+    if (!evaluated.has(state)) evaluated.set(state, new Map());
+    const memo = evaluated.get(state)!;
     /** The best loadout each style gets with `buy` as well. A loadout has at most 11 items, so `buy` has few subsets. */
     const after = (buy: number[]) => {
       const next = p.current.map((s) => [...s]);
       // A stand-in also completes loadouts that lack the part it replaces.
       const covers = [...new Set([...buy, ...buy.flatMap((id) => standsFor.get(id) ?? []).filter((id) => !p.held.has(id))])]
         .sort((a, b) => a - b);
-      for (let subset = 1; subset < 2 ** covers.length; subset++) {
-        for (const o of byMissing.get(covers.filter((_, k) => subset & (1 << k)).join(',')) ?? []) {
+      // Every non-empty subset of `covers` some loadouts lack exactly, by its bits over `covers`, and whether `buy`
+      // has all of it.
+      const subsets: [mask: number, node: LackTrie, bought: boolean][] = [];
+      const walk = (node: LackTrie, from: number, mask: number, bought: boolean) => {
+        for (let k = from; k < covers.length; k++) {
+          const child = node.next.get(covers[k]);
+          if (!child) continue;
+          const m = mask | (1 << k);
+          const b = bought && buy.includes(covers[k]);
+          if (child.options) subsets.push([m, child, b]);
+          walk(child, k + 1, m, b);
+        }
+      };
+      walk(trie, 0, 0, true);
+      // In order of the bits, so of two loadouts as fast the same one wins as when counting through every subset.
+      subsets.sort((a, b) => a[0] - b[0]);
+      for (const [, node, bought] of subsets) {
+        if (bought) {
+          for (const [k, o] of node.best) {
+            const i = k >> 2;
+            const f = k & 3;
+            if (o.score > (next[i][f]?.score ?? -Infinity)) next[i][f] = o;
+          }
+          continue;
+        }
+        // What a loadout doesn't lack it can wear already, and what it lacks that isn't bought a stand-in may cover.
+        for (const o of node.options!) {
           const [i, f] = where.get(o)!;
-          const wearable = o.items.every((id) => buy.includes(id) || wornFor(id, p.held, i) !== undefined
-            || standIns.get(id)?.some((m) => buy.includes(m) && allowedAt[i](m)));
+          const wearable = missingOf.get(o)!.every((id) => buy.includes(id) || standIns.get(id)?.some((m) => buy.includes(m) && allowedAt[i](m)));
           if (wearable && o.score > (next[i][f]?.score ?? -Infinity)) next[i][f] = o;
         }
       }
       return next;
     };
-    for (const [i, byFamily] of options.entries()) {
+    /** The move buying what `o` lacks, or null when it adds no speed or can't be made. */
+    const evaluate = (o: Option, missing: number[]): Move | null => {
+      const chosen = after(missing);
+      const gain = gainOf(overall(chosen));
+      if (gain <= p.gain + EPS) return null;
+
+      // Another monster's better loadout can make part of the bundle unnecessary.
+      const buy = missing.filter((id) => wears(chosen, id) || standsFor.get(id)?.some((part) => !p.held.has(part) && wears(chosen, part)));
+      // An item's price assumes the owned parts it's made from; ones an earlier item used up have to be bought.
+      let { stock } = p;
+      const consumed = new Set<number>();
+      const costs = buy.map((id) => {
+        let cost = input.buyCost.get(id) ?? Infinity;
+        for (const part of input.parts.get(id) ?? []) {
+          let have: number;
+          // Equipment can be sold and bought back, so whether it's held is what counts.
+          if (part.id !== undefined) {
+            have = Number(p.held.has(part.id) && !consumed.has(part.id));
+            if (have) consumed.add(part.id);
+          } else {
+            have = Math.min(stock.get(part.name) ?? 0, part.quantity);
+            if (have) {
+              if (stock === p.stock) stock = new Map(stock);
+              stock.set(part.name, stock.get(part.name)! - have);
+            }
+          }
+          if (have < part.quantity) cost += (part.quantity - have) * (part.unitCost ?? Infinity);
+        }
+        return cost;
+      });
+      const spent = costs.reduce((sum, c) => sum + c, 0);
+      if (!Number.isFinite(spent)) return null;
+      // As heldAfter() would have it, without copying everything held.
+      const nowHeld = { has: (id: number) => (p.held.has(id) || buy.includes(id)) && !consumed.has(id) };
+      // A loadout kept from `p` wears only what's held there, so it stays as is unless making something used it up.
+      const next = chosen.map((byFamily, i) => byFamily.map((x, f) => (x === p.current[i][f] && !x?.items.some((id) => consumed.has(id))
+        ? x
+        : asWorn(x, nowHeld, i))));
+      if (next.some((byFamily, i) => byFamily.some((x, f) => !x && chosen[i][f]))) return null;
+      let sell: number[] = [];
+      if (input.sell) {
+        const sellable = [...p.worn].filter((id) => p.held.has(id) && !consumed.has(id) && input.resale.has(id));
+        if (sellable.length) {
+          const before = wearers(p.current);
+          const changed = next.flatMap((byFamily, i) => byFamily.flatMap((x, f) => (x === p.current[i][f] ? [] : [[p.current[i][f], x]])));
+          const used = (id: number) => changed.reduce((n, [was, is]) => n - Number(!!was?.items.includes(id)) + Number(!!is?.items.includes(id)), before.get(id) ?? 0) > 0;
+          const needs = curveNeeds(next);
+          sell = sellable.filter((id) => !used(id) && !needs.some((ids) => ids.has(id)));
+        }
+      }
+      const refunded = sell.reduce((sum, id) => sum + afterTax(input.resale.get(id)!), 0);
+      const net = spent - refunded;
+      return {
+        // Per billion gp, so ratios aren't so small that EPS swallows the differences.
+        buy, costs, sell, consumed: [...consumed], spent, refunded, net, ratio: ((gain - p.gain) * 1e9) / net, gain, next, stock, target: { monster: o.monster, family: o.family },
+      };
+    };
+    for (const [i, opts] of flatOptions.entries()) {
       const now = bestOverall(i, p.current[i]);
-      for (const o of byFamily.flat()) {
+      for (const o of opts) {
         if (o.score <= now.score + EPS) continue;
         const missing = missingOf.get(o)!;
-        const key = missing.join(',');
+        const key = missingKey.get(o)!;
         if (!missing.length || tried.has(key)) continue;
         tried.add(key);
         if (within && (missing.some((id) => !within.has(id)) || (proper && missing.length >= within.size))) continue;
-
-        const chosen = after(missing);
-        const gain = gainOf(overall(chosen));
-        if (gain <= p.gain + EPS) continue;
-
-        // Another monster's better loadout can make part of the bundle unnecessary.
-        const wanted = inUse(chosen);
-        const buy = missing.filter((id) => wanted.has(id) || standsFor.get(id)?.some((part) => !p.held.has(part) && wanted.has(part)));
-        // An item's price assumes the owned parts it's made from; ones an earlier item used up have to be bought.
-        let { stock } = p;
-        const consumed = new Set<number>();
-        const costs = buy.map((id) => {
-          let cost = input.buyCost.get(id) ?? Infinity;
-          for (const part of input.parts.get(id) ?? []) {
-            let have: number;
-            // Equipment can be sold and bought back, so whether it's held is what counts.
-            if (part.id !== undefined) {
-              have = Number(p.held.has(part.id) && !consumed.has(part.id));
-              if (have) consumed.add(part.id);
-            } else {
-              have = Math.min(stock.get(part.name) ?? 0, part.quantity);
-              if (have) {
-                if (stock === p.stock) stock = new Map(stock);
-                stock.set(part.name, stock.get(part.name)! - have);
-              }
-            }
-            if (have < part.quantity) cost += (part.quantity - have) * (part.unitCost ?? Infinity);
-          }
-          return cost;
-        });
-        const spent = costs.reduce((sum, c) => sum + c, 0);
-        if (!Number.isFinite(spent)) continue;
-        const nowHeld = heldAfter(p.held, { buy, sell: [], consumed: [...consumed] });
-        const next = chosen.map((byFamily, i) => byFamily.map((o) => asWorn(o, nowHeld, i)));
-        if (next.some((byFamily, i) => byFamily.some((o, f) => !o && chosen[i][f]))) continue;
-        const used = inUse(next);
-        const needed = input.sell ? stillNeeded(next, used) : used;
-        const sell = input.sell ? [...p.worn].filter((id) => p.held.has(id) && !needed.has(id) && !consumed.has(id) && input.resale.has(id)) : [];
-        const refunded = sell.reduce((sum, id) => sum + afterTax(input.resale.get(id)!), 0);
-        const net = spent - refunded;
-        moves.push({
-          // Per billion gp, so ratios aren't so small that EPS swallows the differences.
-          buy, costs, sell, consumed: [...consumed], spent, refunded, net, ratio: ((gain - p.gain) * 1e9) / net, gain, next, stock, target: { monster: o.monster, family: o.family },
-        });
+        let move = memo.get(key);
+        if (move === undefined) {
+          move = evaluate(o, missing);
+          memo.set(key, move);
+        }
+        if (move) moves.push(move);
       }
     }
     return moves.sort((a, b) => (better(a, b) ? -1 : better(b, a) ? 1 : 0));

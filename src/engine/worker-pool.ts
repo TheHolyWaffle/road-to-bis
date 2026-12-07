@@ -8,6 +8,20 @@ interface Pending {
   onProgress?: OnProgress;
 }
 
+/** The monsters and styles whose DPS a task works out, which the worker that runs it keeps cached. */
+export const cacheKeys = (task: Task) => (task.kind === 'joint'
+  ? task.members.map((m) => `${m.monster}|${task.family}`)
+  : [`${task.monster}|${task.family}`]);
+
+/**
+ * Which queued task a worker takes: the first whose DPS it has cached from earlier tasks, since a cold worker works
+ * all of that out again, or else the first.
+ */
+export const nextTask = (queue: Task[], cached: ReadonlySet<string>) => {
+  const i = queue.findIndex((t) => cacheKeys(t).some((k) => cached.has(k)));
+  return i === -1 ? 0 : i;
+};
+
 /** One worker per core, leaving one for the page. */
 export const poolSize = () => Math.max(1, (navigator.hardwareConcurrency || 4) - 1);
 
@@ -19,6 +33,10 @@ export class WorkerPool {
   }
 
   private idle: Worker[] = [];
+
+  private cached = new Map<Worker, Set<string>>();
+
+  private pumpQueued = false;
 
   private queue: (Pending & { id: number })[] = [];
 
@@ -53,6 +71,7 @@ export class WorkerPool {
       w.postMessage({ type: 'init', ctx } satisfies WorkerRequest);
       this.workers.push(w);
       this.idle.push(w);
+      this.cached.set(w, new Set());
     }
   }
 
@@ -64,13 +83,21 @@ export class WorkerPool {
     this.queue.push({
       id: this.nextId++, task, resolve, reject, onProgress,
     });
-    this.pump();
+    // A phase's tasks are all queued before any is handed out, so each worker can be given one it has cached.
+    if (this.pumpQueued) return;
+    this.pumpQueued = true;
+    queueMicrotask(() => {
+      this.pumpQueued = false;
+      this.pump();
+    });
   });
 
   private pump() {
     while (this.idle.length && this.queue.length) {
       const w = this.idle.pop()!;
-      const job = this.queue.shift()!;
+      const cached = this.cached.get(w)!;
+      const [job] = this.queue.splice(nextTask(this.queue.map((j) => j.task), cached), 1);
+      cacheKeys(job.task).forEach((k) => cached.add(k));
       this.inFlight.set(job.id, job);
       job.onProgress?.(0);
       w.postMessage({ type: 'task', id: job.id, task: job.task } satisfies WorkerRequest);

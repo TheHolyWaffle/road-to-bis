@@ -9,9 +9,10 @@ interface Props {
 
 /** Each phase's share of the progress bar, as measured on the sample bank. */
 const STEPS: [Phase, string, share: number][] = [
-  ['curves', 'Find the best setup at every price, for each monster and style', 0.55],
-  ['joint', 'Find the gear that helps most across all your monsters at once', 0.12],
-  ['cross', 'Check what each setup\'s items do at your other monsters', 0.33],
+  ['curves', 'Find the best setup at every price, for each monster and style', 0.38],
+  ['joint', 'Find the gear that helps most across all your monsters at once', 0.27],
+  ['cross', 'Check what each setup\'s items do at your other monsters', 0.32],
+  ['report', 'Work out each setup\'s DPS over whole kills', 0.03],
 ];
 
 /** Whole seconds, e.g. "48s" or "2m 5s". */

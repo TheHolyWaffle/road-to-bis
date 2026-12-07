@@ -130,7 +130,8 @@ export const buildPool = (
   };
 };
 
-const stateKey = (st: LoadoutState) => `${SLOTS.map((s) => st.equipment[s]?.id ?? '').join(',')}|${st.style.name}/${st.style.stance}|${st.spell?.name ?? ''}`;
+// Written out slot by slot: it's built for every loadout scored, cache hits included.
+const stateKey = ({ equipment: e, style, spell }: LoadoutState) => `${e.head?.id ?? ''},${e.cape?.id ?? ''},${e.neck?.id ?? ''},${e.ammo?.id ?? ''},${e.weapon?.id ?? ''},${e.body?.id ?? ''},${e.shield?.id ?? ''},${e.legs?.id ?? ''},${e.hands?.id ?? ''},${e.feet?.id ?? ''},${e.ring?.id ?? ''}|${style.name}/${style.stance}|${spell?.name ?? ''}`;
 
 /**
  * Average DPS over a whole kill from the engine's time-to-kill distribution, which follows the monster's HP down so
@@ -190,11 +191,20 @@ export class Evaluator implements Scorer {
 
   /** Fast DPS, with HP-dependent effects taken at half the monster's HP. Used while searching. */
   dps(st: LoadoutState): number {
-    return Evaluator.memo(this.cache, st, () => {
+    // Inlined rather than through memo(): this runs for every loadout scored, cache hits included.
+    const key = stateKey(st);
+    let v = this.cache.get(key);
+    if (v === undefined) {
       this.calcs++;
-      const v = new PlayerVsNPCCalc(buildPlayer(st, this.ctx), this.ctx.monster).getDps();
-      return Number.isFinite(v) ? v : 0;
-    }, () => 0);
+      try {
+        v = new PlayerVsNPCCalc(buildPlayer(st, this.ctx), this.ctx.monster).getDps();
+        if (!Number.isFinite(v)) v = 0;
+      } catch {
+        v = 0;
+      }
+      this.cache.set(key, v);
+    }
+    return v;
   }
 
   /**
@@ -418,7 +428,7 @@ export const toRef = (st: LoadoutState): LoadoutRef => ({
   spell: st.spell?.name ?? null,
 });
 
-export const fromRef = (ref: LoadoutRef, pool: Pool): LoadoutState => {
+export const fromRef = (ref: LoadoutRef, pool: Pick<Pool, 'dart'>): LoadoutState => {
   const equipment = emptyEquipment();
   for (const [slot, id] of Object.entries(ref.equipment) as [Slot, number][]) {
     const piece = itemById(id) ?? null;
