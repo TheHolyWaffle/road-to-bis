@@ -1,0 +1,30 @@
+AGENTS.md
+  h_7743ecf5462a7a 8-10
+package.json
+  h_7743ecf5462a7a 18
+src/components/progress-panel.tsx
+  h_7743ecf5462a7a 12-15
+src/engine/__tests__/speed.test.ts
+  h_7743ecf5462a7a 1-152
+src/engine/optimizer.ts
+  h_7743ecf5462a7a 133-134,194-197,199-207,431
+src/engine/path.ts
+  h_7743ecf5462a7a 196,200-202,206-214,229-256,258-259,303-307,320-384,388-391,398-424,426,432-489,491,494,498-503
+src/engine/search.ts
+  h_7743ecf5462a7a 5,18,36-41,92,118,128-163,165-169,171-172,201-212,214,218,222,226-254
+src/engine/task-runner.ts
+  h_7743ecf5462a7a 61-70,75-78,80-83,263-264,268,273,314,318,322,324-325,329,333,341,343,346-351,451-452,454
+src/engine/worker-pool.ts
+  h_7743ecf5462a7a 11-24,37-40,74,86-92,98-100
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c48670f39e9a49d65bd3cf005755eed46f035a1a",
+  "prompts": {},
+  "humans": {
+    "h_7743ecf5462a7a": {
+      "author": "bert.degeyter <787914+TheHolyWaffle@users.noreply.github.com>"
+    }
+  }
+}
