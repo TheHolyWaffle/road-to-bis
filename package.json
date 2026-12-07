@@ -15,6 +15,7 @@
     "fetch-recipes": "node scripts/fetch-recipes.mjs",
     "fetch-wiki-data": "node scripts/fetch-wiki-revision.mjs && npm run fetch-recipes && npm run fetch-restricted-items && npm run fetch-recommended-equipment",
     "benchmark": "BENCHMARK=1 vitest run benchmark",
+    "speed": "SPEED=1 vitest run speed",
     "fetch-recommended-equipment": "node scripts/fetch-recommended-equipment.mjs",
     "path-check": "PATH_CHECK=1 vitest run path-check"
   },

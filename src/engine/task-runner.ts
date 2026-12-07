@@ -7,7 +7,7 @@ import {
 } from './optimizer';
 import {
   blockedIds, type CombatSettings, type Family, type Frontier, type FrontierPoint, GEAR_SLOTS, type LoadoutRef, type MonsterSpec,
-  type OptimizedLoadout,
+  type OptimizedLoadout, pairKey,
 } from './types';
 
 export interface SearchContext {
@@ -58,15 +58,29 @@ export interface JointTask {
   scale: number;
 }
 
-export type Task = FrontierTask | CrossTask | JointTask;
+/**
+ * Work out the DPS to show for loadouts the search found, each with the dart its blowpipe fires, if any. That can mean
+ * simulating whole kills, which at some monsters takes most of a search's time, so it's spread over all the workers.
+ */
+export interface ReportTask extends TaskBase {
+  kind: 'report';
+  loadouts: [loadout: LoadoutRef, dart: number | null][];
+}
+
+export type Task = FrontierTask | CrossTask | JointTask | ReportTask;
 
 /** Reports how much of a task is done, from 0 to 1. */
 export type OnProgress = (fraction: number) => void;
 
+/**
+ * Found loadouts come back with their DPS still to be reported (NaN), so that report tasks can work it out, and with the
+ * dart each one's blowpipe fires. A cost curve's own points are reported already, as the joint search weighs by them.
+ */
 type Outcome =
-  | { kind: 'frontier'; result: Frontier }
-  | { kind: 'cross'; result: FrontierPoint[] }
-  | { kind: 'joint'; result: number[][] };
+  | { kind: 'frontier'; result: Frontier; darts: (number | null)[] }
+  | { kind: 'cross'; result: FrontierPoint[]; darts: (number | null)[] }
+  | { kind: 'joint'; result: number[][] }
+  | { kind: 'report'; result: number[] };
 
 export type TaskResult = Outcome & { calcs: number; ms: number };
 
@@ -127,7 +141,7 @@ export const createTaskRunner = (ctx: SearchContext) => {
   // A monster and style's cross task revisits the loadouts its frontier task found, so they share an evaluator.
   const evaluators = new Map<string, Evaluator>();
   const evaluator = (key: string, family: Family) => {
-    const k = `${key}|${family}`;
+    const k = pairKey(key, family);
     if (!evaluators.has(k)) {
       const context = playerContext(family, ctx.settings, specs.get(key)?.onTask ?? false, monster(key));
       evaluators.set(k, new Evaluator(context));
@@ -246,15 +260,17 @@ export const createTaskRunner = (ctx: SearchContext) => {
   };
 
   const point = (ev: Evaluator, st: LoadoutState): FrontierPoint => ({ loadout: toRef(st), ...ev.report(st), cost: loadoutCost(st, costOf) });
+  const unreported = (st: LoadoutState): FrontierPoint => ({ loadout: toRef(st), dps: NaN, cost: loadoutCost(st, costOf) });
+  const dartOf = (st: LoadoutState) => st.equipment.weapon?.itemVars?.blowpipeDartId ?? null;
   /** Whether `score` beats `than` by more than rounding. */
   const beats = (score: number, than: number) => score > than * (1 + 1e-6) + 1e-9;
 
-  const frontier = (task: FrontierTask, ev: Evaluator, progress: OnProgress): Frontier => {
+  const frontier = (task: FrontierTask, ev: Evaluator, progress: OnProgress) => {
     const started = performance.now();
     const all = fullPool(task.family, task.monster);
     const baseline = optimize(ownedPool(task.family, task.monster), ev);
     const bis = best(optimize(all, ev), baseline && optimize(all, ev, { start: baseline.state }));
-    if (!bis) return { baseline: NO_LOADOUT, points: [] };
+    if (!bis) return { result: { baseline: NO_LOADOUT, points: [] }, darts: [] };
     progress(FRONTIER_SHARES[0]);
 
     // Sweeping from stingy to generous, each search starts from the previous answer and from what you own, since
@@ -295,27 +311,26 @@ export const createTaskRunner = (ctx: SearchContext) => {
     const own = baseline ? { loadout: toRef(baseline.state), ...ev.report(baseline.state) } : NO_LOADOUT;
     // Reporting can simulate whole kills for each loadout, so the time left is judged by how long each has taken.
     const reportFrom = performance.now();
-    const toReport = [...curve, ...[...steps.values()].filter((b) => b.score > (baseline?.score ?? 0))];
-    const reported = toReport.map((s, i) => {
+    const points = curve.map((s, i) => {
       const p = point(ev, s.state);
       const now = performance.now();
       const elapsed = now - started;
-      const left = ((now - reportFrom) / (i + 1)) * (toReport.length - i - 1);
+      const left = ((now - reportFrom) / (i + 1)) * (curve.length - i - 1);
       progress(elapsed / (elapsed + left));
       return p;
     });
+    const alternatives = [...steps.values()].filter((b) => b.score > (baseline?.score ?? 0)).map((s) => s.state);
     return {
-      baseline: own,
-      points: reported.slice(0, curve.length),
-      alternatives: reported.slice(curve.length),
+      result: { baseline: own, points, alternatives: alternatives.map(unreported) },
+      darts: alternatives.map(dartOf),
     };
   };
 
-  const cross = (task: CrossTask, ev: Evaluator, progress: OnProgress): FrontierPoint[] => {
+  const cross = (task: CrossTask, ev: Evaluator, progress: OnProgress) => {
     const baseline = task.baseline ? fromRef(task.baseline, ownedPool(task.family, task.monster)) : null;
     const baseScore = baseline ? ev.score(baseline) : 0;
     const seen = new Set<string>();
-    const points: FrontierPoint[] = [];
+    const points: LoadoutState[] = [];
     for (const [i, ids] of task.itemSets.entries()) {
       const s = bestUsing(task.family, task.monster, ev, baseline, ids.map(itemById).filter(isDefined), baseline ? [baseline] : []);
       progress((i + 1) / task.itemSets.length);
@@ -323,10 +338,16 @@ export const createTaskRunner = (ctx: SearchContext) => {
       const key = JSON.stringify(toRef(s.state));
       if (seen.has(key)) continue;
       seen.add(key);
-      points.push(point(ev, s.state));
+      points.push(s.state);
     }
-    return points;
+    return { result: points.map(unreported), darts: points.map(dartOf) };
   };
+
+  const report = (task: ReportTask, ev: Evaluator, progress: OnProgress) => task.loadouts.map(([loadout, dart], i) => {
+    const dps = ev.reportedDps(fromRef(loadout, { dart: dart === null ? null : itemById(dart) ?? null }));
+    progress((i + 1) / task.loadouts.length);
+    return dps;
+  });
 
   /**
    * Greedily buys whatever adds the most weighted score across all the monsters, less a gp penalty swept from stingy to
@@ -427,9 +448,10 @@ export const createTaskRunner = (ctx: SearchContext) => {
 
   const outcome = (task: Task, progress: OnProgress): Outcome => {
     switch (task.kind) {
-      case 'frontier': return { kind: 'frontier', result: frontier(task, evaluator(task.monster, task.family), progress) };
-      case 'cross': return { kind: 'cross', result: cross(task, evaluator(task.monster, task.family), progress) };
+      case 'frontier': return { kind: 'frontier', ...frontier(task, evaluator(task.monster, task.family), progress) };
+      case 'cross': return { kind: 'cross', ...cross(task, evaluator(task.monster, task.family), progress) };
       case 'joint': return { kind: 'joint', result: joint(task, progress) };
+      case 'report': return { kind: 'report', result: report(task, evaluator(task.monster, task.family), progress) };
     }
   };
 

@@ -3,6 +3,8 @@ import type { Potion } from './dps-calc';
 
 export type Family = 'melee' | 'ranged' | 'magic';
 export const FAMILIES: Family[] = ['melee', 'ranged', 'magic'];
+/** A monster and style, as the workers cache their DPS by. */
+export const pairKey = (monster: string, family: Family) => `${monster}|${family}`;
 export const FAMILY_LABEL: Record<Family, string> = { melee: 'Melee', ranged: 'Ranged', magic: 'Magic' };
 
 export type Slot = keyof PlayerEquipment;
