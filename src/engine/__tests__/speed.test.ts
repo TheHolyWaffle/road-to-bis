@@ -133,6 +133,8 @@ describe.skipIf(!existsSync(mappingFile) || !process.env.SPEED)('speed', () => {
     const json = JSON.stringify(results);
     writeFileSync(new URL(`last-${n}.json`, dir), json);
     if (!existsSync(golden)) {
+      // A partial run's golden would fail every full run after it.
+      if (process.env.SPEED_PATH === '0') throw new Error(`No ${golden.pathname} yet: record one with a full run first.`);
       writeFileSync(golden, json);
       lines.push('recorded golden');
     } else {

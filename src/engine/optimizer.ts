@@ -131,7 +131,7 @@ export const buildPool = (
 };
 
 // Written out slot by slot: it's built for every loadout scored, cache hits included.
-const stateKey = ({ equipment: e, style, spell }: LoadoutState) => `${e.head?.id ?? ''},${e.cape?.id ?? ''},${e.neck?.id ?? ''},${e.ammo?.id ?? ''},${e.weapon?.id ?? ''},${e.body?.id ?? ''},${e.shield?.id ?? ''},${e.legs?.id ?? ''},${e.hands?.id ?? ''},${e.feet?.id ?? ''},${e.ring?.id ?? ''}|${style.name}/${style.stance}|${spell?.name ?? ''}`;
+const stateKey = ({ equipment: e, style, spell }: LoadoutState) => `${e.head?.id ?? ''},${e.cape?.id ?? ''},${e.neck?.id ?? ''},${e.ammo?.id ?? ''},${e.weapon?.id ?? ''}:${e.weapon?.itemVars?.blowpipeDartId ?? ''},${e.body?.id ?? ''},${e.shield?.id ?? ''},${e.legs?.id ?? ''},${e.hands?.id ?? ''},${e.feet?.id ?? ''},${e.ring?.id ?? ''}|${style.name}/${style.stance}|${spell?.name ?? ''}`;
 
 /**
  * Average DPS over a whole kill from the engine's time-to-kill distribution, which follows the monster's HP down so
