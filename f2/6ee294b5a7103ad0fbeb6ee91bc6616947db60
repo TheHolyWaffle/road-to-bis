@@ -1,0 +1,18 @@
+src/app.tsx
+  h_7743ecf5462a7a 126-127
+src/components/bank-step.tsx
+  h_7743ecf5462a7a 1,23,28,30,70
+src/lib/use-persisted.ts
+  h_7743ecf5462a7a 5-13
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "f26ee294b5a7103ad0fbeb6ee91bc6616947db60",
+  "prompts": {},
+  "humans": {
+    "h_7743ecf5462a7a": {
+      "author": "bert.degeyter <787914+TheHolyWaffle@users.noreply.github.com>"
+    }
+  }
+}
