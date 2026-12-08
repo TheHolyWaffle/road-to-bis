@@ -1,0 +1,14 @@
+src/engine/__tests__/items.test.ts
+  h_7743ecf5462a7a 14
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "5c028f11ddd19336169112c87481e0da83efdbd8",
+  "prompts": {},
+  "humans": {
+    "h_7743ecf5462a7a": {
+      "author": "bert.degeyter <787914+TheHolyWaffle@users.noreply.github.com>"
+    }
+  }
+}
