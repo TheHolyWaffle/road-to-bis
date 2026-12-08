@@ -11,7 +11,7 @@ describe('items', () => {
   });
 
   it('resolves bank rows', () => {
-    const rows = readFileSync(new URL('../../../sample-bank.tsv', import.meta.url), 'utf8').trim().split('\n').slice(1)
+    const rows = readFileSync(new URL('test-bank.tsv', import.meta.url), 'utf8').trim().split('\n').slice(1)
       .map((l) => l.split('\t'));
     const resolved = rows.map(([id, name]) => [name, resolveBankItem(Number(id), name)] as const).filter(([, r]) => r !== null);
 
