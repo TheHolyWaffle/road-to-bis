@@ -1,0 +1,20 @@
+src/components/encounters-panel.tsx
+  h_7743ecf5462a7a 2-4,6-9,11,67-94,116-117,135-143
+src/lib/__tests__/raid-kit.test.ts
+  h_7743ecf5462a7a 1-43
+src/lib/raid-kit.ts
+  h_7743ecf5462a7a 1-34
+src/styles.css
+  h_7743ecf5462a7a 405-414,425-429,462
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "887a05ffc7b1d46b4503992df6ec306f0cc3570d",
+  "prompts": {},
+  "humans": {
+    "h_7743ecf5462a7a": {
+      "author": "bert.degeyter <787914+TheHolyWaffle@users.noreply.github.com>"
+    }
+  }
+}
