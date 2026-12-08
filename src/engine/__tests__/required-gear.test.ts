@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { findMonsterKey } from '../../lib/monster-presets';
 import { createTaskRunner } from '../task-runner';
 import type { Frontier, MonsterSpec } from '../types';
-import { maxedSettings, sampleOwnedIds } from './fixtures';
+import { maxedSettings, testOwnedIds } from './fixtures';
 
 const ARANEA_BOOTS = 29806;
 const PRIMORDIAL_BOOTS = 13239;
@@ -24,7 +24,7 @@ const frontier = (ownedIds: number[], spec: Partial<MonsterSpec>): Frontier => {
 };
 
 describe('required gear', () => {
-  const owned = sampleOwnedIds().filter((id) => id !== ARANEA_BOOTS && id !== PRIMORDIAL_BOOTS);
+  const owned = testOwnedIds().filter((id) => id !== ARANEA_BOOTS && id !== PRIMORDIAL_BOOTS);
 
   it('wears the required item in every loadout', () => {
     const f = frontier(owned, { required: { feet: [ARANEA_BOOTS] } });

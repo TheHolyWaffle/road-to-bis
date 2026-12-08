@@ -1,11 +1,19 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { Potion } from '../dps-calc';
 import { parseBank } from '../../lib/bank';
 import type { CombatSettings } from '../types';
 
-export const sampleBank = () => parseBank(readFileSync(new URL('../../../sample-bank.tsv', import.meta.url), 'utf8'));
+const readBank = (url: URL) => parseBank(readFileSync(url, 'utf8'));
 
-export const sampleOwnedIds = () => sampleBank().ownedIds;
+/** A fixed bank for tests, so their results don't move with anyone's local bank. */
+export const testBank = () => readBank(new URL('test-bank.tsv', import.meta.url));
+
+export const testOwnedIds = () => testBank().ownedIds;
+
+const localBank = new URL('../../../sample-bank.tsv', import.meta.url);
+
+/** The local, gitignored bank for the benchmark, speed and path-check reports, or the test bank without one. */
+export const sampleBank = () => (existsSync(localBank) ? readBank(localBank) : testBank());
 
 export const maxedSettings: CombatSettings = {
   skills: {

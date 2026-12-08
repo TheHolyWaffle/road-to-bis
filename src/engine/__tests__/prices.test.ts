@@ -4,7 +4,7 @@ import { buildCandidates } from '../candidates';
 import { representatives } from '../items';
 import { indexPrices, priceFor } from '../prices';
 import { FAMILIES } from '../types';
-import { sampleBank } from './fixtures';
+import { testBank } from './fixtures';
 
 const mappingFile = new URL('../../../scratch/mapping.json', import.meta.url);
 const latestFile = new URL('../../../scratch/latest.json', import.meta.url);
@@ -69,7 +69,7 @@ describe.skipIf(!hasSnapshots)('crafted item prices', () => {
   });
 
   it('lists crafted upgrades for the sample bank', () => {
-    const { ownedIds, quantities } = sampleBank();
+    const { ownedIds, quantities } = testBank();
     const upgrades = buildCandidates(ownedIds, prices, {
       families: FAMILIES, excluded: new Set(), ownedQuantities: quantities, includeEarned: true,
     });

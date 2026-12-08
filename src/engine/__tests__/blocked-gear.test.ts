@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { findMonsterKey } from '../../lib/monster-presets';
 import { createTaskRunner } from '../task-runner';
 import { type Frontier, type MonsterSpec, SLOTS } from '../types';
-import { maxedSettings, sampleOwnedIds } from './fixtures';
+import { maxedSettings, testOwnedIds } from './fixtures';
 
 const PRIMORDIAL_BOOTS = 13239;
 const sarachnis = findMonsterKey(['Sarachnis'])!;
@@ -23,7 +23,7 @@ const used = (f: Frontier) => [f.baseline, ...f.points, ...f.alternatives ?? []]
   .flatMap((p) => (p.loadout ? SLOTS.map((s) => p.loadout!.equipment[s]) : []));
 
 describe('blocked gear', () => {
-  const owned = sampleOwnedIds().filter((id) => id !== PRIMORDIAL_BOOTS);
+  const owned = testOwnedIds().filter((id) => id !== PRIMORDIAL_BOOTS);
 
   it('never uses a blocked item you could buy', () => {
     expect(used(frontier(owned, {}))).toContain(PRIMORDIAL_BOOTS);

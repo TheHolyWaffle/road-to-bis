@@ -5,7 +5,7 @@ import { buildPath } from '../path';
 import { runSearch } from '../search';
 import { createTaskRunner } from '../task-runner';
 import type { MonsterSpec } from '../types';
-import { sampleOwnedIds, sampleSettings } from './fixtures';
+import { testOwnedIds, sampleSettings } from './fixtures';
 
 const NEITIZNOT = 10828;
 const FACEGUARD = 24271;
@@ -15,7 +15,7 @@ const kril = findMonsterKey(["K'ril Tsutsaroth"])!;
 /** The sample bank's path at two melee bosses, where a free faceguard can be made from the owned Helm of Neitiznot. */
 const plan = async (atKril: Partial<MonsterSpec> = {}) => {
   // The Helm of Neitiznot is the only helm, so it's what every setup starts in.
-  const ownedIds = sampleOwnedIds().filter((id) => id === NEITIZNOT || itemById(id)?.slot !== 'head');
+  const ownedIds = testOwnedIds().filter((id) => id === NEITIZNOT || itemById(id)?.slot !== 'head');
   const monsters: MonsterSpec[] = [
     { key: graardor, weight: 1, families: ['melee'], onTask: false },
     { key: kril, weight: 1, families: ['melee'], onTask: false, ...atKril },

@@ -5,9 +5,9 @@ import {
   buildPool, Evaluator, loadoutCost, optimize, Penalized, toRef,
 } from '../optimizer';
 import { FAMILIES } from '../types';
-import { maxedSettings, sampleOwnedIds } from './fixtures';
+import { maxedSettings, testOwnedIds } from './fixtures';
 
-const owned = sampleOwnedIds().map((id) => itemById(id)!);
+const owned = testOwnedIds().map((id) => itemById(id)!);
 const key = (name: string) => monsterKey(allMonsters.find((m) => m.name === name)!);
 const describeRef = (r: ReturnType<typeof toRef>) => `${Object.entries(r.equipment).map(([, id]) => itemById(id)!.name).join(', ')} | ${r.styleName}/${r.styleStance} ${r.spell ?? ''}`;
 
