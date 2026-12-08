@@ -28,10 +28,8 @@ const plan = async (atKril: Partial<MonsterSpec> = {}) => {
     frontiers,
     ownedIds,
     buyCost: new Map(candidates),
-    resale: new Map(),
     parts: new Map([[FACEGUARD, [{ name: 'helm of neitiznot', quantity: 1, id: NEITIZNOT, unitCost: 50e3 }]]]),
     stock: new Map(),
-    sell: false,
   });
 };
 

@@ -1,6 +1,7 @@
-import { fullHp } from './build-player';
+import { killHp, twoStylesAt } from './build-player';
 import type { PartUse } from './candidates';
 import { itemById, standsInFor } from './items';
+import { twoStyleScore } from './toa';
 import {
   blockedIds, type Family, FAMILIES, fightsOf, type Frontier, gearIds, type LoadoutRef, type MonsterSpec, type OptimizedLoadout, requiredIds,
 } from './types';
@@ -10,16 +11,12 @@ export interface PathInput {
   /** monster key -> style -> cost curve */
   frontiers: Record<string, Partial<Record<Family, Frontier>>>;
   ownedIds: number[];
-  /** gp to get each item, including owned ones the path may sell and buy back. */
+  /** gp to get each item, including owned ones a recipe uses up, for when the path needs them again. */
   buyCost: Map<number, number>;
-  /** GE sell price of each tradeable item, owned or not; anything missing can't be sold. */
-  resale: Map<number, number>;
   /** The owned items and materials making an item uses up, e.g. the ring an imbued ring is made from. */
   parts: Map<number, PartUse[]>;
   /** How many of each material among those parts you own, by lowercase name. */
   stock: Map<string, number>;
-  /** Sell gear once no style at any monster uses it any more. */
-  sell: boolean;
   /**
    * Required items you don't own yet, with their cost. They're among `ownedIds`, so setups are planned as if you wore
    * them, and the path gets them in a first step of their own.
@@ -47,6 +44,8 @@ export interface EncounterState {
   /** DPS. */
   score: number;
   loadout: LoadoutRef | null;
+  /** At a monster that protects against one style at a time, the setup for while it protects against `family`. */
+  second?: EncounterState;
 }
 
 export interface PathStep {
@@ -54,13 +53,11 @@ export interface PathStep {
   buy: number[];
   /** What each of `buy` costs. */
   costs: number[];
-  sell: number[];
   /** Owned equipment that making a bought one uses up. */
   consumed: number[];
-  /** gp spent on `buy`, and got back for `sell` after GE tax. */
+  /** gp spent on `buy`. */
   spent: number;
-  refunded: number;
-  /** Net gp spent from the start of the path up to and including this step. */
+  /** gp spent from the start of the path up to and including this step. */
   totalSpent: number;
   /** Weighted mean of how much faster each fight is than at the start, e.g. 0.12 for 12%. */
   gain: number;
@@ -105,10 +102,6 @@ interface Option extends EncounterState {
   items: number[];
 }
 
-const GE_TAX = 0.02;
-const GE_TAX_CAP = 5_000_000;
-export const afterTax = (price: number) => price - Math.min(Math.floor(price * GE_TAX), GE_TAX_CAP);
-
 export const EPS = 1e-9;
 
 /** How widely the refined path searches; see `PathInput.beam`. */
@@ -120,26 +113,26 @@ export const BEAM = { width: 4, branching: 4 };
 export const SLOWEST = 10;
 
 const strip = ({
-  monster, family, score, loadout,
+  monster, family, score, loadout, second,
 }: EncounterState): EncounterState => ({
-  monster, family, score, loadout,
+  monster, family, score, loadout, ...second && { second: strip(second) },
 });
 
 /** The best gain planning for one budget found, in gp counting required items, as a point on the budget curve. */
 export interface BudgetPoint {
   budget: number;
   gain: number;
-  /** Net gp the plan spends, at most `budget`. */
+  /** gp the plan spends, at most `budget`. */
   spent: number;
   /** The plan's steps, not counting the first one that gets required items. */
   steps: PathStep[];
 }
 
-type Trade = Pick<PathStep, 'buy' | 'sell' | 'consumed'>;
-/** What's held after a step's buying, selling and using up. */
+type Trade = Pick<PathStep, 'buy' | 'consumed'>;
+/** What's held after a step's buying and using up. */
 const heldAfter = (held: Iterable<number>, step: Trade) => {
   const next = new Set([...held, ...step.buy]);
-  [...step.sell, ...step.consumed].forEach((id) => next.delete(id));
+  step.consumed.forEach((id) => next.delete(id));
   return next;
 };
 /** Gear bought along `steps` and still held at the end of them. */
@@ -165,8 +158,6 @@ const planner = (input: PathInput) => {
     return f ? toOptions(m, family, loadouts(f)) : [];
   }));
   const options = perFamily((f) => [f.baseline, ...f.points, ...(f.alternatives ?? [])]);
-  // Just the cost curves: the loadouts each style is heading for.
-  const curves = perFamily((f) => [f.baseline, ...f.points]);
 
   const where = new Map(options.flatMap((byFamily, i) => byFamily.flatMap((opts, f) => opts.map((o) => [o, [i, f] as const]))));
 
@@ -217,44 +208,25 @@ const planner = (input: PathInput) => {
   /** Each style's best loadout at monster `i` with the items held. */
   const bestWith = (i: number, held: Set<number>) => options[i]
     .map((opts) => asWorn(opts.find((o) => o.items.every((id) => wornFor(id, held, i) !== undefined)) ?? null, held, i));
-  const bestOverall = (i: number, perFamily: (Option | null)[]): EncounterState => perFamily.reduce<EncounterState>(
-    (b, o) => (o && o.score > b.score ? o : b),
-    {
-      monster: monsters[i].key, family: null, score: 0, loadout: null,
-    },
-  );
-  const overall = (states: (Option | null)[][]) => states.map((s, i) => bestOverall(i, s));
-  // Gear stays while any style at any monster still wears it, so you keep a working setup for every style.
-  const inUse = (states: (Option | null)[][]) => new Set(states.flat().flatMap((o) => o?.items ?? []));
-  /**
-   * For each monster and style, the gear its cost curve's fastest loadouts use, stand-ins included: the `k`th set for
-   * the `k` fastest.
-   */
-  const curveGear = curves.map((byFamily, i) => byFamily.map((curve) => curve.reduce((sets, o) => {
-    const ids = new Set(sets.at(-1));
-    o.items.forEach((id) => [id, ...(standIns.get(id) ?? []).filter(allowedAt[i])].forEach((k) => ids.add(k)));
-    return [...sets, ids];
-  }, [new Set<number>()])));
-  /**
-   * Gear a better loadout on a cost curve than `states` wear uses, by monster and style. Gear also stays while one does,
-   * rather than being sold and bought back later.
-   */
-  const curveNeeds = (states: (Option | null)[][]) => curves.flatMap((byFamily, i) => byFamily.map((curve, f) => {
-    const floor = (states[i][f]?.score ?? 0) + EPS;
-    let k = 0;
-    while (k < curve.length && curve[k].score > floor) k++;
-    return curveGear[i][f][k];
-  }));
-  /** How many of `states` wear each item. */
-  const wearerCounts = new WeakMap<(Option | null)[][], Map<number, number>>();
-  const wearers = (states: (Option | null)[][]) => {
-    if (!wearerCounts.has(states)) {
-      const counts = new Map<number, number>();
-      for (const o of states.flat()) new Set(o?.items).forEach((id) => counts.set(id, (counts.get(id) ?? 0) + 1));
-      wearerCounts.set(states, counts);
+  const twoStyles = monsters.map((m) => twoStylesAt(m.key));
+  const bestOverall = (i: number, perFamily: (Option | null)[]): EncounterState => {
+    let best: Option | null = null;
+    let second: Option | null = null;
+    for (const o of perFamily) {
+      if (!o) continue;
+      if (!best || o.score > best.score) [best, second] = [o, best];
+      else if (!second || o.score > second.score) second = o;
     }
-    return wearerCounts.get(states)!;
+    if (!best) {
+      return {
+        monster: monsters[i].key, family: null, score: 0, loadout: null,
+      };
+    }
+    if (!twoStyles[i]) return best;
+    const { score, switches } = twoStyleScore(best.score, second?.score ?? 0);
+    return { ...best, score, ...switches && { second: second! } };
   };
+  const overall = (states: (Option | null)[][]) => states.map((s, i) => bestOverall(i, s));
   /** Whether any of `states` wears `id`. */
   const wears = (states: (Option | null)[][], id: number) => states.some((byFamily) => byFamily.some((o) => !!o && o.items.includes(id)));
 
@@ -271,23 +243,22 @@ const planner = (input: PathInput) => {
     .reduce((sum, t, e) => sum + (t > 0 ? encounters[e].weight * (startSeconds[e] / t - 1) : 0), 0) / totalWeight;
 
   type Move = Omit<PathStep, 'totalSpent' | 'states'> & {
-    net: number; ratio: number; next: (Option | null)[][]; stock: Map<string, number>;
+    ratio: number; next: (Option | null)[][]; stock: Map<string, number>;
   };
   /**
-   * Whether `a` is a better step than `b`. Steps that cost nothing after sales come first, by speed added and then by
-   * gp made; the rest by speed added per gp.
+   * Whether `a` is a better step than `b`. Steps that cost nothing come first, by speed added; the rest by speed added
+   * per gp.
    */
   const better = (a: Move, b: Move) => {
-    if ((a.net <= 0) !== (b.net <= 0)) return a.net <= 0;
-    const [x, y] = a.net <= 0 ? [a.gain, b.gain] : [a.ratio, b.ratio];
+    const free = a.spent === 0;
+    if (free !== (b.spent === 0)) return free;
+    const [x, y] = free ? [a.gain, b.gain] : [a.ratio, b.ratio];
     if (Math.abs(x - y) > EPS) return x > y;
-    return a.net <= 0 ? a.net < b.net : a.gain > b.gain;
+    return a.spent > 0 && a.gain > b.gain;
   };
 
   interface Progress {
     held: Set<number>;
-    /** Only gear the path has worn is ever sold; whatever else is in your bank may be for content not modelled here. */
-    worn: Set<number>;
     /** Owned parts not used up yet. */
     stock: Map<string, number>;
     current: (Option | null)[][];
@@ -305,10 +276,10 @@ const planner = (input: PathInput) => {
     if (!idKeys.has(set)) idKeys.set(set, [...set].sort((x, y) => x - y).join(','));
     return idKeys.get(set)!;
   };
-  // What you hold, have worn and have left to craft with decides every step from here; only the gp spent so far differs.
+  // What you hold and have left to craft with decides every step from here; only the gp spent so far differs.
   const keys = new WeakMap<Progress, string>();
   const keyOf = (p: Progress) => {
-    if (!keys.has(p)) keys.set(p, `${ids(p.held)}|${ids(p.worn)}|${[...p.stock].map(([n, q]) => `${n}:${q}`).join(',')}`);
+    if (!keys.has(p)) keys.set(p, `${ids(p.held)}|${[...p.stock].map(([n, q]) => `${n}:${q}`).join(',')}`);
     return keys.get(p)!;
   };
   const movesCache = new Map<string, Move[]>();
@@ -371,7 +342,7 @@ const planner = (input: PathInput) => {
     }
     return l;
   };
-  // A move depends on nothing but `p`'s current loadouts, gain, what's held and worn, and stock, so finding moves
+  // A move depends on nothing but `p`'s current loadouts, gain, what's held, and stock, so finding moves
   // within different items from the same point reuses them.
   const evaluated = new Map<string, Map<string, Move | null>>();
   const optionIds = new Map<Option, number>();
@@ -470,28 +441,16 @@ const planner = (input: PathInput) => {
         ? x
         : asWorn(x, nowHeld, i))));
       if (next.some((byFamily, i) => byFamily.some((x, f) => !x && chosen[i][f]))) return null;
-      let sell: number[] = [];
-      if (input.sell) {
-        const sellable = [...p.worn].filter((id) => p.held.has(id) && !consumed.has(id) && input.resale.has(id));
-        if (sellable.length) {
-          const before = wearers(p.current);
-          const changed = next.flatMap((byFamily, i) => byFamily.flatMap((x, f) => (x === p.current[i][f] ? [] : [[p.current[i][f], x]])));
-          const used = (id: number) => changed.reduce((n, [was, is]) => n - Number(!!was?.items.includes(id)) + Number(!!is?.items.includes(id)), before.get(id) ?? 0) > 0;
-          const needs = curveNeeds(next);
-          sell = sellable.filter((id) => !used(id) && !needs.some((ids) => ids.has(id)));
-        }
-      }
-      const refunded = sell.reduce((sum, id) => sum + afterTax(input.resale.get(id)!), 0);
-      const net = spent - refunded;
       return {
         // Per billion gp, so ratios aren't so small that EPS swallows the differences.
-        buy, costs, sell, consumed: [...consumed], spent, refunded, net, ratio: ((gain - p.gain) * 1e9) / net, gain, next, stock, target: { monster: o.monster, family: o.family },
+        buy, costs, consumed: [...consumed], spent, ratio: ((gain - p.gain) * 1e9) / spent, gain, next, stock, target: { monster: o.monster, family: o.family },
       };
     };
     for (const [i, opts] of flatOptions.entries()) {
-      const now = bestOverall(i, p.current[i]);
+      const now = twoStyles[i] ? 0 : bestOverall(i, p.current[i]).score;
       for (const o of opts) {
-        if (o.score <= now.score + EPS) continue;
+        // Where a kill takes two styles, the second-best one's setup counts too.
+        if (o.score <= (twoStyles[i] ? p.current[i][where.get(o)![1]]?.score ?? 0 : now) + EPS) continue;
         const missing = missingOf.get(o)!;
         const key = missingKey.get(o)!;
         if (!missing.length || tried.has(key)) continue;
@@ -510,13 +469,11 @@ const planner = (input: PathInput) => {
   const bestMove = (p: Progress, within: Set<number> | null = null, proper = false): Move | null => movesFrom(p, within, proper)[0] ?? null;
 
   const take = (p: Progress, {
-    net, ratio, next, stock, ...step
+    ratio, next, stock, ...step
   }: Move): Progress => {
-    const nowHeld = heldAfter(p.held, step);
-    const totalSpent = p.totalSpent + net;
+    const totalSpent = p.totalSpent + step.spent;
     return {
-      held: nowHeld,
-      worn: new Set([...p.worn, ...step.buy]),
+      held: heldAfter(p.held, step),
       stock,
       current: next,
       gain: step.gain,
@@ -538,7 +495,7 @@ const planner = (input: PathInput) => {
   };
   /** `p` after `move`, or null when that changes nothing or any step of it goes over `budget`. */
   const stepWithin = (p: Progress, move: Move, budget: number) => {
-    if (p.totalSpent + move.net > budget) return null;
+    if (p.totalSpent + move.spent > budget) return null;
     const at = advance(p, move);
     return at !== p && at.steps.slice(p.steps.length).every((s) => s.totalSpent <= budget) ? at : null;
   };
@@ -568,7 +525,7 @@ const planner = (input: PathInput) => {
   };
 
   const begin: Progress = {
-    held, worn: inUse(current), stock: input.stock, current, gain: 0, totalSpent: 0, steps: [],
+    held, stock: input.stock, current, gain: 0, totalSpent: 0, steps: [],
   };
   /**
    * From each of the `width` best paths so far, tries the steps `pick` chooses, finishing each within `budget` to
@@ -585,7 +542,7 @@ const planner = (input: PathInput) => {
     while (beam.length) {
       const children = new Map<string, { at: Progress; end: Progress }>();
       for (const p of beam) {
-        for (const move of pick(movesFrom(p).filter((m) => p.totalSpent + m.net <= budget))) {
+        for (const move of pick(movesFrom(p).filter((m) => p.totalSpent + m.spent <= budget))) {
           const at = stepWithin(p, move, budget);
           if (!at) continue;
           const end = complete(at, budget);
@@ -611,10 +568,8 @@ const planner = (input: PathInput) => {
     const first: PathStep = {
       buy: [...ids],
       costs: required.map(([, cost]) => cost),
-      sell: [],
       consumed: [],
       spent: upfront,
-      refunded: 0,
       totalSpent: upfront,
       gain: 0,
       target: { monster: monsters[i].key, family: start[i].family ?? monsters[i].families[0] },
@@ -644,7 +599,7 @@ const planner = (input: PathInput) => {
     beam.width,
     budget,
     // Value per gp, and the biggest gains that fit, which value per gp would only reach late if at all.
-    (moves) => new Set([...moves.slice(0, beam.branching), ...[...moves].sort((a, b) => b.gain - a.gain || a.net - b.net).slice(0, beam.branching)]),
+    (moves) => new Set([...moves.slice(0, beam.branching), ...[...moves].sort((a, b) => b.gain - a.gain || a.spent - b.spent).slice(0, beam.branching)]),
     cheaperOrFaster,
     complete(begin, budget),
   );
@@ -784,7 +739,7 @@ export const averageGain = (steps: Pick<PathStep, 'totalSpent' | 'gain'>[], hori
 
 /** A monster's phase timing, given the scores of the setups found for it. */
 export const phaseTiming = (m: MonsterSpec, scores: number[]): PhaseTiming => {
-  const hp = fullHp(m.key, m.scaling);
+  const hp = killHp(m.key, m.scaling);
   return { hp, share: hp > 0 ? (m.hp ?? hp) / hp : 0, top: Math.max(0, ...scores) };
 };
 
@@ -802,7 +757,7 @@ export const killSeconds = ({ encounters, phases }: Pick<Path, 'encounters' | 'p
 /** The setups after the first `n` steps. */
 export const statesAfter = (path: Path, n: number) => (n > 0 ? path.steps[n - 1].states : path.start);
 
-/** How many steps of the path fit in `budget` gp, net of sales. */
+/** How many steps of the path fit in `budget` gp. */
 export const stepsWithin = (path: Pick<Path, 'steps'>, budget: number | null) => {
   const over = budget === null ? -1 : path.steps.findIndex((s) => s.totalSpent > budget);
   return over === -1 ? path.steps.length : over;

@@ -5,7 +5,7 @@ import { itemById } from '../engine/items';
 import {
   type BudgetPoint, type EncounterState, killSeconds, type Path, type PathStep, statesAfter,
 } from '../engine/path';
-import { FAMILY_LABEL } from '../engine/types';
+import { FAMILY_LABEL, gearIds } from '../engine/types';
 import {
   equipmentImage, formatDps, formatGp, formatPercent, formatSeconds, plural, wikiLink,
 } from '../lib/format';
@@ -30,9 +30,6 @@ interface Props {
   updating: boolean;
   /** Each budget's own plan, for the chart; null before the path for every budget is known. */
   curve: { points: BudgetPoint[]; total: number; done: boolean } | null;
-  /** Sell gear once the path no longer uses it. */
-  sell: boolean;
-  onSell: (sell: boolean) => void;
   stale: boolean;
   /** Why the search can't run yet, or null when it can. */
   runBlocker: string | null;
@@ -48,9 +45,10 @@ interface Props {
   onlyFight?: string;
 }
 
-const names = (ids: number[]) => ids.map((id) => itemById(id)?.name ?? `#${id}`).join(' + ');
-
 const styleText = (s: EncounterState) => (s.family ? FAMILY_LABEL[s.family] : 'No usable setup');
+
+/** The setup at a monster that wears what the step buys: its main one or, where a kill takes two styles, the second. */
+const boughtFor = (s: EncounterState, step: PathStep) => (s.second?.loadout && gearIds(s.second.loadout).some((id) => step.buy.includes(id)) ? s.second : s);
 
 const ItemLinks = ({ ids }: { ids: number[] }) => (
   <span className="upgrade-items">
@@ -66,12 +64,30 @@ const ItemLinks = ({ ids }: { ids: number[] }) => (
   </span>
 );
 
-const FightTimes = ({ path, before, after }: { path: Path; before: EncounterState[]; after: EncounterState[] }) => {
+/** Each fight's kill time before and after a step. */
+const fightTimes = (path: Path, before: EncounterState[], after: EncounterState[]) => {
   const t0 = killSeconds(path, before);
   const t1 = killSeconds(path, after);
-  const fights = path.encounters
-    .map((e, k) => ({ e, from: t0[k], to: t1[k] }))
-    .filter(({ e, from, to }) => e.phases.length > 1 && to < from - 1e-9);
+  return path.encounters.map((e, k) => ({ e, from: t0[k], to: t1[k] }));
+};
+
+/**
+ * How many fights a step speeds up, and the one it speeds up most: the phase it helps, or the whole fight when it helps
+ * several of its phases.
+ */
+const helpedBy = (path: Path, before: EncounterState[], after: EncounterState[]) => {
+  const fights = fightTimes(path, before, after)
+    .map(({ e, from, to }) => ({ e, gain: to > 0 ? from / to : 1, phases: e.phases.filter((j) => after[j].score > before[j].score + 1e-9) }))
+    .filter((f) => f.phases.length);
+  const top = fights.reduce<(typeof fights)[number] | null>((best, f) => (!best || f.gain > best.gain ? f : best), null);
+  return {
+    fights: fights.length,
+    most: top && (top.phases.length === 1 ? monsterLabel(after[top.phases[0]].monster) : top.e.name),
+  };
+};
+
+const FightTimes = ({ path, before, after }: { path: Path; before: EncounterState[]; after: EncounterState[] }) => {
+  const fights = fightTimes(path, before, after).filter(({ e, from, to }) => e.phases.length > 1 && to < from - 1e-9);
   if (!fights.length) return null;
   return (
     <ul className="fight-times">
@@ -104,7 +120,7 @@ const StepDetail = ({
           <div className="step-monsters">
             {changed.map(({ after, b }) => (
               <div key={after.monster} className="step-monster">
-                <LoadoutIcons loadout={after.loadout} highlight={step.buy} actions={actions && ((id) => actions(id, after.monster))} />
+                <LoadoutIcons loadout={boughtFor(after, step).loadout} highlight={step.buy} actions={actions && ((id) => actions(id, after.monster))} />
                 <div className="step-monster-info">
                   <MonsterLink monsterKey={after.monster} />
                   <span className="muted">
@@ -141,12 +157,6 @@ const StepDetail = ({
               <ItemLinks ids={step.consumed} />
             </div>
           )}
-          {step.sell.length > 0 && (
-            <div className="row">
-              <span className="hint">Sell, as nothing on your path uses them any more:</span>
-              <ItemLinks ids={step.sell} />
-            </div>
-          )}
         </div>
         {!step.requiredFor && (
           <button type="button" className="quiet" onClick={onBlock}>
@@ -159,7 +169,7 @@ const StepDetail = ({
 };
 
 export const PathView = ({
-  path, budgetM, onBudgetM, within, shownBudget, updating, curve, sell, onSell, stale, runBlocker, onRun, refining, durationMs, onBlock, actions, onlyFight,
+  path, budgetM, onBudgetM, within, shownBudget, updating, curve, stale, runBlocker, onRun, refining, durationMs, onBlock, actions, onlyFight,
 }: Props) => {
   const [open, setOpen] = useState<number | null>(null);
   const reached = within > 0 ? path.steps[within - 1] : null;
@@ -172,17 +182,6 @@ export const PathView = ({
       <header className="results-head">
         <h2 id="results-title">Your path to best in slot</h2>
         <div className="results-controls">
-          <label className="check">
-            <input type="checkbox" checked={sell} onChange={(e) => onSell(e.target.checked)} />
-            Sell what&apos;s replaced
-            <InfoTip label="sell what's replaced">
-              Gear sells back on the GE for close to what you paid, so a stepping stone costs little more than the 2% GE
-              tax and the gap between buy and sell prices. On: once no style at any monster still uses an item, and no
-              better setup on its way to best in slot does, the path sells it to pay for the next step. Gear the path
-              never used, like spec weapons, is never sold. Changing this needs a new search, as the search looks for
-              setups that are cheap after selling.
-            </InfoTip>
-          </label>
           <BudgetInput budgetM={budgetM} onBudgetM={onBudgetM} />
         </div>
       </header>
@@ -235,9 +234,8 @@ export const PathView = ({
         {path.steps.map((step, i) => {
           const isOpen = open === i;
           const before = statesAfter(path, i);
-          const helped = path.encounters.filter((e) => e.phases.some((j) => step.states[j].score > before[j].score + 1e-9)).length;
+          const helped = helpedBy(path, before, step.states);
           const toggle = () => setOpen(isOpen ? null : i);
-          const net = step.spent - step.refunded;
           const overBudget = i >= within;
           return [
             shownBudget !== null && i === within && (
@@ -261,7 +259,7 @@ export const PathView = ({
                   <ul className="buy-list">
                     {step.buy.map((id, k) => (
                       <li key={id}>
-                        <span className="buy-name">{names([id])}</span>
+                        <span className="buy-name">{itemById(id)?.name ?? `#${id}`}</span>
                         {step.buy.length > 1 && <Gp amount={step.costs[k]} />}
                       </li>
                     ))}
@@ -279,20 +277,17 @@ export const PathView = ({
                   ) : (
                     <small>
                       {path.start.length > 1 // Phases of one fight still name the phase.
-                        ? `For ${monsterLabel(step.target.monster)} (${FAMILY_LABEL[step.target.family].toLowerCase()})`
+                        ? `For ${helped.most ?? monsterLabel(step.target.monster)} (${FAMILY_LABEL[step.target.family].toLowerCase()})`
                         : FAMILY_LABEL[step.target.family]}
-                      {helped > 1 && `, helps ${helped} fights`}
+                      {helped.fights > 1 && `, helps ${helped.fights} fights`}
                       {`, ${formatPercent(step.gain - (i === 0 ? 0 : path.steps[i - 1].gain))}`}
                     </small>
                   )}
-                  {step.sell.length > 0 && <small className="sell-note">{`Sell ${names(step.sell)}`}</small>}
                 </span>
                 <span className="upgrade-cost">
-                  <Gp amount={Math.abs(net)} />
-                  {net < 0 && <small>gp back</small>}
-                  {step.refunded > 0 && <small>{`after selling for ${formatGp(step.refunded).text}`}</small>}
+                  <Gp amount={step.spent} />
                 </span>
-                <span className="upgrade-total"><Gp amount={Math.max(0, step.totalSpent)} /></span>
+                <span className="upgrade-total"><Gp amount={step.totalSpent} /></span>
                 <span className="upgrade-value">
                   <span className="value-bar" aria-hidden><span style={{ width: `${Math.max(2, (step.gain / maxGain) * 100)}%` }} /></span>
                   <span className="value-number">{step.requiredFor ? 'Required' : formatPercent(step.gain)}</span>

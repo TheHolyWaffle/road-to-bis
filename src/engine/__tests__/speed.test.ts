@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  buildCandidates, buyBackCosts, ownedParts, resaleValues,
+  buildCandidates, buyBackCosts, ownedParts,
 } from '../candidates';
 import {
   BEAM, budgetCurve, buildPath, curveBudgets, type PathInput,
@@ -107,15 +107,13 @@ describe.skipIf(!existsSync(mappingFile) || !process.env.SPEED)('speed', () => {
     ];
     const results: Record<string, unknown> = { search };
     // SPEED_PATH=0 times only the search.
-    for (const sell of process.env.SPEED_PATH === '0' ? [] : [false, true]) {
+    if (process.env.SPEED_PATH !== '0') {
       const input: PathInput = {
         monsters,
         frontiers: search.frontiers,
         ownedIds,
         buyCost: new Map([...buyBackCosts(ownedIds, prices), ...candidates]),
-        resale: resaleValues(ownedIds, prices, upgrades),
         ...ownedParts(upgrades, ownedIds, prices, quantities, false),
-        sell,
       };
       const [greedy, greedyMs] = time(() => buildPath(input));
       const [beam, beamMs] = time(() => buildPath({ ...input, beam: BEAM }));
@@ -125,10 +123,10 @@ describe.skipIf(!existsSync(mappingFile) || !process.env.SPEED)('speed', () => {
       const [planned, budgetMs] = time(() => buildPath({
         ...input, beam: BEAM, budget, everyBudget: beam.everyBudget,
       }));
-      results[sell ? 'sell' : 'keep'] = {
+      results.path = {
         greedy, beam, curve, planned,
       };
-      lines.push(`${sell ? 'sell' : 'keep'}: greedy ${(greedyMs / 1000).toFixed(2)}s, beam ${(beamMs / 1000).toFixed(2)}s, curve of ${budgets.length} ${(curveMs / 1000).toFixed(2)}s, one budget ${(budgetMs / 1000).toFixed(2)}s`);
+      lines.push(`path: greedy ${(greedyMs / 1000).toFixed(2)}s, beam ${(beamMs / 1000).toFixed(2)}s, curve of ${budgets.length} ${(curveMs / 1000).toFixed(2)}s, one budget ${(budgetMs / 1000).toFixed(2)}s`);
     }
     const json = JSON.stringify(results);
     writeFileSync(new URL(`last-${n}.json`, dir), json);
@@ -143,8 +141,7 @@ describe.skipIf(!existsSync(mappingFile) || !process.env.SPEED)('speed', () => {
         v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b))) : v));
       const expected = JSON.parse(readFileSync(golden, 'utf8'));
       if (process.env.SPEED_PATH === '0') {
-        delete expected.keep;
-        delete expected.sell;
+        delete expected.path;
       }
       lines.push(canonical(results as { search: SearchOutput }) === canonical(expected) ? 'same as golden' : 'DIFFERENT FROM GOLDEN');
     }

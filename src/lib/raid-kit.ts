@@ -23,12 +23,14 @@ export const raidKit = (states: EncounterState[], phases: number[], seconds: (i:
   const wornAt = [...setups.values()].reduce((best, s) => (s.seconds > best.seconds ? s : best)).at;
 
   const worn = new Set(items.get(wornAt));
-  const carried = new Set([...items.values()].flat());
+  // With the setups for while a phase protects against the worn style.
+  const all = [...items.values(), ...phases.flatMap((i) => (states[i].second?.loadout ? [itemsOf(states[i].second!)] : []))];
+  const carried = new Set(all.flat());
   return {
     worn: states[wornAt],
     /** In order of first use. */
     switches: [...carried].filter((id) => !worn.has(id)),
     /** Most inventory slots the gear takes; a phase wearing fewer items, like a two-handed weapon, needs one more. */
-    slots: carried.size - Math.min(...[...items.values()].map((ids) => ids.length)),
+    slots: carried.size - Math.min(...all.map((ids) => ids.length)),
   };
 };

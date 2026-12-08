@@ -402,6 +402,8 @@ button.link {
 .setup-column { display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: 6px; align-content: start; }
 .setup-dps { font-weight: 600; font-variant-numeric: tabular-nums; }
 .setup-column .loadout { display: grid; gap: 6px; align-content: start; align-items: start; }
+.setup-loadouts { display: grid; gap: 6px; align-content: start; min-width: 0; }
+.setup-switch { color: var(--muted); font-size: 0.8rem; }
 .kit { display: grid; gap: 6px; align-content: start; min-width: 0; }
 .kit .loadout { display: grid; gap: 6px; }
 .kit-heading { display: grid; color: var(--muted); font-size: 0.8rem; font-weight: 600; }
@@ -537,7 +539,7 @@ button.link {
 .upgrade-icons img { width: 34px; height: 32px; object-fit: contain; }
 .upgrade-icons a + a { margin-left: -20px; }
 .upgrade-name { display: grid; min-width: 0; }
-.upgrade-name small, .upgrade-cost small { color: var(--muted); font-size: 0.78rem; }
+.upgrade-name small { color: var(--muted); font-size: 0.78rem; }
 .upgrade-cost { display: grid; text-align: right; }
 .upgrade-total { text-align: right; }
 
@@ -757,8 +759,6 @@ button.item-icon { display: grid; place-items: center; padding: 0; background: n
   font-size: 0.85rem;
   font-weight: 600;
 }
-
-.upgrade-name .sell-note { color: var(--stack-low); }
 
 .style-dot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; vertical-align: 1px; }
 .style-dot.family-melee { background: var(--melee); }

@@ -18,7 +18,7 @@ export const BudgetInput = ({ budgetM, onBudgetM }: Props) => (
     />
     <span className="unit">M gp</span>
     <InfoTip label="budget">
-      How much gp you can put in, after selling what the path replaces. The steps within it are planned for that amount,
+      How much gp you can put in. The steps within it are planned for that amount,
       so they can differ from the plan without a budget. Steps past your budget are dimmed, and the table above the path
       shows your setups once you&apos;ve done them. Changing it after a search updates the plan without searching again.
     </InfoTip>

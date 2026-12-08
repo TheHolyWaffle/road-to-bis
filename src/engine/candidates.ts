@@ -40,19 +40,7 @@ const geQuote = (id: number, prices: PriceIndex) => {
   return q?.via === 'ge' ? q : undefined;
 };
 
-/**
- * GE sell prices, before tax, of the items you own and the upgrades you could buy: what each sells for once the path
- * replaces it. Untradeables and crafted items can't be sold.
- */
-export const resaleValues = (ownedIds: number[], prices: PriceIndex, upgrades: Upgrade[]): Map<number, number> => new Map([
-  ...ownedIds,
-  ...upgrades.filter((u) => u.priceVia === 'ge').map((u) => u.itemIds[0]),
-].flatMap((id) => {
-  const sell = geQuote(id, prices)?.sell;
-  return sell ? [[id, sell] as const] : [];
-}));
-
-/** What buying back each tradeable item you own takes, should the path sell it and need it again. */
+/** What buying back each tradeable item you own takes, should a recipe use it up and the path need it again. */
 export const buyBackCosts = (ownedIds: number[], prices: PriceIndex): [id: number, cost: number][] => ownedIds.flatMap((id) => {
   const q = geQuote(id, prices);
   return q ? [[id, q.cost] as [number, number]] : [];

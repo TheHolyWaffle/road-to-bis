@@ -20,11 +20,11 @@ const SKILLS: [keyof PlayerSkills, string][] = [
 ];
 
 const POTION_CHOICES: Record<Family, [string, Potion[]][]> = {
-  melee: [['Super combat', [Potion.SUPER_COMBAT]], ['Smelling salts', [Potion.SMELLING_SALTS]], ['Overload (+)', [Potion.OVERLOAD_PLUS]], ['None', []]],
-  ranged: [['Ranging potion', [Potion.RANGING]], ['Smelling salts', [Potion.SMELLING_SALTS]], ['Overload (+)', [Potion.OVERLOAD_PLUS]], ['None', []]],
+  melee: [['Super combat', [Potion.SUPER_COMBAT]], ['Overload (+)', [Potion.OVERLOAD_PLUS]], ['None', []]],
+  ranged: [['Ranging potion', [Potion.RANGING]], ['Overload (+)', [Potion.OVERLOAD_PLUS]], ['None', []]],
   magic: [
     ['Saturated heart', [Potion.SATURATED_HEART]], ['Imbued heart', [Potion.IMBUED_HEART]], ['Magic potion', [Potion.MAGIC]],
-    ['Forgotten brew', [Potion.FORGOTTEN_BREW]], ['Smelling salts', [Potion.SMELLING_SALTS]], ['Overload (+)', [Potion.OVERLOAD_PLUS]], ['None', []],
+    ['Forgotten brew', [Potion.FORGOTTEN_BREW]], ['Overload (+)', [Potion.OVERLOAD_PLUS]], ['None', []],
   ],
 };
 
@@ -125,8 +125,9 @@ export const StatsStep = ({
             <legend>
               Boosts
               <InfoTip label="boosts">
-                The potion used for each style. Every setup is calculated with this boost active. Smelling salts only work in
-                Tombs of Amascut and Overload (+) only in Chambers of Xeric.
+                The potion used for each style. Every setup is calculated with this boost active, except in Tombs of Amascut:
+                the Wardens get smelling salts, and each path's boss counts halfway between salts and this, as salts
+                only come after the first two paths. Overload (+) only works in Chambers of Xeric.
               </InfoTip>
             </legend>
             <div className="boosts">

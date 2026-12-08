@@ -1,10 +1,13 @@
 import {
-  calculateEquipmentBonusesFromGear, getMonsters, INITIAL_MONSTER_INPUTS, monstersData, PotionMap, Prayer, scaleMonster,
+  calculateEquipmentBonusesFromGear, getMonsters, INITIAL_MONSTER_INPUTS, monstersData, Potion, PotionMap, Prayer, scaleMonster,
 } from './dps-calc';
 import type {
   Monster, Player, PlayerCombatStyle, PlayerEquipment, PlayerSkills, Spell,
 } from './dps-calc';
 import { generateEmptyPlayer, zeroSkills } from './empty-player';
+import {
+  hitMultiplier, type MonsterLike, saltsShare, takesTwoStyles, toaUnusableFamilies,
+} from './toa';
 import type { CombatSettings, Family, MonsterScaling } from './types';
 
 export interface LoadoutState {
@@ -15,7 +18,7 @@ export interface LoadoutState {
 
 export const allMonsters = getMonsters();
 
-export const monsterKey = (m: { id: number, name: string, version?: string }) => `${m.id}|${m.name}|${m.version ?? ''}`;
+export const monsterKey = (m: MonsterLike) => `${m.id}|${m.name}|${m.version ?? ''}`;
 
 export const monsterByKey = new Map(allMonsters.map((m) => [monsterKey(m), m]));
 
@@ -24,6 +27,21 @@ export const monsterLabel = (key: string) => {
   if (!m) return key;
   return m.version ? `${m.name} (${m.version})` : m.name;
 };
+
+/** A rule about a monster, by its key. */
+const byKey = <T,>(key: string, rule: (m: MonsterLike) => T, otherwise: T) => {
+  const m = monsterByKey.get(key);
+  return m ? rule(m) : otherwise;
+};
+/** Styles that can't damage a monster. */
+export const unusableFamilies = (key: string) => byKey(key, toaUnusableFamilies, []);
+/** `families` without the styles that can't damage the monster. */
+export const usableFamilies = (key: string, families: readonly Family[]) => {
+  const unusable = unusableFamilies(key);
+  return unusable.length ? families.filter((f) => !unusable.includes(f)) : [...families];
+};
+/** Whether a monster protects against one style at a time, so a kill takes two. */
+export const twoStylesAt = (key: string) => byKey(key, takesTwoStyles, false);
 
 // getMonsters() drops the combat level, so it's read from the raw data.
 const levelByKey = new Map(monstersData.map((m) => [monsterKey(m), m.level]));
@@ -41,6 +59,9 @@ export const buildMonster = (key: string, scaling: MonsterScaling = {}): Monster
   if (!base) throw new Error(`Unknown monster ${key}`);
   return { ...base, inputs: { ...INITIAL_MONSTER_INPUTS, ...scaling, monsterCurrentHp: Math.round(base.skills.hp * MID_FIGHT_HP) } };
 };
+
+/** The HP a kill of a monster takes off, after raid scaling: damage to the Warden's ejected core counts five times. */
+export const killHp = (key: string, scaling: MonsterScaling = {}) => fullHp(key, scaling) / byKey(key, hitMultiplier, 1);
 
 /** The monster's HP after raid scaling (party size, raid level). */
 export const scaledHp = (monster: Monster) => scaleMonster(monster).skills.hp;
@@ -63,9 +84,9 @@ export const prayersFor = (family: Family, { unlocked }: CombatSettings): Prayer
   return [unlocked.mysticVigour ? Prayer.MYSTIC_VIGOUR : Prayer.MYSTIC_MIGHT];
 };
 
-export const boostsFor = (family: Family, settings: CombatSettings): PlayerSkills => {
+const boostsFor = (potions: Potion[], settings: CombatSettings): PlayerSkills => {
   const boosts = zeroSkills();
-  for (const p of settings.potions[family]) {
+  for (const p of potions) {
     const result = PotionMap[p].calculateFn(settings.skills);
     for (const [k, v] of Object.entries(result) as [keyof PlayerSkills, number][]) {
       boosts[k] = Math.max(boosts[k], v);
@@ -83,8 +104,19 @@ export interface PlayerContext {
   boosts: PlayerSkills;
 }
 
+/** Boosts at a monster: your potions, or in Tombs of Amascut smelling salts for the part of the kill that has them. */
+const boostsAt = (family: Family, settings: CombatSettings, monster: Monster) => {
+  const own = boostsFor(settings.potions[family], settings);
+  const share = saltsShare(monster);
+  if (share === null) return own;
+  const salts = boostsFor([Potion.SMELLING_SALTS], settings);
+  const mixed = zeroSkills();
+  for (const k of Object.keys(mixed) as (keyof PlayerSkills)[]) mixed[k] = Math.round(share * salts[k] + (1 - share) * own[k]);
+  return mixed;
+};
+
 export const playerContext = (family: Family, settings: CombatSettings, onTask: boolean, monster: Monster): PlayerContext => ({
-  family, settings, onTask, monster, prayers: prayersFor(family, settings), boosts: boostsFor(family, settings),
+  family, settings, onTask, monster, prayers: prayersFor(family, settings), boosts: boostsAt(family, settings, monster),
 });
 
 export const buildPlayer = (state: LoadoutState, ctx: PlayerContext): Player => {
@@ -95,7 +127,6 @@ export const buildPlayer = (state: LoadoutState, ctx: PlayerContext): Player => 
   player.equipment = { ...state.equipment };
   player.style = state.style;
   player.spell = state.spell;
-  player.buffs.potions = [...ctx.settings.potions[ctx.family]];
   player.buffs.onSlayerTask = ctx.onTask;
   const totals = calculateEquipmentBonusesFromGear(player, ctx.monster);
   player.bonuses = totals.bonuses;

@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 
 const PREFIX = 'road-to-bis:';
 
-// Keys earlier versions saved but nothing can edit anymore; left in place, they'd still change results.
-for (const key of ['extra-ids', 'excluded-ids']) {
+// Keys earlier versions saved that nothing uses anymore.
+for (const key of ['extra-ids', 'excluded-ids', 'sell-replaced']) {
   try {
     localStorage.removeItem(PREFIX + key);
   } catch {

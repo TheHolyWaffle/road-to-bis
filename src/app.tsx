@@ -9,11 +9,11 @@ import { PathView } from './components/path-view';
 import { ProgressPanel } from './components/progress-panel';
 import { StatsStep } from './components/stats-step';
 import {
-  buildCandidates, buyBackCosts, ownedParts, type PartUse, requiredPurchases, resaleValues,
+  buildCandidates, buyBackCosts, ownedParts, type PartUse, requiredPurchases,
 } from './engine/candidates';
 import { Potion } from './engine/dps-calc';
 import {
-  afterTax, BEAM, type BudgetPoint, curveBudgets, type Path, type PathInput, type PathStep, statesAfter, stepsWithin,
+  BEAM, type BudgetPoint, curveBudgets, type Path, type PathInput, type PathStep, statesAfter, stepsWithin,
 } from './engine/path';
 import type { CurveReply, CurveRequest } from './engine/curve-worker';
 import type { PathReply } from './engine/path-worker';
@@ -27,7 +27,7 @@ import {
 import { maxedSkills } from './engine/empty-player';
 import { poolSize, WorkerPool } from './engine/worker-pool';
 import { itemById } from './engine/items';
-import { monsterByKey, monsterLabel } from './engine/build-player';
+import { monsterByKey, monsterLabel, usableFamilies } from './engine/build-player';
 import { parseBank } from './lib/bank';
 import { formatDay, formatMinute, plural } from './lib/format';
 import { raidByKey } from './lib/monster-presets';
@@ -67,8 +67,6 @@ interface SearchRun {
   candidates: [id: number, cost: number][];
   /** What buying back each tradeable item you own costs. */
   buyBack: [id: number, cost: number][];
-  /** GE prices of tradeable items, owned or not, for selling what the path replaces. */
-  resale: [id: number, price: number][];
   /** The owned parts each crafted upgrade's price assumes, and how many of each material you own. */
   parts: [id: number, parts: PartUse[]][];
   stock: [name: string, quantity: number][];
@@ -83,10 +81,14 @@ export const App = () => {
   const [removedIds, setRemovedIds] = usePersisted<number[]>('removed-ids', []);
   const [settings, setSettings] = usePersisted('settings', DEFAULT_SETTINGS);
   const [rsn, setRsn] = usePersisted('rsn', '');
-  const [monsters, setMonsters] = usePersisted<MonsterSpec[]>('monsters', []);
+  const [savedMonsters, setMonsters] = usePersisted<MonsterSpec[]>('monsters', []);
+  // Styles that can't damage a monster are never searched, even when ticked.
+  const monsters = useMemo(() => savedMonsters.map((m) => {
+    const families = usableFamilies(m.key, m.families);
+    return families.length === m.families.length ? m : { ...m, families };
+  }), [savedMonsters]);
   const [options, setOptions] = usePersisted('search-options', DEFAULT_OPTIONS);
   const [budgetM, setBudgetM] = usePersisted<number | null>('budget-m', null);
-  const [sell, setSell] = usePersisted('sell-replaced', true);
   const budget = budgetM === null ? null : Math.round(budgetM * 1e6);
   // Planning for a budget takes seconds, so it waits for typing to stop.
   const [plannedBudget, setPlannedBudget] = useState(budget);
@@ -158,8 +160,8 @@ export const App = () => {
 
   // Monster weights only affect the path, so changing them rebuilds it without a new search.
   const signature = useMemo(
-    () => JSON.stringify([ownedIds, settings, monsters.map((m) => [m.key, m.families, m.onTask, m.scaling, m.required, blockedIds(m)]), candidates?.map((u) => u.key), sell]),
-    [ownedIds, settings, monsters, candidates, sell],
+    () => JSON.stringify([ownedIds, settings, monsters.map((m) => [m.key, m.families, m.onTask, m.scaling, m.required, blockedIds(m)]), candidates?.map((u) => u.key)]),
+    [ownedIds, settings, monsters, candidates],
   );
 
   const runBlocker = (() => {
@@ -174,14 +176,11 @@ export const App = () => {
     if (!candidates || prices.status !== 'ready') return;
     poolRef.current?.terminate();
     const costs = candidates.map((u) => [u.itemIds[0], u.cost] as [number, number]);
-    const resale = [...resaleValues(ownedIds, prices.index, candidates)];
-    const owned = new Set(ownedIds);
     const ctx: SearchContext = {
       ownedIds: plannedIds,
       settings,
       monsters,
       candidates: costs,
-      sales: sell ? resale.filter(([id]) => owned.has(id)).map(([id, price]) => [id, afterTax(price)]) : [],
     };
     const pool = new WorkerPool(ctx);
     poolRef.current = pool;
@@ -201,7 +200,6 @@ export const App = () => {
         required: toGet,
         candidates: costs,
         buyBack: buyBackCosts(ownedIds, prices.index),
-        resale,
         parts: [...parts],
         stock: [...stock],
         signature,
@@ -265,12 +263,10 @@ export const App = () => {
       ownedIds: run.ownedIds,
       required: run.required,
       buyCost: new Map([...run.buyBack, ...run.candidates]),
-      resale: new Map(run.resale),
       parts: new Map(run.parts),
       stock: new Map(run.stock),
-      sell,
     };
-  }, [run, monsters, sell]);
+  }, [run, monsters]);
   const everyBudget = useRef<{ input: PathInput; steps: PathStep[] } | null>(null);
   // State as well as a ref, so the budget curve starts once it's known.
   const [everyKnown, setEveryKnown] = useState<{ input: PathInput; steps: PathStep[] } | null>(null);
@@ -370,7 +366,7 @@ export const App = () => {
       <header className="masthead">
         <h1>Road to BiS</h1>
         <p>
-          Your path to best in slot, best value first: what to buy, and what to sell, for the monsters you fight. Uses the
+          Your path to best in slot, best value first: what to buy for the monsters you fight. Uses the
           {' '}
           <a href="https://tools.runescape.wiki/osrs-dps/" target="_blank" rel="noreferrer">OSRS Wiki DPS calculator</a>
           {' '}
@@ -424,8 +420,6 @@ export const App = () => {
                 shownBudget={shownBudget}
                 updating={updating}
                 curve={curveNow}
-                sell={sell}
-                onSell={setSell}
                 stale={!running && run.signature !== signature}
                 runBlocker={runBlocker}
                 onRun={startSearch}

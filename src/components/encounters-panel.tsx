@@ -1,4 +1,4 @@
-import { type CSSProperties, useState } from 'react';
+import { type CSSProperties, Fragment, useState } from 'react';
 import {
   type EncounterState, killSeconds, type Path, phaseSeconds, type PhaseTiming,
 } from '../engine/path';
@@ -43,19 +43,31 @@ const Comparison = ({
               {s.family ? (
                 <>
                   <span className={`style-dot family-${s.family}`} aria-hidden />
-                  {`${FAMILY_LABEL[s.family]} ${formatDps(s.score)}`}
+                  {`${FAMILY_LABEL[s.family]}${s.second?.family ? ` + ${FAMILY_LABEL[s.second.family]}` : ''} ${formatDps(s.score)}`}
                   {c > 0 && <Up from={now.score} to={s.score} />}
                 </>
               ) : <span className="muted">–</span>}
             </div>
             {s.family && (
-              <LoadoutIcons
-                loadout={s.loadout}
-                missing={c === 0 ? missing : []}
-                focus={focus}
-                onFocus={setFocus}
-                actions={actions && ((id) => actions(id, s.monster))}
-              />
+              <div className="setup-loadouts">
+                {[s, s.second].map((x) => x?.family && (
+                  <Fragment key={x.family}>
+                    {x !== s && (
+                      <span className="setup-switch">
+                        <span className={`style-dot family-${x.family}`} aria-hidden />
+                        {`${FAMILY_LABEL[x.family]} ${formatDps(x.score)} while it protects from ${FAMILY_LABEL[s.family!].toLowerCase()}`}
+                      </span>
+                    )}
+                    <LoadoutIcons
+                      loadout={x.loadout}
+                      missing={c === 0 ? missing : []}
+                      focus={focus}
+                      onFocus={setFocus}
+                      actions={actions && ((id) => actions(id, s.monster))}
+                    />
+                  </Fragment>
+                ))}
+              </div>
             )}
           </div>
         );
@@ -112,7 +124,7 @@ export const EncountersPanel = ({
         Your setups
         <InfoTip label="your setups">
           Your best style, DPS and gear at each monster now, after the steps your budget covers, and with everything on
-          the path. Point at an item to compare that slot across them. A fight in phases also shows how long a whole kill
+          the path. Akkha protects against each style a third of the time, so his DPS counts your second best style then. Point at an item to compare that slot across them. A fight in phases also shows how long a whole kill
           takes, adding up each phase&apos;s HP over your DPS there, and one kit for it: the setup to wear in, and the switches to
           carry with the inventory slots they need. Select an item for its menu, where you can block it
           at that monster and search again without it.
@@ -134,7 +146,14 @@ export const EncountersPanel = ({
             </div>
             <div className="setup-columns">
               {columns.map(([label, states], c) => (
-                <Kit key={label} timing={path.phases} states={states} phases={e.phases} missing={c === 0 ? missing : []} actions={actions} />
+                <Kit
+                  key={label}
+                  timing={path.phases}
+                  states={states}
+                  phases={e.phases}
+                  missing={c === 0 ? missing : []}
+                  actions={actions}
+                />
               ))}
             </div>
             <details className="fight-phases">

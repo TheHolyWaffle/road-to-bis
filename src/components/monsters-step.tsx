@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import {
-  allMonsters, fullHp, monsterByKey, monsterKey, monsterLabel, monsterLevel,
+  allMonsters, killHp, monsterByKey, monsterKey, monsterLabel, monsterLevel, unusableFamilies,
 } from '../engine/build-player';
 import { isDefined } from '../engine/dps-calc';
 import {
@@ -75,12 +75,15 @@ export const MonstersStep = ({ monsters, onMonsters }: Props) => {
             <div className="toggle-group" role="group" aria-label="Styles to consider">
               {FAMILIES.map((f) => {
                 const on = spec.families.includes(f);
+                const unusable = unusableFamilies(spec.key).includes(f);
                 return (
                   <button
                     key={f}
                     type="button"
                     className={`toggle family-${f}`}
                     aria-pressed={on}
+                    disabled={unusable}
+                    title={unusable ? `It protects against ${FAMILY_LABEL[f].toLowerCase()} here` : undefined}
                     onClick={() => {
                       const families = on ? spec.families.filter((x) => x !== f) : FAMILIES.filter((x) => x === f || spec.families.includes(x));
                       if (families.length) update(spec.key, { families });
@@ -98,7 +101,7 @@ export const MonstersStep = ({ monsters, onMonsters }: Props) => {
                   type="number"
                   min={0}
                   className="hp"
-                  placeholder={String(fullHp(spec.key, spec.scaling))}
+                  placeholder={String(Math.round(killHp(spec.key, spec.scaling)))}
                   value={spec.hp ?? ''}
                   onChange={(e) => update(spec.key, { hp: e.target.value.trim() === '' ? undefined : Math.max(0, Number(e.target.value) || 0) })}
                 />

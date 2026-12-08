@@ -2,7 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { monsterLabel } from '../build-player';
 import {
-  buildCandidates, buyBackCosts, ownedParts, resaleValues,
+  buildCandidates, buyBackCosts, ownedParts,
 } from '../candidates';
 import { itemById } from '../items';
 import {
@@ -95,9 +95,7 @@ const prepare = async (bosses: [name: string, version?: string][]) => {
     frontiers: out.frontiers,
     ownedIds,
     buyCost: new Map([...buyBackCosts(ownedIds, prices), ...candidates]),
-    resale: resaleValues(ownedIds, prices, upgrades),
     ...ownedParts(upgrades, ownedIds, prices, quantities, false),
-    sell: false,
   };
   return { input, frontiers: out.frontiers };
 };
@@ -125,30 +123,25 @@ describe.skipIf(!existsSync(mappingFile) || !process.env.PATH_CHECK)('path again
       lines.push('', `--- ${label}: ${path.steps.length} steps, ${m(path.steps.at(-1)?.totalSpent ?? 0)} in all, average gain up to ${m(horizon)} ${pct(averageGain(path.steps, horizon))}, ${ms.toFixed(0)}ms`);
       path.steps.forEach((s, i) => {
         const below = envelope(s.totalSpent) - s.gain;
-        lines.push(`${String(i + 1).padStart(3)}. ${m(s.totalSpent).padStart(8)} ${pct(s.gain).padStart(6)}${base.sell ? '' : `  curve ${pct(envelope(s.totalSpent)).padStart(6)}${below > 1e-3 ? ` (${pct(below)} below)` : ''}`}  buy ${names(s.buy)} (${m(s.spent)})${s.sell.length ? `  sell ${names(s.sell)} (${m(s.refunded)})` : ''}`);
+        lines.push(`${String(i + 1).padStart(3)}. ${m(s.totalSpent).padStart(8)} ${pct(s.gain).padStart(6)}  curve ${pct(envelope(s.totalSpent)).padStart(6)}${below > 1e-3 ? ` (${pct(below)} below)` : ''}  buy ${names(s.buy)} (${m(s.spent)})`);
       });
       lines.push(`     at ${BUDGETS.map((b) => `${m(b)} ${pct(gainWithin(path, b))}`).join(', ')}`);
     };
 
-    for (const sell of [false, true]) {
-      base.sell = sell;
-      lines.push('', `===== ${monsterLabel(key)}, ${sell ? 'selling what is replaced (net gp, so not comparable to the curve)' : 'keeping everything (gross gp, comparable to the curve)'}`);
-      let t = performance.now();
-      const g = buildPath(base);
-      const gMs = performance.now() - t;
-      const horizon = Math.max(0, ...g.steps.map((s) => s.totalSpent));
-      if (!sell) {
-        lines.push(`curve: average gain up to ${m(horizon)} ${pct(averageGain(curvePath, horizon))}`);
-        lines.push(`     at ${BUDGETS.map((b) => `${m(b)} ${pct(envelope(b))}`).join(', ')}`);
-      }
-      describe('greedy', g, horizon, gMs);
-      for (const beam of BEAMS) {
-        t = performance.now();
-        const b = buildPath({ ...base, beam });
-        describe(`beam ${beam.width}x${beam.branching}`, b, horizon, performance.now() - t);
-      }
-      lines.push('', budgetRow(base), curveRow(base));
+    lines.push('', `===== ${monsterLabel(key)}`);
+    let t = performance.now();
+    const g = buildPath(base);
+    const gMs = performance.now() - t;
+    const horizon = Math.max(0, ...g.steps.map((s) => s.totalSpent));
+    lines.push(`curve: average gain up to ${m(horizon)} ${pct(averageGain(curvePath, horizon))}`);
+    lines.push(`     at ${BUDGETS.map((b) => `${m(b)} ${pct(envelope(b))}`).join(', ')}`);
+    describe('greedy', g, horizon, gMs);
+    for (const beam of BEAMS) {
+      t = performance.now();
+      const b = buildPath({ ...base, beam });
+      describe(`beam ${beam.width}x${beam.branching}`, b, horizon, performance.now() - t);
     }
+    lines.push('', budgetRow(base), curveRow(base));
     writeFileSync(reportFile, `${lines.join('\n')}\n`);
     expect(greedy.steps.length).toBeGreaterThan(0);
   }, 600_000);
@@ -156,19 +149,16 @@ describe.skipIf(!existsSync(mappingFile) || !process.env.PATH_CHECK)('path again
   it('compares greedy and beam paths across the benchmark bosses', async () => {
     const { input } = await prepare(BOSSES);
     const lines: string[] = ['', `===== ${BOSSES.length} bosses`];
-    for (const sell of [false, true]) {
-      const base = { ...input, sell };
-      let t = performance.now();
-      const greedy = buildPath(base);
-      const horizon = Math.max(0, ...greedy.steps.map((s) => s.totalSpent));
-      const row = (label: string, path: Path, ms: number) => lines.push(`${sell ? 'sell' : 'keep'} ${label.padEnd(10)} ${String(path.steps.length).padStart(3)} steps, ${m(path.steps.at(-1)?.totalSpent ?? 0).padStart(8)}, average up to ${m(horizon)} ${pct(averageGain(path.steps, horizon)).padStart(6)}, ${(ms / 1000).toFixed(1)}s  at ${BUDGETS.map((b) => `${m(b)} ${pct(gainWithin(path, b))}`).join(', ')}`);
-      row('greedy', greedy, performance.now() - t);
-      for (const beam of BEAMS.slice(0, 2)) {
-        t = performance.now();
-        row(`beam ${beam.width}x${beam.branching}`, buildPath({ ...base, beam }), performance.now() - t);
-      }
-      lines.push(`${sell ? 'sell' : 'keep'} ${budgetRow(base)}`, `${sell ? 'sell' : 'keep'} ${curveRow(base)}`);
+    let t = performance.now();
+    const greedy = buildPath(input);
+    const horizon = Math.max(0, ...greedy.steps.map((s) => s.totalSpent));
+    const row = (label: string, path: Path, ms: number) => lines.push(`${label.padEnd(10)} ${String(path.steps.length).padStart(3)} steps, ${m(path.steps.at(-1)?.totalSpent ?? 0).padStart(8)}, average up to ${m(horizon)} ${pct(averageGain(path.steps, horizon)).padStart(6)}, ${(ms / 1000).toFixed(1)}s  at ${BUDGETS.map((b) => `${m(b)} ${pct(gainWithin(path, b))}`).join(', ')}`);
+    row('greedy', greedy, performance.now() - t);
+    for (const beam of BEAMS.slice(0, 2)) {
+      t = performance.now();
+      row(`beam ${beam.width}x${beam.branching}`, buildPath({ ...input, beam }), performance.now() - t);
     }
+    lines.push(budgetRow(input), curveRow(input));
     writeFileSync(reportFile, `${readFileSync(reportFile, 'utf8')}${lines.join('\n')}\n`);
   }, 1_800_000);
 });

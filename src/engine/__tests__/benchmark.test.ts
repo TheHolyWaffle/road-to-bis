@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import recommended from '../../data/recommended-equipment.json';
 import { monsterLabel } from '../build-player';
 import {
-  buildCandidates, buyBackCosts, ownedParts, resaleValues,
+  buildCandidates, buyBackCosts, ownedParts,
 } from '../candidates';
 import { itemById } from '../items';
 import { buildPath } from '../path';
@@ -124,14 +124,13 @@ describe.skipIf(!existsSync(mappingFile) || !process.env.BENCHMARK)('benchmark a
 
     const sum = (k: number) => agreement.reduce((a, x) => a + x[k], 0);
     lines.splice(1, 0, `Best-in-slot items in the wiki's tables for that style: ${sum(1)}/${sum(2)} (${sum(0)} in the top tier)`);
-    const resale = resaleValues(ownedIds, prices, upgrades);
     const path = buildPath({
-      monsters, frontiers: out.frontiers, ownedIds, buyCost: new Map([...buyBackCosts(ownedIds, prices), ...candidates]), resale, ...ownedParts(upgrades, ownedIds, prices, quantities, false), sell: true,
+      monsters, frontiers: out.frontiers, ownedIds, buyCost: new Map([...buyBackCosts(ownedIds, prices), ...candidates]), ...ownedParts(upgrades, ownedIds, prices, quantities, false),
     });
     lines.push('', '=== Path');
     path.steps.forEach((s, i) => {
       const names = (ids: number[]) => ids.map((id) => itemById(id)!.name).join(' + ');
-      lines.push(`${String(i + 1).padStart(2)}. ${m(s.totalSpent).padStart(8)} total, +${(s.gain * 100).toFixed(1)}%  buy ${names(s.buy)} (${m(s.spent)})${s.sell.length ? `  sell ${names(s.sell)} (${m(s.refunded)})` : ''}  for ${monsterLabel(s.target.monster)} ${s.target.family}`);
+      lines.push(`${String(i + 1).padStart(2)}. ${m(s.totalSpent).padStart(8)} total, +${(s.gain * 100).toFixed(1)}%  buy ${names(s.buy)} (${m(s.spent)})  for ${monsterLabel(s.target.monster)} ${s.target.family}`);
     });
     writeFileSync(reportFile, `${lines.join('\n')}\n`);
     expect(path.steps.length).toBeGreaterThan(0);

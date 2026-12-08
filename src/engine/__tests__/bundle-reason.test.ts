@@ -25,7 +25,7 @@ const state = (equipment: LoadoutRef['equipment'], family: Family = 'ranged'): E
 });
 
 const step = (after: EncounterState): PathStep => ({
-  buy: [], costs: [], sell: [], consumed: [], spent: 0, refunded: 0, totalSpent: 0, gain: 0,
+  buy: [], costs: [], consumed: [], spent: 0, totalSpent: 0, gain: 0,
   target: { monster: vorkath, family: 'ranged' }, states: [after],
 });
 

@@ -35,6 +35,12 @@ describe('raid kit', () => {
     expect(kit.slots).toBe(1);
   });
 
+  it('carries the setup for while a phase protects against the worn style', () => {
+    const kit = raidKit([{ ...state('melee', MELEE), second: state('ranged', RANGED) }], [0], () => 1)!;
+    expect(kit.switches).toEqual([5, 7, 6]);
+    expect(kit.slots).toBe(4);
+  });
+
   it('leaves out phases with no setup', () => {
     expect(raidKit([state(null, {})], [0], () => 0)).toBeNull();
     const kit = raidKit([state(null, {}), state('ranged', RANGED)], [0, 1], () => 1)!;

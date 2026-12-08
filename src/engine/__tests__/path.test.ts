@@ -4,6 +4,7 @@ import {
   averageGain, budgetCurve, buildPath, curveBudgets, curveEnvelope, gainWithin, itemsGotten, killSeconds, type PathInput,
   type PathStep, sweetSpot,
 } from '../path';
+import { twoStyleScore } from '../toa';
 import type { Frontier, MonsterSpec } from '../types';
 
 const serpentine = findMonsterKey(['Zulrah', 'Serpentine'])!;
@@ -29,10 +30,8 @@ const input = (monsters: MonsterSpec[]): PathInput => ({
   frontiers: { [serpentine]: { ranged: frontier(5, FOR_SERPENTINE, 10) }, [magma]: { ranged: frontier(1, FOR_MAGMA, 2) } },
   ownedIds: [OWNED],
   buyCost: new Map([[FOR_SERPENTINE, 10e6], [FOR_MAGMA, 10e6]]),
-  resale: new Map(),
   parts: new Map(),
   stock: new Map(),
-  sell: false,
 });
 
 const spec = (k: string, extra: Partial<MonsterSpec> = {}): MonsterSpec => ({
@@ -51,6 +50,36 @@ describe('path', () => {
     expect(killSeconds(path, path.start)[0]).toBeCloseTo(300);
     expect(path.steps[0].gain).toBeCloseTo(300 / 175 - 1);
     expect(path.steps[1].gain).toBeCloseTo(1);
+  });
+
+  describe('at a monster that protects against one style at a time', () => {
+    const akkha = findMonsterKey(['Akkha'])!;
+    const MELEE_WEAPON = 4;
+    const twoStyles = (magic: Frontier) => buildPath({
+      ...input([spec(akkha, { families: ['melee', 'ranged', 'magic'] })]),
+      frontiers: {
+        [akkha]: {
+          melee: { baseline: { loadout: { ...ref(), equipment: { weapon: MELEE_WEAPON } }, dps: 9 }, points: [] },
+          ranged: frontier(3, FOR_SERPENTINE, 6),
+          magic,
+        },
+      },
+      ownedIds: [OWNED, MELEE_WEAPON],
+    });
+
+    it('fights with the second best style while it protects against the best', () => {
+      const path = twoStyles({ baseline: { loadout: null, dps: 0 }, points: [] });
+      expect(path.start[0]).toMatchObject({ family: 'melee', score: (2 * 9 + 3) / 3, second: { family: 'ranged', score: 3 } });
+      // A better second style is worth buying, though it's still slower than the best.
+      expect(path.steps.map((s) => s.buy)).toEqual([[FOR_SERPENTINE]]);
+      expect(path.steps[0].states[0]).toMatchObject({ score: (2 * 9 + 6) / 3, second: { score: 6 } });
+    });
+
+    it('uses its best style through the prayer when the second is slower than that', () => {
+      expect(twoStyleScore(9, 1).score).toBeCloseTo((2 * 9 + 9 * 0.2) / 3);
+      const path = twoStyles({ baseline: { loadout: null, dps: 0 }, points: [] });
+      expect(path.bis[0].second?.family).toBe('ranged');
+    });
   });
 
   it('weighs separate monsters by their own speed-up', () => {

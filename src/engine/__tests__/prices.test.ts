@@ -12,10 +12,10 @@ const latestFile = new URL('../../../scratch/latest.json', import.meta.url);
 const hasSnapshots = existsSync(mappingFile);
 
 describe('GE prices', () => {
-  it('buys at the instant-buy price and sells at the instant-sell price', () => {
+  it('buys at the instant-buy price', () => {
     const idx = indexPrices([{ id: 1, name: 'Item' }, { id: 2, name: 'One-sided' }], { 1: { high: 110, low: 90 }, 2: { high: null, low: 50 } });
-    expect(idx.byId.get(1)).toEqual({ buy: 110, sell: 90 });
-    expect(idx.byId.get(2)).toEqual({ buy: 50, sell: 50 });
+    expect(idx.byId.get(1)).toEqual({ buy: 110 });
+    expect(idx.byId.get(2)).toEqual({ buy: 50 });
   });
 });
 

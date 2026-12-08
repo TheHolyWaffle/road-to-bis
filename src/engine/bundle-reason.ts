@@ -25,8 +25,10 @@ const joinAnd = (parts: string[]) => (parts.length > 1 ? `${parts.slice(0, -1).j
 /** Why a bundle's items only pay off together, or null when it's nothing this can name. */
 export const bundleReason = (before: EncounterState[], step: PathStep): string | null => {
   const { monster, family } = step.target;
-  const was = before.find((s) => s.monster === monster);
-  const now = step.states.find((s) => s.monster === monster);
+  // Where a kill takes two styles, the step may be for the second one.
+  const ofFamily = (s: EncounterState | undefined) => (s?.second?.family === family ? s.second : s);
+  const was = ofFamily(before.find((s) => s.monster === monster));
+  const now = ofFamily(step.states.find((s) => s.monster === monster));
   if (!was?.family) return null;
   if (was.family !== family) {
     return `They switch you from ${FAMILY_LABEL[was.family].toLowerCase()} to ${FAMILY_LABEL[family].toLowerCase()}, which takes a whole new setup.`;

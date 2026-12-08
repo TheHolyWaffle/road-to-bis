@@ -17,7 +17,7 @@ describe('monster presets', () => {
 const TOA_STRATEGY_TABLES: [MonsterRef, string][] = [
   [['Akkha'], 'Akkha'], [['Ba-Ba'], 'Ba-Ba'], [['Kephri', 'Shielded'], 'Kephri'], [['Zebak', 'Normal'], 'Zebak'],
   [['Obelisk (Tombs of Amascut)'], 'Obelisk'], [["Elidinis' Warden", 'Active'], 'Wardens (Phase 2)'],
-  [["Tumeken's Warden", 'Damaged'], 'Wardens (Phase 3/4)'],
+  [["Elidinis' Warden", 'Core-ejected'], 'Core (Phase 2)'], [["Tumeken's Warden", 'Damaged'], 'Wardens (Phase 3/4)'],
 ];
 
 describe('Tombs of Amascut styles', () => {

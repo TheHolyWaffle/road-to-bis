@@ -9,8 +9,6 @@ const API = 'https://prices.runescape.wiki/api/v1/osrs';
 export interface GePrice {
   /** What buying takes: the latest instant-buy price. */
   buy: number;
-  /** What selling gets, before tax: the latest instant-sell price. */
-  sell: number;
 }
 
 export interface PriceIndex {
@@ -35,7 +33,7 @@ export const indexPrices = (mapping: MappingEntry[], latest: Record<string, Late
   const byId = new Map<number, GePrice>();
   let asOf = 0;
   for (const [id, { high, low, highTime, lowTime }] of Object.entries(latest)) {
-    if (high || low) byId.set(Number(id), { buy: (high || low)!, sell: (low || high)! });
+    if (high || low) byId.set(Number(id), { buy: (high || low)! });
     asOf = Math.max(asOf, highTime ?? 0, lowTime ?? 0);
   }
   return {
@@ -83,8 +81,6 @@ export type OwnedQuantities = Map<string, number>;
 export interface PriceQuote {
   cost: number;
   via: PriceVia;
-  /** For a GE item, what it sells for before tax. */
-  sell?: number;
   /** What a crafted item is made from, flattened across nested recipes. */
   parts?: UpgradePart[];
 }
@@ -191,7 +187,7 @@ export const partCost = (name: string, quantity: number, idx: PriceIndex): { cos
  * bank cost nothing. Returns null for an untradeable item with no recipe.
  */
 export const priceFor = (piece: EquipmentPiece, idx: PriceIndex, owned: OwnedQuantities = new Map()): PriceQuote | null => {
-  const ge = (p: GePrice): PriceQuote => ({ cost: p.buy, sell: p.sell, via: 'ge' });
+  const ge = (p: GePrice): PriceQuote => ({ cost: p.buy, via: 'ge' });
   for (const id of priceableIds(piece)) {
     const p = idx.byId.get(id);
     if (p) return ge(p);

@@ -33,6 +33,8 @@ export type RequiredGear = Partial<Record<Slot, number[]>>;
 
 export const requiredIds = (required: RequiredGear = {}) => Object.values(required).flat();
 
+export type MonsterRef = [name: string, version?: string];
+
 export interface MonsterSpec {
   /** `${id}|${name}|${version}`, see monsterKey(). */
   key: string;

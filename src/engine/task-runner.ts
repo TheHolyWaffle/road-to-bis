@@ -16,8 +16,6 @@ export interface SearchContext {
   monsters: MonsterSpec[];
   /** Items you could get, with their cost in gp. */
   candidates: [id: number, cost: number][];
-  /** What each owned item sells for after tax, when the path sells what it replaces; empty otherwise. */
-  sales?: [id: number, gp: number][];
 }
 
 interface TaskBase {
@@ -240,27 +238,9 @@ export const createTaskRunner = (ctx: SearchContext) => {
     return tried;
   };
 
-  const sales = new Map(ctx.sales ?? []);
-  /**
-   * What a loadout costs once the owned gear it no longer wears from `baseline` is sold, never less than nothing so
-   * that selling alone never counts as an upgrade.
-   */
-  const netCost = (baseline: LoadoutState | null) => {
-    const sellable = baseline ? GEAR_SLOTS.flatMap((slot) => {
-      const id = baseline.equipment[slot]?.id;
-      const gp = id === undefined ? undefined : sales.get(id);
-      return gp ? [{ id, gp }] : [];
-    }) : [];
-    return (st: LoadoutState) => {
-      const cost = loadoutCost(st, costOf);
-      if (!sellable.length || !cost) return cost;
-      const freed = sellable.reduce((sum, { id, gp }) => (GEAR_SLOTS.some((slot) => st.equipment[slot]?.id === id) ? sum : sum + gp), 0);
-      return Math.max(0, cost - freed);
-    };
-  };
-
-  const point = (ev: Evaluator, st: LoadoutState): FrontierPoint => ({ loadout: toRef(st), ...ev.report(st), cost: loadoutCost(st, costOf) });
-  const unreported = (st: LoadoutState): FrontierPoint => ({ loadout: toRef(st), dps: NaN, cost: loadoutCost(st, costOf) });
+  const cost = (st: LoadoutState) => loadoutCost(st, costOf);
+  const point = (ev: Evaluator, st: LoadoutState): FrontierPoint => ({ loadout: toRef(st), ...ev.report(st), cost: cost(st) });
+  const unreported = (st: LoadoutState): FrontierPoint => ({ loadout: toRef(st), dps: NaN, cost: cost(st) });
   const dartOf = (st: LoadoutState) => st.equipment.weapon?.itemVars?.blowpipeDartId ?? null;
   /** Whether `score` beats `than` by more than rounding. */
   const beats = (score: number, than: number) => score > than * (1 + 1e-6) + 1e-9;
@@ -277,7 +257,6 @@ export const createTaskRunner = (ctx: SearchContext) => {
     // slot-by-slot ascent only finds a local optimum.
     const found: LoadoutState[] = [];
     let prev = baseline?.state ?? bis.state;
-    const cost = netCost(baseline?.state ?? null);
     for (const [i, rate] of RATES.entries()) {
       const scorer = new Penalized(ev, cost, (bis.score * rate) / 1e7);
       const starts = new Set([prev, baseline?.state, bis.state].filter(isDefined));

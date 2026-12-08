@@ -1,7 +1,10 @@
-import { allMonsters, monsterByKey, monsterKey } from '../engine/build-player';
-import { type Family, FAMILIES, type MonsterScaling } from '../engine/types';
+import {
+  allMonsters, monsterByKey, monsterKey,
+} from '../engine/build-player';
+import { TOA_PHASES, TOA_STYLES } from '../engine/toa';
+import { FAMILIES, type MonsterRef, type MonsterScaling } from '../engine/types';
 
-export type MonsterRef = [name: string, version?: string];
+export type { MonsterRef };
 
 export interface Raid {
   name: string;
@@ -56,10 +59,7 @@ export const RAIDS: Raid[] = [
     scalingMax: 600,
     scalingStep: 5,
     scalingHelp: 'The Tombs of Amascut raid level from your invocations. Higher levels give the bosses more defence and HP. Changing it on one boss changes every boss in the raid.',
-    monsters: [
-      ['Akkha'], ['Ba-Ba'], ['Kephri', 'Shielded'], ['Zebak', 'Normal'],
-      ['Obelisk (Tombs of Amascut)'], ["Elidinis' Warden", 'Active'], ["Tumeken's Warden", 'Damaged'],
-    ],
+    monsters: TOA_PHASES,
   },
 ];
 
@@ -68,15 +68,7 @@ export const findMonsterKey = ([name, version]: MonsterRef) => {
   return m ? monsterKey(m) : null;
 };
 
-/** Phases where the wiki's Tombs of Amascut strategy guide recommends weapons of only some styles. */
-const WIKI_STYLES: [MonsterRef, Family[]][] = [
-  [['Ba-Ba'], ['melee', 'ranged']],
-  [['Kephri', 'Shielded'], ['melee']],
-  [['Zebak', 'Normal'], ['ranged', 'magic']],
-  [["Elidinis' Warden", 'Active'], ['ranged', 'magic']],
-];
-
-const stylesByKey = new Map(WIKI_STYLES.flatMap(([ref, families]) => {
+const stylesByKey = new Map(TOA_STYLES.flatMap(([ref, families]) => {
   const key = findMonsterKey(ref);
   return key ? [[key, families] as const] : [];
 }));

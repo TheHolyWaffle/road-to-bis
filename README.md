@@ -1,7 +1,7 @@
 # Road to BiS
 
 Plans your Old School RuneScape gear upgrades from your own bank to best in slot, best value first, across the
-monsters you fight: what to buy, in what order, and what to sell once it's replaced.
+monsters you fight: what to buy, and in what order. Gear is never sold: you keep a setup for every style.
 
 DPS comes from the [OSRS Wiki DPS calculator](https://github.com/weirdgloop/osrs-dps-calc) engine, which is vendored
 as a git submodule and imported directly. Prices come from the [OSRS Wiki real-time prices API](https://prices.runescape.wiki/).
@@ -57,8 +57,7 @@ plans a route through those maps. It runs on a pool of web workers:
    a time; sets that only pay off when complete (void, Masori, Torva, …) are tried as starting points. Each loadout on
    the curve also gets build orders: adding its items one at a time, most score per gp first, and dropping them one at
    a time, least score lost per gp first. That covers buying the key item of a bundle (say, a Tumeken's shadow) on its
-   own. With **Sell what's replaced** on, a loadout's price is what it costs after selling the gear it replaces, so a
-   swap that's cheap once your old item is sold is found too; changing that setting needs a new search.
+   own.
 2. **Gear for every monster at once.** Per style, a joint search buys items for all your monsters together: each
    purchase is the item (or curve item set) that adds the most speed summed over every monster, less the same gp
    penalty swept from stingy to generous. That finds gear that's never the best value at any one monster but is
@@ -70,8 +69,7 @@ plans a route through those maps. It runs on a pool of web workers:
    off together. Such a bundle is then split into the smallest parts that each pay off on their own, so only items
    that are worthless without each other share a step: a Masori body is slower than your elite void top until the
    void set bonus is gone anyway. Speed is measured per fight as how much faster a kill is than now, then averaged by
-   weight, so a slow kill counts as much as a fast one. Steps that cost nothing after selling come first, by how much
-   they help.
+   weight, so a slow kill counts as much as a fast one. Steps that cost nothing come first, by how much they help.
 5. **Refining the order.** The best step now isn't always the best order: a pricier step can make the next ones
    cheap. So the path is then rebuilt by beam search, which keeps the four best paths so far, tries each one's four
    best next steps, and scores every path by finishing it step by step as above. Paths score by how much faster they
@@ -94,10 +92,18 @@ switched gear completely, and the fight is scored by the time a whole kill takes
 your DPS there. Phases listed with the whole boss's HP, like Hydra's, take an HP per kill instead. A phase no setup
 you own can damage counts as taking ten times as long as in best in slot.
 
-With **Sell what's replaced** on, gear is sold (at the GE sell price, after the 2% tax) once no style at any monster
-still wears it and no better loadout on a cost curve needs it. Only gear the path has worn is sold, so spec weapons and
-other items for content that isn't modelled stay put. Making an item from one you own (an imbue, a Neitiznot faceguard)
-uses that item up.
+Tombs of Amascut has rules of its own, all in `src/engine/toa.ts`:
+
+- Smelling salts come after the first two paths, so the Wardens are fought with salts and each path's boss is boosted
+  halfway between salts and your own potions.
+- Akkha protects against the style he attacks with and cycles through all three, so his DPS counts your best style two
+  thirds of the time and your second best for the rest, or your best through his prayer at a fifth of its damage if
+  that's faster.
+- Both Wardens pray against melee in phase 2, so melee can't be used there.
+- Phase 2 includes the Warden's ejected core, where melee always hits its max and each hit counts five times towards
+  the Warden's HP.
+
+Making an item from one you own (an imbue, a Neitiznot faceguard) uses that item up.
 
 `npm run benchmark` builds a path for the sample bank against eight bosses and writes `scratch/benchmark.txt`: each
 style's cost curve and best-in-slot loadout, every best-in-slot item tagged with its tier in the OSRS Wiki's
@@ -111,8 +117,7 @@ take.
 
 Pricing:
 
-- Items are bought at the latest instant-buy price and sold at the latest instant-sell price, so swapping gear costs the
-  gap between the two as well as the tax.
+- Items are bought at the latest instant-buy price.
 - Charged or degradable items are priced as their uncharged tradeable form.
 - Untradeables that can be made are priced at the cheapest recipe from the OSRS Wiki, following nested recipes. Parts
   in your bank cost nothing, as long as you have enough of them: the whole bank counts, not just equipment. With a

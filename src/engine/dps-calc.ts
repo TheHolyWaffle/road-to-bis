@@ -8,7 +8,10 @@ export {
 export { getMonsters, INITIAL_MONSTER_INPUTS } from '@/lib/Monsters';
 export { scaleMonster } from '@/lib/MonsterScaling';
 export { default as monstersData } from '@/../cdn/json/monsters.json';
-export { BLOWPIPE_IDS, DEFAULT_ATTACK_SPEED, SECONDS_PER_TICK } from '@/lib/constants';
+export {
+  BLOWPIPE_IDS, DEFAULT_ATTACK_SPEED, SECONDS_PER_TICK, TOA_WARDEN_CORE_EJECTED_IDS, TOMBS_OF_AMASCUT_MONSTER_IDS,
+  TOMBS_OF_AMASCUT_PATH_MONSTER_IDS,
+} from '@/lib/constants';
 export {
   calculateCombatLevel, getCombatStylesForCategory, getDefaultCombatStyle, isDefined, PotionMap,
 } from '@/utils';
