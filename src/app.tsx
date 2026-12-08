@@ -80,8 +80,6 @@ type PriceState = { status: 'loading' } | { status: 'ready'; index: PriceIndex }
 
 export const App = () => {
   const [bankText, setBankText] = usePersisted('bank', '');
-  // Gear added on top of the bank export.
-  const [extraIds] = usePersisted<number[]>('extra-ids', []);
   const [removedIds, setRemovedIds] = usePersisted<number[]>('removed-ids', []);
   const [settings, setSettings] = usePersisted('settings', DEFAULT_SETTINGS);
   const [rsn, setRsn] = usePersisted('rsn', '');
@@ -125,8 +123,8 @@ export const App = () => {
   const bank = useMemo(() => parseBank(bankText), [bankText]);
   const ownedIds = useMemo(() => {
     const removed = new Set(removedIds);
-    return [...new Set([...bank.ownedIds, ...extraIds])].filter((id) => !removed.has(id));
-  }, [bank, extraIds, removedIds]);
+    return bank.ownedIds.filter((id) => !removed.has(id));
+  }, [bank, removedIds]);
 
   // Items left out of setups aren't available as crafting parts either.
   const ownedQuantities = useMemo(() => {
@@ -387,7 +385,6 @@ export const App = () => {
             onBankText={setBankText}
             bankRows={bank.rows}
             bankIds={bank.ownedIds}
-            extraIds={extraIds}
             removedIds={removedIds}
             onRemovedIds={setRemovedIds}
           />

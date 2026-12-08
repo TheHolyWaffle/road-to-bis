@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { isRelevant, itemById } from '../engine/items';
 import { FAMILIES, SLOTS } from '../engine/types';
 import { equipmentImage, plural, SLOT_NAMES } from '../lib/format';
@@ -10,7 +10,6 @@ interface Props {
   onBankText: (text: string) => void;
   bankRows: number;
   bankIds: number[];
-  extraIds: number[];
   removedIds: number[];
   onRemovedIds: (ids: number[]) => void;
 }
@@ -21,15 +20,14 @@ const isCombatGear = (id: number) => {
 };
 
 export const BankStep = ({
-  bankText, onBankText, bankRows, bankIds, extraIds, removedIds, onRemovedIds,
+  bankText, onBankText, bankRows, bankIds, removedIds, onRemovedIds,
 }: Props) => {
   const [clipboardError, setClipboardError] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
 
-  const all = useMemo(() => [...new Set([...bankIds, ...extraIds])], [bankIds, extraIds]);
-  const shown = showAll ? all : all.filter(isCombatGear);
+  const shown = showAll ? bankIds : bankIds.filter(isCombatGear);
   const removed = new Set(removedIds);
-  const ownedCount = all.filter((id) => !removed.has(id)).length;
+  const ownedCount = bankIds.filter((id) => !removed.has(id)).length;
 
   const pasteFromClipboard = async () => {
     try {
@@ -69,7 +67,7 @@ export const BankStep = ({
       />
       {bankText && <p className="hint">{`Found ${plural(bankIds.length, 'equipment item')} in ${plural(bankRows, 'bank row')}.`}</p>}
 
-      {all.length > 0 && (
+      {bankIds.length > 0 && (
         <details className="owned">
           <summary>{`Review owned items (${ownedCount})`}</summary>
           <div className="row spread">

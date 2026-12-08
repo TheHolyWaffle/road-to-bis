@@ -2,6 +2,15 @@ import { useEffect, useState } from 'react';
 
 const PREFIX = 'road-to-bis:';
 
+// Keys earlier versions saved but nothing can edit anymore; left in place, they'd still change results.
+for (const key of ['extra-ids', 'excluded-ids']) {
+  try {
+    localStorage.removeItem(PREFIX + key);
+  } catch {
+    // Storage can be unavailable (private mode).
+  }
+}
+
 export const usePersisted = <T,>(key: string, initial: T) => {
   const [value, setValue] = useState<T>(() => {
     try {
