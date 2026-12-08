@@ -402,6 +402,16 @@ button.link {
 .setup-column { display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: 6px; align-content: start; }
 .setup-dps { font-weight: 600; font-variant-numeric: tabular-nums; }
 .setup-column .loadout { display: grid; gap: 6px; align-content: start; align-items: start; }
+.kit { display: grid; gap: 6px; align-content: start; min-width: 0; }
+.kit .loadout { display: grid; gap: 6px; }
+.kit-heading { display: grid; color: var(--muted); font-size: 0.8rem; font-weight: 600; }
+/* The in-game inventory: four columns of seven slots on the brown stone panel. */
+.inventory {
+  display: grid; grid-template-columns: repeat(4, 34px); grid-auto-rows: 30px; gap: 2px 6px; width: fit-content;
+  padding: 8px 10px; background: #3e3529; border: 2px solid #5a4d3c; outline: 1px solid #1c1812; border-radius: 3px;
+}
+.inventory > span { display: grid; place-items: center; border-radius: 2px; background: rgb(0 0 0 / 0.12); }
+.fight-phases { display: grid; gap: 8px; }
 
 /* Three setups side by side still fit a phone once each slot shrinks. */
 @media (max-width: 640px) {
@@ -412,9 +422,11 @@ button.link {
   .setup-label { font-size: 0.65rem; }
   .setup-dps { font-size: 0.8rem; line-height: 1.3; }
   .setup-dps .up { display: block; }
-  .setup-column .loadout-items { grid-template-columns: repeat(3, 24px); grid-auto-rows: 24px; gap: 2px; }
-  .setup-column .item-icon img { width: 20px; height: 20px; }
-  .setup-column .loadout-style { font-size: 0.7rem; }
+  .setup-column .loadout-items, .kit .loadout-items { grid-template-columns: repeat(3, 24px); grid-auto-rows: 24px; gap: 2px; }
+  .setup-column .item-icon img, .kit .loadout-items .item-icon img { width: 20px; height: 20px; }
+  .setup-column .loadout-style, .kit .loadout-style { font-size: 0.7rem; }
+  .inventory { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 22px; gap: 2px; width: auto; padding: 3px; }
+  .inventory .item-icon img { width: 18px; height: 18px; }
 }
 
 .results { display: grid; gap: 10px; }
@@ -447,7 +459,7 @@ button.link {
 .curve-items img { object-fit: contain; filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.6)); }
 .curve-items span { color: var(--muted); font: 600 0.75rem var(--font-numbers); padding-left: 2px; }
 .curve-tooltip-item { color: var(--muted); }
-.curve-table summary { cursor: pointer; color: var(--muted); font-size: 0.86rem; width: fit-content; }
+.curve-table summary, .fight-phases > summary { cursor: pointer; color: var(--muted); font-size: 0.86rem; width: fit-content; }
 .curve-table table { margin-top: 6px; border-collapse: collapse; font-size: 0.86rem; }
 .curve-table th, .curve-table td { padding: 3px 14px 3px 0; text-align: left; vertical-align: top; }
 .curve-table th { color: var(--muted); font-weight: 600; }
