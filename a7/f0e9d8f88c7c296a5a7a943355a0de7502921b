@@ -1,0 +1,70 @@
+README.md
+  h_7743ecf5462a7a 4,60,72,95-106,120
+src/app.tsx
+  h_7743ecf5462a7a 12,16,30,84-89,163-164,269,369
+src/components/budget-input.tsx
+  h_7743ecf5462a7a 21
+src/components/encounters-panel.tsx
+  h_7743ecf5462a7a 1,46,52-70,127,149-156
+src/components/monsters-step.tsx
+  h_7743ecf5462a7a 3,78,85-86,104
+src/components/path-view.tsx
+  h_7743ecf5462a7a 8,50-52,67-68,71-90,123,172,237,262,280,282,288,290
+src/components/stats-step.tsx
+  h_7743ecf5462a7a 23-24,27,128-130
+src/engine/__tests__/benchmark.test.ts
+  h_7743ecf5462a7a 6,128,133
+src/engine/__tests__/bundle-reason.test.ts
+  h_7743ecf5462a7a 28
+src/engine/__tests__/path-check.test.ts
+  h_7743ecf5462a7a 5,126,131-142,144,152-159,161
+src/engine/__tests__/path.test.ts
+  h_7743ecf5462a7a 7,55-84
+src/engine/__tests__/prices.test.ts
+  h_7743ecf5462a7a 15,17-18
+src/engine/__tests__/speed.test.ts
+  h_7743ecf5462a7a 4,110,126,129,144
+src/engine/__tests__/toa.test.ts
+  h_7743ecf5462a7a 1-35
+src/engine/build-player.ts
+  h_7743ecf5462a7a 2,8-10,21,31-45,63-65,87,89,107-117,119
+src/engine/bundle-reason.ts
+  h_7743ecf5462a7a 28-31
+src/engine/candidates.ts
+  h_7743ecf5462a7a 43
+src/engine/dps-calc.ts
+  h_7743ecf5462a7a 11-14
+src/engine/path.ts
+  h_7743ecf5462a7a 1,4,14,47-48,58,60,116,118,125,131-132,135,211-223,225-227,229,246,249-250,253-255,257,279,282,345,446,450,452-453,472,474,476,498,528,545,602,742,760
+src/engine/prices.ts
+  h_7743ecf5462a7a 36,190
+src/engine/task-runner.ts
+  h_7743ecf5462a7a 241-243
+src/engine/toa.ts
+  h_7743ecf5462a7a 1-58
+src/engine/types.ts
+  h_7743ecf5462a7a 36-37
+src/lib/__tests__/monster-presets.test.ts
+  h_7743ecf5462a7a 20
+src/lib/__tests__/raid-kit.test.ts
+  h_7743ecf5462a7a 38-43
+src/lib/monster-presets.ts
+  h_7743ecf5462a7a 1-5,7,62,71
+src/lib/raid-kit.ts
+  h_7743ecf5462a7a 26-28,34
+src/lib/use-persisted.ts
+  h_7743ecf5462a7a 5-6
+src/styles.css
+  h_7743ecf5462a7a 405-406,542
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a7f0e9d8f88c7c296a5a7a943355a0de7502921b",
+  "prompts": {},
+  "humans": {
+    "h_7743ecf5462a7a": {
+      "author": "bert.degeyter <787914+TheHolyWaffle@users.noreply.github.com>"
+    }
+  }
+}
