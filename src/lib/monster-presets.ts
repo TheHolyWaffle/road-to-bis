@@ -1,5 +1,5 @@
 import { allMonsters, monsterByKey, monsterKey } from '../engine/build-player';
-import type { MonsterScaling } from '../engine/types';
+import { type Family, FAMILIES, type MonsterScaling } from '../engine/types';
 
 export type MonsterRef = [name: string, version?: string];
 
@@ -67,6 +67,21 @@ export const findMonsterKey = ([name, version]: MonsterRef) => {
   const m = allMonsters.find((x) => x.name === name && (version === undefined || x.version === version));
   return m ? monsterKey(m) : null;
 };
+
+/** Phases where the wiki's Tombs of Amascut strategy guide recommends weapons of only some styles. */
+const WIKI_STYLES: [MonsterRef, Family[]][] = [
+  [['Ba-Ba'], ['melee', 'ranged']],
+  [['Kephri', 'Shielded'], ['melee']],
+  [['Zebak', 'Normal'], ['ranged', 'magic']],
+  [["Elidinis' Warden", 'Active'], ['ranged', 'magic']],
+];
+
+const stylesByKey = new Map(WIKI_STYLES.flatMap(([ref, families]) => {
+  const key = findMonsterKey(ref);
+  return key ? [[key, families] as const] : [];
+}));
+
+export const defaultFamilies = (key: string) => [...stylesByKey.get(key) ?? FAMILIES];
 
 export const raidByKey = new Map(RAIDS.flatMap((raid) => raid.monsters.flatMap((ref) => {
   const key = findMonsterKey(ref);

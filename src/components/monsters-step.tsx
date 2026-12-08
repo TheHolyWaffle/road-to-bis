@@ -8,7 +8,7 @@ import {
 } from '../engine/types';
 import { monsterImage, plural } from '../lib/format';
 import {
-  type Fight, FIGHTS, findMonsterKey, type MonsterRef, PRESETS, type Raid, RAIDS, raidByKey, taskOnly,
+  defaultFamilies, type Fight, FIGHTS, findMonsterKey, type MonsterRef, PRESETS, type Raid, RAIDS, raidByKey, taskOnly,
 } from '../lib/monster-presets';
 import { InfoTip } from './info-tip';
 import { BlockedGear } from './blocked-gear';
@@ -23,7 +23,7 @@ interface Props {
 }
 
 const newSpec = (key: string): MonsterSpec => ({
-  key, weight: 1, families: [...FAMILIES], onTask: taskOnly(key), scaling: raidByKey.get(key)?.scaling,
+  key, weight: 1, families: defaultFamilies(key), onTask: taskOnly(key), scaling: raidByKey.get(key)?.scaling,
 });
 
 export const MonstersStep = ({ monsters, onMonsters }: Props) => {
@@ -171,7 +171,8 @@ export const MonstersStep = ({ monsters, onMonsters }: Props) => {
             Styles
             <InfoTip label="styles">
               The combat styles you&apos;d use against this monster. Each one gets its own route to best in slot, so the path
-              can switch you to another style when that&apos;s better value. Untick styles you&apos;d never use here.
+              can switch you to another style when that&apos;s better value. Untick styles you&apos;d never use here. Tombs of
+              Amascut phases start with the styles the wiki&apos;s strategy guide recommends there.
             </InfoTip>
           </span>
           {groups.some((g) => weighted(g.specs[0])) && (
