@@ -1,6 +1,7 @@
 import {
-  type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState,
+  type ReactNode, useId, useLayoutEffect, useRef, useState,
 } from 'react';
+import { useHideOnScroll } from './hover-tip';
 
 const WIDTH = 280;
 const MARGIN = 8;
@@ -33,11 +34,7 @@ export const InfoTip = ({ label, children }: { label: string; children: ReactNod
     }
   }, [pos]);
 
-  useEffect(() => {
-    if (!pos) return undefined;
-    window.addEventListener('scroll', hide, true);
-    return () => window.removeEventListener('scroll', hide, true);
-  }, [pos]);
+  useHideOnScroll(pos !== null, hide);
 
   return (
     <>

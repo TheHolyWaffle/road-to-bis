@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { itemById } from '../engine/items';
 import { type LoadoutRef, SLOTS, type Slot } from '../engine/types';
 import { equipmentImage, SLOT_NAMES, wikiLink } from '../lib/format';
+import { useHoverTip } from './hover-tip';
 import { ItemIcon } from './item-icon';
 
 export interface ItemAction {
@@ -27,6 +28,7 @@ const ItemMenu = ({ id, slot, actions }: { id: number; slot: Slot; actions: Item
   const item = itemById(id)!;
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
+  const tip = useHoverTip(item.name);
   useEffect(() => {
     if (!open) return undefined;
     ref.current?.querySelector<HTMLElement>('[role=menuitem]')?.focus();
@@ -53,9 +55,9 @@ const ItemMenu = ({ id, slot, actions }: { id: number; slot: Slot; actions: Item
       <button
         type="button"
         className="item-icon"
-        title={item.name}
         aria-haspopup="menu"
         aria-expanded={open}
+        {...tip.bind}
         onClick={() => setOpen(!open)}
         onContextMenu={(e) => {
           e.preventDefault();
@@ -64,6 +66,7 @@ const ItemMenu = ({ id, slot, actions }: { id: number; slot: Slot; actions: Item
       >
         <img src={equipmentImage(item.image)} alt={item.name} width={26} height={26} loading="lazy" />
       </button>
+      {tip.node}
       {open && (
         <span role="menu" className={`menu${['ammo', 'shield', 'ring'].includes(slot) ? ' is-left' : ''}`} aria-label={item.name}>
           <span className="menu-title">{item.name}</span>
